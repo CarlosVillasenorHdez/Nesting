@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-from .geometry import DPath, Dieline, Group, UNIT_MM, guess_role, hex_to_rgb
+from .geometry import DPath, Dieline, Group, UNIT_MM, guess_role, hex_to_rgb, infer_roles
 
 
 class ImportError_(ValueError):
@@ -33,6 +33,10 @@ def load_dieline(filename: str, data: bytes) -> Dieline:
         raise ImportError_("No vector lines were found in the file. (Raster images are not supported.)")
     for g in d.groups.values():
         g.names = g.names.strip()
+    try:
+        infer_roles(d)
+    except Exception as e:  # never block an upload because of the heuristics
+        d.warnings.append(f"Automatic line detection failed ({e}); assign the roles manually.")
     if not any(g.role == "cut" for g in d.groups.values()):
         d.warnings.append("No layer was recognised as 'cut'. Please assign the cut role to the right layer.")
     return d
@@ -60,8 +64,9 @@ class _Collector:
         g = self.groups.get(key)
         if g is None:
             rgb = hex_to_rgb(color) if color else None
+            role, locked = guess_role(f"{names} {label}", rgb, dashed)
             g = Group(key=key, label=label, color=color or "#000000", dashed=dashed,
-                      role=guess_role(f"{names} {label}", rgb, dashed), names=names)
+                      role=role, names=names, locked=locked)
             self.groups[key] = g
         elif names and names not in g.names:
             g.names += f" {names}"

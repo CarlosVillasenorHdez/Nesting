@@ -10,18 +10,24 @@ limits, and get the layout with the most cartons per sheet – ready as a PDF pr
 Python 3.10+ required. No database, no external services.
 
 ## Workflow
-1. **Dieline** – drop the file. Lines are grouped by layer/colour/dash style and a role is guessed
-   (*cut*, *crease*, *perf*, *ignore*); correct it in the table if needed. Check the detected size
-   (change *File units* if wrong).
-2. **Sheet** – standard size or custom W × H. The **gripper edge is the bottom** of the preview
-   (y = 0). Optional grain rule: sheet grain direction + carton grain direction on the dieline.
-3. **Press borders** – gripper, tail, left, right, plus a reserved colour-bar strip at the gripper
-   or tail edge. Nothing is placed in these zones.
-4. **Nesting** – spacing between cartons, method, effort, optional board price (gives cost / 1000).
-5. **Calculate**, then export **PDF** (proof with dimensions & summary), **DXF** (layers CUT, CREASE,
-   PERF, plus SHEET / PRESS_AREA / COLORBAR / INFO that can be switched off), **SVG**, **CSV**.
+1. **Cartons** – drop one or several dielines (up to 6). Lines are grouped by layer/colour/dash style;
+   each group gets a role: *cut*, *crease*, *perforation*, *bleed* or *ignore*. The role is guessed
+   from layer names, colour/dash style and, above all, geometry (outer contour → cut, a line around it →
+   bleed, open lines inside → crease). Suggestion chips (💡) show what the tool thinks; correct if needed.
+   Per design: requested quantity, max per sheet, carton grain.
+2. **Sheet** – standard or custom size. The **gripper edge is the bottom** (y = 0). Sheet grain is chosen
+   visually (long / short / not important).
+3. **Press borders** – gripper, tail, left, right and a colour-bar strip. Nothing is placed there.
+4. **Nesting** – spacing, allowed rotations (90° or free steps 45/15/5° for tilted layouts), method, effort,
+   board price. With several designs the quantities are balanced to minimise the sheets needed.
+5. **Calculate**, then inspect: wheel zoom / drag pan / pinch, **dimensions** (sheet, margins, free space,
+   carton size, distances to the usable edge and to neighbours), **Measure** tool with snapping to corners
+   (Shift = orthogonal), click a carton for its details, grain arrows, hover a layer row to highlight its lines.
+   Export **PDF**, **DXF**, **SVG**, **CSV**.
 
-Press profiles (sheet + borders + spacing) can be saved in the browser.
+Built-in help: “?” buttons, a glossary and a quick guide (EN/ES) explain grain, gripper/tail, usable area,
+cut vs crease vs bleed, spacing, rotations. Keys: `F` fit, `M` measure, `Esc` cancel, `+`/`-` zoom.
+Press profiles are saved in the browser.
 
 ## How the nesting works
 * **Rectangular** – bounding-box grids and two-block guillotine layouts with 90° rotations.
@@ -32,11 +38,11 @@ Press profiles (sheet + borders + spacing) can be saved in the browser.
 * **Automatic** runs both and keeps the layout with more cartons (rectangular wins ties – simpler die).
 * Every result is re-checked with exact geometry (inside usable area, spacing ≥ gap) before it is shown;
   the measured minimum spacing is reported. Raster conservatism can add up to ~0.5 mm over the gap.
-* Allowed rotations: 0/90/180/270°. With a grain rule only the rotations that keep the grain are used.
+* Allowed rotations: 0/90/180/270° by default, or any step that divides 90° (45/30/15/5). With a grain rule only the rotations that keep the grain are used. When two layouts tie, the square one wins.
   Mirroring is never used (it would flip the artwork).
 
-## Limits (v0.1)
-* One carton design per sheet (no multi-design / gang-run yet).
+## Limits (v0.2)
+* Up to 6 designs per sheet (gang run), balanced by requested quantity; the first layout is not guaranteed optimal.
 * Curves are exported to DXF/PDF as fine polylines (0.03 mm chord) – tell the die maker or add arc
   preservation if they need true arcs.
 * Bridges/nicks, die-cutter stripping & blanking rules, and bleed offset are not modelled.
@@ -51,6 +57,6 @@ app/importers.py   SVG / PDF / DXF readers
 app/nesting.py     rect + true-shape engine, verification
 app/exporters.py   stats, PDF, DXF, SVG, CSV
 app/main.py        FastAPI (POST /api/upload, /api/nest; GET /api/layouts/{id}/export/{pdf|dxf|svg|csv})
-static/index.html  single-page UI (EN/ES)
-tests/             sample dielines + stress/UI tests
+static/             single-page UI: index.html, app.css, app.js, help.js (glossary + illustrations, EN/ES)
+tests/             sample dielines, engine_test.py, ui_test.py (Playwright)
 ```

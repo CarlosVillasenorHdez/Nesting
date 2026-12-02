@@ -10,18 +10,33 @@ import numpy as np
 
 from .nesting import NestOptions, Placement, SheetSpec, rot_pts
 
-COLORS = {"cut": "#e60000", "crease": "#0050ff", "perf": "#00a040"}
+COLORS = {"cut": "#e60000", "crease": "#0050ff", "perf": "#00a040", "bleed": "#2f9e44"}
+ROLE_LAYER = {"cut": "CUT", "crease": "CREASE", "perf": "PERF", "bleed": "BLEED"}
+LETTERS = "ABCDEFGHIJ"
+
+
+@dataclass
+class LayoutDesign:
+    name: str
+    sil: object                # outline used for packing (cut outline or bleed envelope)
+    cut_sil: object            # net carton outline (cut)
+    paths: list                # [(pts_mm, closed, role)]  roles: cut|crease|perf|bleed
+    carton_grain: str = "any"
+    quantity: int = 0
+    max_up: int = 0
+
+    @property
+    def letter(self):
+        return ""
 
 
 @dataclass
 class Layout:
     id: str
-    name: str                  # dieline name
     spec: SheetSpec
     opts: NestOptions
     placements: list
-    sil: object                # shapely silhouette (mm)
-    paths: list                # [(pts_mm, closed, role)]  roles: cut|crease|perf
+    designs: list
     method: str
     seconds: float
     notes: list = field(default_factory=list)
@@ -29,37 +44,61 @@ class Layout:
     min_gap: float | None = None
     price_per_m2: float = 0.0
 
+    @property
+    def name(self):
+        return " + ".join(d.name for d in self.designs)
+
+    def label(self, i, number):
+        """Carton label: 'A3' for several designs, '3' for one."""
+        return f"{LETTERS[self.placements[i].design]}{number}" if len(self.designs) > 1 else str(number)
+
 
 def transform(pts, pl: Placement):
     return rot_pts(pts, pl.rot) + np.array([pl.tx, pl.ty])
 
 
 def compute_stats(L: Layout) -> dict:
-    s, sil, n = L.spec, L.sil, len(L.placements)
+    from shapely import affinity
+    from .nesting import rot_geom
+
+    s, n = L.spec, len(L.placements)
     ux0, uy0, ux1, uy1 = s.usable()
     sheet_area = s.width * s.height
     usable_area = max(0.0, (ux1 - ux0) * (uy1 - uy0))
-    used = n * sil.area
-    minx, miny, maxx, maxy = sil.bounds
+    counts = [0] * len(L.designs)
     rots = {}
     for p in L.placements:
-        rots[p.rot] = rots.get(p.rot, 0) + 1
+        counts[p.design] += 1
+        k = round(p.rot % 360, 1)
+        rots[k] = rots.get(k, 0) + 1
+    used = sum(c * d.cut_sil.area for c, d in zip(counts, L.designs))
     ext = None
     if n:
-        from shapely import affinity
-        from .nesting import rot_geom
-        xs0, ys0, xs1, ys1 = [], [], [], []
-        for p in L.placements:
-            b = affinity.translate(rot_geom(sil, p.rot), p.tx, p.ty).bounds
-            xs0.append(b[0]); ys0.append(b[1]); xs1.append(b[2]); ys1.append(b[3])
-        ext = [min(xs0), min(ys0), max(xs1), max(ys1)]
+        bs = [affinity.translate(rot_geom(L.designs[p.design].sil, p.rot), p.tx, p.ty).bounds for p in L.placements]
+        ext = [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)]
+    sheet_cost = L.price_per_m2 * sheet_area / 1e6 if L.price_per_m2 else 0.0
+    per = []
+    for i, (d, c) in enumerate(zip(L.designs, counts)):
+        b = d.cut_sil.bounds
+        row = {"index": i, "name": d.name, "letter": LETTERS[i], "count": c, "net_area_mm2": round(d.cut_sil.area, 1),
+               "bbox_mm": [round(b[2] - b[0], 2), round(b[3] - b[1], 2)], "quantity": d.quantity}
+        if sheet_cost and used > 0 and c:
+            row["board_cost_per_1000"] = round(sheet_cost * d.cut_sil.area / used * 1000, 2)
+        if d.quantity and c:
+            row["sheets_for_quantity"] = math.ceil(d.quantity / c)
+            row["overproduction"] = row["sheets_for_quantity"] * 0 + 0  # filled below
+        per.append(row)
+    sheets_needed = None
+    if all(r["quantity"] > 0 for r in per) and all(r["count"] > 0 for r in per):
+        sheets_needed = max(math.ceil(r["quantity"] / r["count"]) for r in per)
+        for r in per:
+            r["overproduction"] = sheets_needed * r["count"] - r["quantity"]
     st = {
         "cartons_per_sheet": n,
         "method": L.method,
         "sheet_mm": [s.width, s.height],
         "usable_mm": [round(ux1 - ux0, 2), round(uy1 - uy0, 2)],
-        "carton_bbox_mm": [round(maxx - minx, 2), round(maxy - miny, 2)],
-        "carton_area_mm2": round(sil.area, 1),
+        "designs": per,
         "sheet_utilisation_pct": round(100 * used / sheet_area, 2) if sheet_area else 0,
         "usable_utilisation_pct": round(100 * used / usable_area, 2) if usable_area else 0,
         "waste_pct": round(100 * (1 - used / sheet_area), 2) if sheet_area else 0,
@@ -67,14 +106,18 @@ def compute_stats(L: Layout) -> dict:
         "layout_extent_mm": [round(v, 2) for v in ext] if ext else None,
         "min_spacing_mm": round(L.min_gap, 2) if L.min_gap is not None else None,
         "gap_mm": L.opts.gap,
-        "sheets_per_1000": math.ceil(1000 / n) if n else None,
+        "sheets_needed": sheets_needed,
         "seconds": round(L.seconds, 1),
     }
-    if L.price_per_m2 and n:
-        sheet_cost = L.price_per_m2 * sheet_area / 1e6
+    if len(L.designs) == 1:
+        st["carton_bbox_mm"] = per[0]["bbox_mm"]
+        st["carton_area_mm2"] = per[0]["net_area_mm2"]
+        st["sheets_per_1000"] = math.ceil(1000 / n) if n else None
+    if sheet_cost and n:
         st["sheet_cost"] = round(sheet_cost, 4)
-        st["board_cost_per_carton"] = round(sheet_cost / n, 5)
-        st["board_cost_per_1000"] = round(sheet_cost / n * 1000, 2)
+        if len(L.designs) == 1:
+            st["board_cost_per_carton"] = round(sheet_cost / n, 5)
+            st["board_cost_per_1000"] = round(sheet_cost / n * 1000, 2)
     return st
 
 
@@ -94,16 +137,16 @@ def export_svg(L: Layout) -> bytes:
     if s.bar > 0 and s.bar_edge in ("gripper", "tail"):
         by0 = s.gripper if s.bar_edge == "gripper" else H - s.tail - s.bar
         out.append(f'<g id="COLORBAR"><rect x="{_fmt(s.left)}" y="{_fmt(by0)}" width="{_fmt(W-s.left-s.right)}" height="{_fmt(s.bar)}" fill="#fff3c4" stroke="#c9a400" stroke-width="0.2"/></g>')
-    groups = {"cut": [], "crease": [], "perf": []}
+    groups = {"cut": [], "crease": [], "perf": [], "bleed": []}
     for pl in L.placements:
-        for pts, closed, role in L.paths:
+        for pts, closed, role in L.designs[pl.design].paths:
             if role not in groups:
                 continue
             q = transform(pts, pl)
             d = "M" + " L".join(f"{_fmt(x)},{_fmt(y)}" for x, y in q) + (" Z" if closed else "")
             groups[role].append(d)
-    dash = {"cut": "", "crease": ' stroke-dasharray="2,1"', "perf": ' stroke-dasharray="1,1"'}
-    for role in ("perf", "crease", "cut"):
+    dash = {"cut": "", "crease": ' stroke-dasharray="2,1"', "perf": ' stroke-dasharray="1,1"', "bleed": ""}
+    for role in ("bleed", "perf", "crease", "cut"):
         if groups[role]:
             out.append(f'<g id="{role.upper()}" stroke="{COLORS[role]}" stroke-width="0.25"{dash[role]}><path d="{" ".join(groups[role])}"/></g>')
     out.append("</g></svg>")
@@ -122,6 +165,7 @@ def export_dxf(L: Layout) -> bytes:
     doc.layers.add("CUT", color=1)
     doc.layers.add("CREASE", color=5, linetype="DASHED")
     doc.layers.add("PERF", color=3, linetype="DASHED")
+    doc.layers.add("BLEED", color=3)
     doc.layers.add("INFO", color=7)
     msp = doc.modelspace()
     s = L.spec
@@ -135,9 +179,9 @@ def export_dxf(L: Layout) -> bytes:
     if s.bar > 0 and s.bar_edge in ("gripper", "tail"):
         by0 = s.gripper if s.bar_edge == "gripper" else s.height - s.tail - s.bar
         rect(s.left, by0, s.width - s.right, by0 + s.bar, "COLORBAR")
-    layer = {"cut": "CUT", "crease": "CREASE", "perf": "PERF"}
+    layer = ROLE_LAYER
     for pl in L.placements:
-        for pts, closed, role in L.paths:
+        for pts, closed, role in L.designs[pl.design].paths:
             if role not in layer:
                 continue
             q = transform(pts, pl)
@@ -166,14 +210,19 @@ def export_csv(L: Layout) -> bytes:
     s = L.spec
     for k, v in (("sheet_width_mm", s.width), ("sheet_height_mm", s.height), ("gripper_mm", s.gripper), ("tail_mm", s.tail),
                  ("left_mm", s.left), ("right_mm", s.right), ("color_bar_mm", s.bar), ("color_bar_edge", s.bar_edge),
-                 ("gap_mm", L.opts.gap), ("sheet_grain", L.opts.sheet_grain), ("carton_grain", L.opts.carton_grain)):
+                 ("gap_mm", L.opts.gap), ("sheet_grain", L.opts.sheet_grain), ("rotation_step_deg", L.opts.rot_step)):
         w.writerow([k, v])
     for k, v in L.stats.items():
-        w.writerow([k, v])
+        if k != "designs":
+            w.writerow([k, v])
     w.writerow([])
-    w.writerow(["carton", "rotation_deg", "tx_mm", "ty_mm"])
+    w.writerow(["design", "name", "cartons_per_sheet", "net_area_mm2", "bbox_w_mm", "bbox_h_mm", "quantity", "overproduction"])
+    for r in L.stats["designs"]:
+        w.writerow([r["letter"], r["name"], r["count"], r["net_area_mm2"], r["bbox_mm"][0], r["bbox_mm"][1], r["quantity"], r.get("overproduction", "")])
+    w.writerow([])
+    w.writerow(["carton", "design", "rotation_deg", "tx_mm", "ty_mm"])
     for i, p in enumerate(L.placements, 1):
-        w.writerow([i, p.rot, round(p.tx, 3), round(p.ty, 3)])
+        w.writerow([i, LETTERS[p.design], round(p.rot, 2), round(p.tx, 3), round(p.ty, 3)])
     return buf.getvalue().encode("utf-8-sig")
 
 
@@ -195,7 +244,7 @@ def export_pdf(L: Layout) -> bytes:
     c = canvas.Canvas(buf, pagesize=(Pw * mm, Ph * mm))
     c.setTitle(f"Nesting - {L.name}")
     M = 12
-    top_h, bot_h = 16, 44
+    top_h, bot_h = 16, 54 + 5.5 * len(L.designs)
     aw, ah = Pw - 2 * M, Ph - top_h - bot_h - M
     sc = min(aw / W, ah / H)
     ox = M + (aw - W * sc) / 2
@@ -241,13 +290,13 @@ def export_pdf(L: Layout) -> bytes:
     c.drawCentredString(0, 0, f"{H:g} mm")
     c.restoreState()
 
-    dash = {"cut": None, "crease": (3, 1.5), "perf": (1, 1)}
-    for role in ("perf", "crease", "cut"):
+    dash = {"cut": None, "crease": (3, 1.5), "perf": (1, 1), "bleed": None}
+    for role in ("bleed", "perf", "crease", "cut"):
         c.setStrokeColorRGB(*_rgb(COLORS[role]))
-        c.setLineWidth(0.45 if role == "cut" else 0.3)
+        c.setLineWidth(0.45 if role == "cut" else 0.25)
         c.setDash(*dash[role]) if dash[role] else c.setDash()
         for pl in L.placements:
-            for pts, closed, r in L.paths:
+            for pts, closed, r in L.designs[pl.design].paths:
                 if r != role:
                     continue
                 q = transform(pts, pl)
@@ -265,9 +314,16 @@ def export_pdf(L: Layout) -> bytes:
     c.setFillColorRGB(0.55, 0.55, 0.55)
     c.setFont("Helvetica", max(5, min(10, 12 * sc)))
     for i, pl in enumerate(L.placements, 1):
-        cen = affinity.translate(rot_geom(L.sil, pl.rot), pl.tx, pl.ty).representative_point()
-        c.drawCentredString(P(cen.x, cen.y)[0], P(cen.x, cen.y)[1] - 2, str(i))
+        cen = affinity.translate(rot_geom(L.designs[pl.design].cut_sil, pl.rot), pl.tx, pl.ty).representative_point()
+        c.drawCentredString(P(cen.x, cen.y)[0], P(cen.x, cen.y)[1] - 2, L.label(i - 1, sum(1 for q in L.placements[:i] if q.design == pl.design)))
 
+    # margin labels inside the border zones
+    c.setFillColorRGB(0.45, 0.45, 0.45)
+    c.setFont("Helvetica", 6)
+    zones = [("Gripper", s.gripper, W / 2, s.gripper / 2, 0), ("Tail", s.tail, W / 2, H - s.tail / 2, 0)]
+    for nm, v, zx, zy, _ in zones:
+        if v * sc >= 2.6:
+            c.drawCentredString(P(zx, zy)[0], P(zx, zy)[1] - 2, f"{nm} {v:g}")
     # summary block
     st = L.stats
     y = (bot_h - 6) * mm
@@ -277,15 +333,15 @@ def export_pdf(L: Layout) -> bytes:
     c.setFont("Helvetica", 9)
     rows = [
         ("Cartons per sheet", f"{st['cartons_per_sheet']}   ({L.method})"),
-        ("Carton bounding box", f"{st['carton_bbox_mm'][0]:g} x {st['carton_bbox_mm'][1]:g} mm"),
         ("Sheet utilisation", f"{st['sheet_utilisation_pct']}%  (waste {st['waste_pct']}%)"),
         ("Usable area", f"{st['usable_mm'][0]:g} x {st['usable_mm'][1]:g} mm"),
+        ("Rotations", "  ".join(f"{k:g} deg x{v}" for k, v in ((float(a), b) for a, b in st["rotations"].items()))),
     ]
     rows2 = [
         ("Margins G/T/L/R", f"{s.gripper:g} / {s.tail:g} / {s.left:g} / {s.right:g} mm"),
         ("Colour bar", f"{s.bar:g} mm at {s.bar_edge}" if s.bar else "none"),
         ("Spacing between cartons", f"{L.opts.gap:g} mm  (min measured {st['min_spacing_mm'] if st['min_spacing_mm'] is not None else '-'} mm)"),
-        ("Grain (sheet / carton)", f"{L.opts.sheet_grain} / {L.opts.carton_grain}"),
+        ("Sheet grain", {"any": "any", "w": "along width (X)", "h": "along height (Y)"}.get(L.opts.sheet_grain, L.opts.sheet_grain)),
     ]
     for i, (k, v) in enumerate(rows):
         c.drawString(M * mm, (bot_h - 13 - i * 5.5) * mm, f"{k}:")
@@ -294,8 +350,25 @@ def export_pdf(L: Layout) -> bytes:
     for i, (k, v) in enumerate(rows2):
         c.drawString(x2 * mm, (bot_h - 13 - i * 5.5) * mm, f"{k}:")
         c.drawString((x2 + 42) * mm, (bot_h - 13 - i * 5.5) * mm, v)
+    yy = bot_h - 13 - 4 * 5.5 - 2
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(M * mm, yy * mm, "Design")
+    c.drawString((M + 62) * mm, yy * mm, "Up")
+    c.drawString((M + 76) * mm, yy * mm, "Carton size (mm)")
+    c.drawString((M + 120) * mm, yy * mm, "Requested / over-run")
+    c.setFont("Helvetica", 9)
+    for i, r in enumerate(st["designs"]):
+        yy -= 5
+        c.drawString(M * mm, yy * mm, f"{r['letter'] if len(st['designs']) > 1 else ''} {r['name']}"[:34])
+        c.drawString((M + 62) * mm, yy * mm, str(r["count"]))
+        c.drawString((M + 76) * mm, yy * mm, f"{r['bbox_mm'][0]:g} x {r['bbox_mm'][1]:g}")
+        c.drawString((M + 120) * mm, yy * mm, f"{r['quantity']} / {r.get('overproduction', '-')}" if r["quantity"] else "-")
+    yy -= 7
+    if st.get("sheets_needed"):
+        c.drawString(M * mm, yy * mm, f"Sheets needed for the requested quantities: {st['sheets_needed']}")
+        yy -= 5
     if "board_cost_per_1000" in st:
-        c.drawString(M * mm, (bot_h - 13 - 4 * 5.5) * mm, f"Board cost per 1000 cartons: {st['board_cost_per_1000']}")
+        c.drawString(M * mm, yy * mm, f"Board cost per 1000 cartons: {st['board_cost_per_1000']}")
     c.showPage()
     c.save()
     return buf.getvalue()

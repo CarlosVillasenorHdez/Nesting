@@ -8,7 +8,7 @@ import shapely
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.ops import polygonize, unary_union
 
-ROLES = ("cut", "crease", "perf", "ignore")
+ROLES = ("cut", "crease", "perf", "bleed", "ignore")
 UNIT_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "pt": 25.4 / 72.0, "px": 25.4 / 96.0}
 
 
@@ -29,6 +29,8 @@ class Group:
     names: str = ""
     count: int = 0
     length: float = 0.0  # native units
+    locked: bool = False  # role came from an explicit layer name: never auto-corrected
+    kind: str = ""        # geometry hint: outline | outer | interior | hole | mixed
 
 
 @dataclass
@@ -60,29 +62,32 @@ class Dieline:
 
 
 # --------------------------------------------------------------------------- roles
-def guess_role(hint: str, rgb, dashed: bool) -> str:
+def guess_role(hint: str, rgb, dashed: bool):
+    """Returns (role, locked). locked=True when the layer *name* decided it."""
     s = (hint or "").lower()
-    if any(k in s for k in ("crease", "fold", "score", "bend", "hinge", "kiss", "rill")):
-        return "crease"
+    if any(k in s for k in ("bleed", "sangr")):
+        return "bleed", True
+    if any(k in s for k in ("crease", "fold", "score", "bend", "hinge", "kiss", "rill", "hendid", "doblez", "pliegue")):
+        return "crease", True
     if "perf" in s:
-        return "perf"
-    if any(k in s for k in ("cut", "die", "outline", "knife", "contour", "blade")):
-        return "cut"
-    if any(k in s for k in ("bleed", "art", "text", "dim", "guide", "note", "safe", "print", "glue area", "mark", "sheet", "press_area", "colorbar", "info")):
-        return "ignore"
+        return "perf", True
+    if any(k in s for k in ("cut", "die", "outline", "knife", "contour", "blade", "corte", "suaje")):
+        return "cut", True
+    if any(k in s for k in ("art", "text", "dim", "guide", "note", "safe", "print", "glue area", "mark", "sheet", "press_area", "colorbar", "info")):
+        return "ignore", True
     if dashed:
-        return "crease"
+        return "crease", False
     if rgb is not None:
         r, g, b = rgb
         if r > 180 and g < 110 and b < 110:  # red
-            return "cut"
+            return "cut", False
         if r > 180 and b > 150 and g < 110:  # magenta
-            return "cut"
+            return "cut", False
         if b > 150 and r < 120:  # blue / cyan
-            return "crease"
+            return "crease", False
         if g > 150 and r < 120 and b < 150:  # green
-            return "crease"
-    return "cut"
+            return "crease", False
+    return "cut", False
 
 
 def hex_to_rgb(h: str):
@@ -167,3 +172,98 @@ def _simplify(g):
         return g
     s = g.simplify(0.02, preserve_topology=True)
     return s if (not s.is_empty and s.is_valid) else g
+
+
+# --------------------------------------------------------------------------- geometry-based role inference
+def _strict_sil(paths):
+    """Closed outline from these paths only (no gap bridging / hull). None if they don't enclose anything."""
+    lines, closed = [], []
+    for pts, c in paths:
+        if len(pts) < 2:
+            continue
+        lines.append(LineString(pts))
+        if c and len(pts) >= 4:
+            pg = Polygon(pts)
+            if not pg.is_valid:
+                pg = pg.buffer(0)
+            if pg.area > 1e-6:
+                closed.append(pg)
+    if not lines:
+        return None
+    allg = unary_union(lines)
+    if closed:
+        big = max(closed, key=lambda g: g.area)
+        if all(abs(a - b) < 0.5 for a, b in zip(big.bounds, allg.bounds)):
+            return _exteriors([big])
+    try:
+        faces = list(polygonize(shapely.set_precision(allg, 0.02)))
+    except Exception:
+        faces = []
+    return _exteriors([unary_union(faces)]) if faces else None
+
+
+def infer_roles(d):
+    """Use geometry to correct colour-based role guesses.
+
+    outline  : lies on the outer cut contour           -> cut
+    outer    : a line group wrapping the whole carton  -> bleed (offset outward)
+    interior : open lines inside the carton            -> crease
+    hole     : closed shapes inside the carton         -> cut (windows / holes)
+    """
+    by = {k: [] for k in d.groups}
+    for pts, closed, k in d.mm_paths():
+        by[k].append((pts, closed))
+    cut_keys = [k for k, g in d.groups.items() if g.role == "cut"]
+    ref = None
+    try:
+        if cut_keys:
+            ref, _ = build_silhouette([p for k in cut_keys for p in by[k]])
+    except ValueError:
+        ref = None
+    if ref is None:
+        best = None
+        for k, ps in by.items():
+            sil = _strict_sil(ps)
+            if sil is not None and (best is None or sil.area > best[0]):
+                best = (sil.area, k, sil)
+        if best is None:
+            return
+        ref = best[2]
+        if not d.groups[best[1]].locked:
+            d.groups[best[1]].role = "cut"
+    band = ref.boundary.buffer(0.4)
+    inner = ref.buffer(-0.4)
+    outer = ref.buffer(0.4)
+    for k, g in d.groups.items():
+        ps = [(p, c) for p, c in by[k] if len(p) >= 2]
+        if not ps:
+            continue
+        try:
+            lines = unary_union([LineString(p) for p, _ in ps])
+            total = lines.length
+            if total <= 0:
+                continue
+            on = lines.intersection(band).length / total
+            inside = lines.intersection(inner).length / total
+            outside = lines.difference(outer).length / total
+        except Exception:
+            continue
+        closed_len = sum(LineString(p).length for p, c in ps if c)
+        closed_frac = closed_len / sum(LineString(p).length for p, _ in ps)
+        if on >= 0.6:
+            g.kind = "outline"
+            if not g.locked and g.role not in ("cut",):
+                g.role = "cut"
+        elif outside >= 0.8:
+            g.kind = "outer"
+            if not g.locked:
+                g.role = "bleed"
+        elif inside >= 0.8:
+            g.kind = "hole" if closed_frac >= 0.7 else "interior"
+            if not g.locked:
+                if g.kind == "hole":
+                    g.role = "cut"
+                elif g.role == "cut":
+                    g.role = "crease"
+        else:
+            g.kind = "mixed"

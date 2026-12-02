@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from . import exporters as ex
 from .geometry import ROLES, UNIT_MM, build_silhouette
 from .importers import ImportError_, load_dieline
-from .nesting import NestOptions, SheetSpec, nest, verify
+from .nesting import NestOptions, Part, SheetSpec, nest, rot_geom, verify
 
 MAX_UPLOAD = 40 * 1024 * 1024
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -62,7 +62,8 @@ def _dieline_json(d):
         "warnings": d.warnings,
         "groups": [
             {"key": g.key, "label": g.label, "color": g.color, "dashed": g.dashed, "role": g.role,
-             "count": g.count, "length_mm": round(g.length * d.unit_mm, 1), "d": " ".join(by_group[g.key])}
+             "count": g.count, "length_mm": round(g.length * d.unit_mm, 1), "kind": g.kind, "locked": g.locked,
+             "d": " ".join(by_group[g.key])}
             for g in d.groups.values()
         ],
     }
@@ -102,9 +103,17 @@ def set_units(did: str, req: UnitReq):
     return _dieline_json(d)
 
 
-class NestReq(BaseModel):
+class DesignReq(BaseModel):
     dieline_id: str
     roles: dict[str, str] = {}
+    carton_grain: Literal["x", "y", "any"] = "any"
+    quantity: int = Field(0, ge=0, le=100_000_000)
+    max_up: int = Field(0, ge=0, le=10_000)
+    use_bleed: bool = True
+
+
+class NestReq(BaseModel):
+    designs: list[DesignReq] = Field(min_length=1, max_length=6)
     sheet_w: float = Field(gt=10, le=5000)
     sheet_h: float = Field(gt=10, le=5000)
     gripper: float = Field(0, ge=0, le=1000)
@@ -115,7 +124,7 @@ class NestReq(BaseModel):
     bar_edge: Literal["gripper", "tail", "none"] = "tail"
     gap: float = Field(3, ge=0, le=100)
     sheet_grain: Literal["w", "h", "any"] = "any"
-    carton_grain: Literal["x", "y", "any"] = "any"
+    rot_step: Literal[90, 45, 30, 15, 5] = 90
     mode: Literal["auto", "rect", "shape"] = "auto"
     effort: Literal["fast", "normal", "thorough"] = "normal"
     center: bool = True
@@ -123,46 +132,97 @@ class NestReq(BaseModel):
     price_per_m2: float = Field(0, ge=0, le=1e6)
 
 
+def _d(pts, closed):
+    return _path_d(pts, closed)
+
+
+def _neighbours(polys, reach, per=5):
+    from shapely.ops import nearest_points
+    from shapely.strtree import STRtree
+
+    tree = STRtree(polys)
+    out = []
+    for i, g in enumerate(polys):
+        nn = []
+        for j in tree.query(g.buffer(reach)):
+            if int(j) == i:
+                continue
+            dist = g.distance(polys[int(j)])
+            if dist <= reach:
+                p, q = nearest_points(g, polys[int(j)])
+                nn.append({"j": int(j), "d": round(dist, 3), "p": [round(p.x, 3), round(p.y, 3)], "q": [round(q.x, 3), round(q.y, 3)]})
+        nn.sort(key=lambda r: r["d"])
+        b = g.bounds
+        out.append({"bbox": [round(v, 3) for v in b], "nn": nn[:per]})
+    return out
+
+
 @app.post("/api/nest")
 def run_nest(req: NestReq):
-    d = _get_dieline(req.dieline_id)
-    for k, r in req.roles.items():
-        if k in d.groups and r in ROLES:
-            d.groups[k].role = r
-    mp = d.mm_paths()
-    cut = [(p, c) for p, c, k in mp if d.groups[k].role == "cut"]
-    if not cut:
-        raise HTTPException(400, "No layer is assigned the 'cut' role.")
-    try:
-        sil, warns = build_silhouette(cut)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    from shapely import affinity
+    from shapely.ops import unary_union
+
     spec = SheetSpec(req.sheet_w, req.sheet_h, req.gripper, req.tail, req.left, req.right, req.bar, req.bar_edge)
     ux0, uy0, ux1, uy1 = spec.usable()
     if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
         raise HTTPException(400, "The margins leave no usable area on the sheet.")
-    opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, carton_grain=req.carton_grain, mode=req.mode,
-                       effort=req.effort, center=req.center, resolution=req.resolution)
-    res = nest(sil, spec, opts)
-    paths = [(p, c, d.groups[k].role) for p, c, k in mp if d.groups[k].role in ("cut", "crease", "perf")]
-    L = ex.Layout(id=uuid.uuid4().hex[:12], name=d.name, spec=spec, opts=opts, placements=res.placements, sil=sil,
-                  paths=paths, method=res.method, seconds=res.seconds, notes=list(res.notes) + warns,
-                  price_per_m2=req.price_per_m2)
-    _ok, L.min_gap, _iss = verify(sil, res.placements, spec, opts.gap)
+    parts, ldesigns, notes = [], [], []
+    for dr in req.designs:
+        d = _get_dieline(dr.dieline_id)
+        for k, r in dr.roles.items():
+            if k in d.groups and r in ROLES:
+                d.groups[k].role = r
+        mp = d.mm_paths()
+        cut = [(p, c) for p, c, k in mp if d.groups[k].role == "cut"]
+        if not cut:
+            raise HTTPException(400, f"“{d.name}”: no line group is assigned the 'cut' role.")
+        try:
+            cut_sil, warns = build_silhouette(cut)
+        except ValueError as e:
+            raise HTTPException(400, f"“{d.name}”: {e}")
+        notes += [f"{d.name}: {w}" for w in warns]
+        pack = cut_sil
+        bleed = [(p, c) for p, c, k in mp if d.groups[k].role == "bleed"]
+        if dr.use_bleed and bleed:
+            try:
+                bsil, bw = build_silhouette(bleed)
+                pack = unary_union([cut_sil, bsil])
+                if pack.geom_type != "Polygon":
+                    pack = pack.convex_hull
+                notes.append(f"{d.name}: spacing is measured from the bleed outline.")
+            except ValueError:
+                pass
+        parts.append(Part(sil=pack, name=d.name, carton_grain=dr.carton_grain, quantity=dr.quantity, max_up=dr.max_up,
+                          net_area=cut_sil.area))
+        paths = [(p, c, d.groups[k].role) for p, c, k in mp if d.groups[k].role in ("cut", "crease", "perf", "bleed")]
+        ldesigns.append(ex.LayoutDesign(name=d.name, sil=pack, cut_sil=cut_sil, paths=paths, carton_grain=dr.carton_grain,
+                                        quantity=dr.quantity, max_up=dr.max_up))
+    opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort=req.effort, center=req.center,
+                       resolution=req.resolution, rot_step=req.rot_step)
+    res = nest(parts, spec, opts)
+    L = ex.Layout(id=uuid.uuid4().hex[:12], spec=spec, opts=opts, placements=res.placements, designs=ldesigns,
+                  method=res.method, seconds=res.seconds, notes=notes + list(res.notes), price_per_m2=req.price_per_m2)
+    sils = [p.sil for p in parts]
+    _ok, L.min_gap, _iss = verify(sils, res.placements, spec, opts.gap)
     L.stats = ex.compute_stats(L)
     if not res.placements:
         L.notes.append("No cartons fit inside the usable area. Check the sheet size, margins and units.")
     LAYOUTS.put(L.id, L)
 
-    outline = sil.geoms if hasattr(sil, "geoms") else [sil]
-    outline_d = " ".join(_path_d(list(g.exterior.coords), True) for g in outline)
+    polys = [affinity.translate(rot_geom(sils[p.design], p.rot), p.tx, p.ty) for p in res.placements]
+    info = _neighbours(polys, max(30.0, 3 * req.gap)) if polys else []
+    outlines = []
+    for ld in ldesigns:
+        geoms = ld.cut_sil.geoms if hasattr(ld.cut_sil, "geoms") else [ld.cut_sil]
+        outlines.append(" ".join(_d(list(g.exterior.coords), True) for g in geoms))
     return {
         "layout_id": L.id,
         "stats": L.stats,
         "notes": L.notes,
-        "outline_d": outline_d,
+        "outlines": outlines,
         "usable": [ux0, uy0, ux1, uy1],
-        "placements": [{"rot": p.rot, "tx": round(p.tx, 4), "ty": round(p.ty, 4)} for p in L.placements],
+        "placements": [dict(design=p.design, rot=round(p.rot, 4), tx=round(p.tx, 4), ty=round(p.ty, 4), **info[i])
+                       for i, p in enumerate(res.placements)],
     }
 
 
