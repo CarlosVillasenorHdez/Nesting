@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw
 from scipy.signal import fftconvolve
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon, box
+from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 # 2D affine matrices [a, b, d, e] for x' = a x + b y ; y' = d x + e y
@@ -80,6 +81,8 @@ class NestOptions:
     center: bool = True
     resolution: float = 0.0    # raster mm (0 = automatic)
     rot_step: int = 90         # allowed rotations: every `rot_step` degrees (90 = square only)
+    blocked: list = field(default_factory=list)   # polygons (sheet mm) where nothing may be placed (knots, cracks, damaged zones)
+    blocked_clear: float = 0.0  # extra clearance to blocked zones (effective min = max(this, gap/2))
 
 
 def allowed_angles(sheet_grain, carton_grain, step=90):
@@ -216,7 +219,7 @@ class Orient:
         self.mask = _rasterize(infl, self.w, self.h, res, ss)
 
 
-def _rasterize(poly, w, h, res, ss):
+def _rasterize(poly, w, h, res, ss, holes=False):
     W, H = w * ss, h * ss
     im = Image.new("L", (W, H), 0)
     dr = ImageDraw.Draw(im)
@@ -227,6 +230,9 @@ def _rasterize(poly, w, h, res, ss):
             continue
         pts = [(x * k, H - y * k) for x, y in g.exterior.coords]
         dr.polygon(pts, fill=255, outline=255)
+        if holes:
+            for r in g.interiors:
+                dr.polygon([(x * k, H - y * k) for x, y in r.coords], fill=0, outline=255)
     a = np.asarray(im) > 0
     a = a.reshape(h, ss, w, ss).any(axis=(1, 3))
     return np.ascontiguousarray(a[::-1])
@@ -484,10 +490,10 @@ def _refine(ctx, lat, Gw, Gh, step, deadline):
 
 def lattice_search(ctx: Ctx, rots, Gw, Gh, effort, deadline):
     res = ctx.res
-    base_mm = {"fast": 10.0, "normal": 7.0, "thorough": 4.0}[effort]
-    keep = {"fast": 25, "normal": 40, "thorough": 80}[effort]
+    base_mm = {"quick": 12.0, "fast": 10.0, "normal": 7.0, "thorough": 4.0}[effort]
+    keep = {"quick": 20, "fast": 25, "normal": 40, "thorough": 80}[effort]
     step = max(1, int(round(base_mm / res)))
-    ax_scale = {"fast": 1.3, "normal": 2.0, "thorough": 2.0}[effort]
+    ax_scale = {"quick": 1.2, "fast": 1.3, "normal": 2.0, "thorough": 2.0}[effort]
     fams = _families(rots)
     per_family = max(5.0, (deadline - time.time()) * 0.6 / max(1, len(fams)))
     valid = []
@@ -538,7 +544,7 @@ def _first_true(m, fx, fy, order):
 
 
 def greedy_multi(ctx, kd, keys_by_design, weights, caps, Gw, Gh, deadline, rng=None, placed=(),
-                 fx=1, fy=1, order="y", ew=0.0, jitter=0.0, max_add=400):
+                 fx=1, fy=1, order="y", ew=0.0, jitter=0.0, max_add=400, obstacle=None):
     """Corner-first greedy on raster feasibility maps.
 
     kd: orientation key -> design index; keys_by_design[d]: orientations offered for design d;
@@ -551,7 +557,11 @@ def greedy_multi(ctx, kd, keys_by_design, weights, caps, Gw, Gh, deadline, rng=N
         for k in keys:
             o = ctx.o[k]
             if k not in maps and Gw - o.w >= 0 and Gh - o.h >= 0:
-                maps[k] = np.ones((Gh - o.h + 1, Gw - o.w + 1), bool)
+                if obstacle is None:
+                    maps[k] = np.ones((Gh - o.h + 1, Gw - o.w + 1), bool)
+                else:
+                    hit = fftconvolve(obstacle.astype(np.float32), o.mask[::-1, ::-1].astype(np.float32), mode="valid")
+                    maps[k] = hit < 0.5
 
     def apply(k_new, x, y):
         nw, nh = ctx.o[k_new].w, ctx.o[k_new].h
@@ -651,7 +661,7 @@ def shape_nest(sil, spec: SheetSpec, opts: NestOptions, rots):
     res = opts.resolution or (0.5 if max(maxx - minx, maxy - miny) <= 400 else 1.0)
     if len(rots) > 4:
         res = max(res, 0.75)
-    budget = {"fast": 8.0, "normal": 20.0, "thorough": 60.0}[opts.effort]
+    budget = {"quick": 3.0, "fast": 8.0, "normal": 20.0, "thorough": 60.0}[opts.effort]
     t0 = time.time()
     p0 = _shape_nest_frame(sil, Uw, Uh, rots, opts, res, t0 + budget / 2)
     res0 = [Placement(r, ux0 + tx, uy0 + ty) for r, tx, ty in p0]
@@ -667,7 +677,7 @@ def _polys(sils, placements):
     return [affinity.translate(rot_geom(sils[p.design], p.rot), p.tx, p.ty) for p in placements]
 
 
-def verify(sils, placements, spec: SheetSpec, gap, tol=0.02):
+def verify(sils, placements, spec: SheetSpec, gap, tol=0.02, blocked=None, clear=0.0):
     """Exact-geometry check: inside usable area, spacing >= gap. Returns (ok, min_gap, issues)."""
     ux0, uy0, ux1, uy1 = spec.usable()
     polys = _polys(sils, placements)
@@ -676,6 +686,11 @@ def verify(sils, placements, spec: SheetSpec, gap, tol=0.02):
         b = g.bounds
         if b[0] < ux0 - tol or b[1] < uy0 - tol or b[2] > ux1 + tol or b[3] > uy1 + tol:
             issues.append(f"Carton {k + 1} is outside the usable area.")
+    if blocked:
+        B = unary_union(blocked)
+        for k, g in enumerate(polys):
+            if g.distance(B) < max(clear, 0) - tol or g.intersects(B):
+                issues.append(f"Carton {k + 1} touches a blocked zone.")
     min_gap = float("inf")
     if len(polys) > 1:
         tree = STRtree(polys)
@@ -691,14 +706,17 @@ def verify(sils, placements, spec: SheetSpec, gap, tol=0.02):
     return (not issues), (None if min_gap == float("inf") else min_gap), issues
 
 
-def repair(sils, placements, spec: SheetSpec, gap, tol=0.02):
+def repair(sils, placements, spec: SheetSpec, gap, tol=0.02, blocked=None, clear=0.0):
     """Drop any carton that breaks the rules (should not happen; safety net)."""
     ux0, uy0, ux1, uy1 = spec.usable()
     polys = _polys(sils, placements)
     keep = [True] * len(polys)
+    B = unary_union(blocked) if blocked else None
     for i, g in enumerate(polys):
         b = g.bounds
         if b[0] < ux0 - tol or b[1] < uy0 - tol or b[2] > ux1 + tol or b[3] > uy1 + tol:
+            keep[i] = False
+        elif B is not None and (g.intersects(B) or g.distance(B) < clear - tol):
             keep[i] = False
     if len(polys) > 1:
         tree = STRtree(polys)
@@ -770,6 +788,14 @@ def _nest_multi(parts, spec, opts, notes):
     Gh = int(math.floor((Uh + gap) / res + 1e-9))
     entries = {(d, a): (pack[d], a) for d in range(D) for a in angles[d]}
     ctx = Ctx(entries, gap, res)
+    obs = None
+    if opts.blocked:
+        B = unary_union(opts.blocked)
+        infl = max(0.0, opts.blocked_clear - gap / 2.0)
+        if infl > 0:
+            B = B.buffer(infl)
+        B = affinity.translate(B, -(ux0 - gap / 2.0), -(uy0 - gap / 2.0))
+        obs = _rasterize(B, Gw, Gh, res, 3, holes=True)
     kd = {k: k[0] for k in entries}
     ortho = [[a for a in angles[d] if _is_ortho(a)] for d in range(D)]
     qs = [p.quantity for p in parts]
@@ -777,7 +803,7 @@ def _nest_multi(parts, spec, opts, notes):
     weights = [q / sum(qs) for q in qs] if have_q else [1.0 / D] * D
     caps = [p.max_up for p in parts]
     areas = [(p.net_area or p.sil.area) for p in parts]
-    budget = {"fast": 8.0, "normal": 20.0, "thorough": 60.0}[opts.effort]
+    budget = {"quick": 3.0, "fast": 8.0, "normal": 20.0, "thorough": 60.0}[opts.effort]
     deadline = time.time() + budget
     rng = random.Random(20240601)
 
@@ -807,7 +833,7 @@ def _nest_multi(parts, spec, opts, notes):
                 sub.append([(d, a) for a in base + extra])
             fx, order = rng.choice([1, -1]), rng.choice(["y", "x"])
             ew, jit = rng.choice([0.0, 0.5, 1.0]), rng.choice([0.0, 0.3, 1.0])
-        placed = greedy_multi(ctx, kd, sub, weights, caps, Gw, Gh, deadline + 15, rng, fx=fx, order=order, ew=ew, jitter=jit)
+        placed = greedy_multi(ctx, kd, sub, weights, caps, Gw, Gh, deadline + 15, rng, fx=fx, order=order, ew=ew, jitter=jit, obstacle=obs)
         sc = score(placed)
         if best is None or sc > best[0]:
             best = (sc, placed)
@@ -827,12 +853,12 @@ def nest(parts, spec: SheetSpec, opts: NestOptions) -> NestResult:
     t0 = time.time()
     sils = [p.sil for p in parts]
     notes = []
-    res = _nest_single(parts[0], spec, opts, notes) if len(parts) == 1 else _nest_multi(parts, spec, opts, notes)
-    pl = repair(sils, res.placements, spec, opts.gap)
+    res = _nest_single(parts[0], spec, opts, notes) if (len(parts) == 1 and not opts.blocked) else _nest_multi(parts, spec, opts, notes)
+    pl = repair(sils, res.placements, spec, opts.gap, blocked=opts.blocked, clear=opts.blocked_clear)
     if len(parts) == 1 and parts[0].max_up and len(pl) > parts[0].max_up:
         pl = pl[:parts[0].max_up]
         notes.append(f"Limited to {parts[0].max_up} cartons per sheet as requested.")
-    if opts.center:
+    if opts.center and not opts.blocked:
         pl = center_layout(sils, pl, spec)
     res.placements = pl
     res.notes = notes + res.notes

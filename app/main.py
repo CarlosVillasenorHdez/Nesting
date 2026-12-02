@@ -14,7 +14,9 @@ from pydantic import BaseModel, Field
 
 from . import exporters as ex
 from .geometry import ROLES, UNIT_MM, build_silhouette
-from . import fold as fold_mod
+from . import fold as fold_mod, remnants, stock, vision
+from .shapes import make_shape
+from shapely.geometry import Polygon
 from .importers import ImportError_, load_dieline
 from .nesting import NestOptions, Part, SheetSpec, nest, rot_geom, verify
 
@@ -104,8 +106,18 @@ def set_units(did: str, req: UnitReq):
     return _dieline_json(d)
 
 
+class ShapeReq(BaseModel):
+    kind: Literal["rect", "rrect", "circle", "ellipse", "slot", "polygon"] = "rect"
+    w: float = Field(100, gt=0, le=20000)
+    h: float = Field(100, gt=0, le=20000)
+    r: float = Field(0, ge=0, le=10000)
+    points: list[list[float]] = []
+
+
 class DesignReq(BaseModel):
-    dieline_id: str
+    dieline_id: str = ""
+    shape: ShapeReq | None = None
+    label: str = ""
     roles: dict[str, str] = {}
     carton_grain: Literal["x", "y", "any"] = "any"
     quantity: int = Field(0, ge=0, le=100_000_000)
@@ -183,6 +195,10 @@ class NestReq(BaseModel):
     center: bool = True
     resolution: float = Field(0, ge=0, le=5)
     price_per_m2: float = Field(0, ge=0, le=1e6)
+    blocked: list[list[list[float]]] = []      # polygons in sheet mm (y up): knots, cracks, damaged zones
+    blocked_clear: float = Field(0, ge=0, le=200)
+    profile: Literal["press", "material"] = "press"
+    sheet_label: str = ""
 
 
 def _d(pts, closed):
@@ -210,17 +226,24 @@ def _neighbours(polys, reach, per=5):
     return out
 
 
-@app.post("/api/nest")
-def run_nest(req: NestReq):
-    from shapely import affinity
+def _build_parts(designs):
     from shapely.ops import unary_union
 
-    spec = SheetSpec(req.sheet_w, req.sheet_h, req.gripper, req.tail, req.left, req.right, req.bar, req.bar_edge)
-    ux0, uy0, ux1, uy1 = spec.usable()
-    if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
-        raise HTTPException(400, "The margins leave no usable area on the sheet.")
     parts, ldesigns, notes, gen_grooves = [], [], [], []
-    for dr in req.designs:
+    for dr in designs:
+        if dr.shape is not None:
+            sh = dr.shape
+            try:
+                poly = make_shape(sh.kind, sh.w, sh.h, sh.r, sh.points)
+            except ValueError as e:
+                raise HTTPException(400, f"Shape: {e}")
+            b = poly.bounds
+            name = dr.label or {"rect": "Rect", "rrect": "Rounded", "circle": "Circle", "ellipse": "Ellipse", "slot": "Slot", "polygon": "Polygon"}[sh.kind] + f" {b[2]-b[0]:.0f}×{b[3]-b[1]:.0f}"
+            parts.append(Part(sil=poly, name=name, carton_grain=dr.carton_grain, quantity=dr.quantity, max_up=dr.max_up, net_area=poly.area))
+            gen_grooves.append("")
+            ldesigns.append(ex.LayoutDesign(name=name, sil=poly, cut_sil=poly, paths=[(list(poly.exterior.coords), True, "cut")], carton_grain=dr.carton_grain,
+                                            quantity=dr.quantity, max_up=dr.max_up))
+            continue
         d = _get_dieline(dr.dieline_id)
         for k, r in dr.roles.items():
             if k in d.groups and r in ROLES:
@@ -262,34 +285,271 @@ def run_nest(req: NestReq):
                 notes.append(f"{d.name}: grooves skipped ({e}).")
         ldesigns.append(ex.LayoutDesign(name=d.name, sil=pack, cut_sil=cut_sil, paths=paths, carton_grain=dr.carton_grain,
                                         quantity=dr.quantity, max_up=dr.max_up))
-    opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort=req.effort, center=req.center,
-                       resolution=req.resolution, rot_step=req.rot_step)
+    return parts, ldesigns, notes, gen_grooves
+
+
+def _blocked_polys(raw):
+    out = []
+    for pts in raw or []:
+        if len(pts) >= 3:
+            g = Polygon([(float(x), float(y)) for x, y in pts]).buffer(0)
+            if not g.is_empty:
+                out += [x for x in (g.geoms if hasattr(g, "geoms") else [g]) if x.geom_type == "Polygon"]
+    return out
+
+
+def _layout(parts, ldesigns, notes, gen_grooves, spec, opts, price, profile="press", label="", blocked=None):
+    from shapely import affinity
+
     res = nest(parts, spec, opts)
     L = ex.Layout(id=uuid.uuid4().hex[:12], spec=spec, opts=opts, placements=res.placements, designs=ldesigns,
-                  method=res.method, seconds=res.seconds, notes=notes + list(res.notes), price_per_m2=req.price_per_m2)
+                  method=res.method, seconds=res.seconds, notes=list(notes) + list(res.notes), price_per_m2=price,
+                  blocked=blocked or [], profile=profile, sheet_label=label)
     sils = [p.sil for p in parts]
-    _ok, L.min_gap, _iss = verify(sils, res.placements, spec, opts.gap)
+    _ok, L.min_gap, _iss = verify(sils, res.placements, spec, opts.gap, blocked=blocked, clear=opts.blocked_clear)
     L.stats = ex.compute_stats(L)
     if not res.placements:
-        L.notes.append("No cartons fit inside the usable area. Check the sheet size, margins and units.")
+        L.notes.append("Nothing fits inside the usable area. Check the sheet size, margins, units and blocked zones.")
     LAYOUTS.put(L.id, L)
-
     polys = [affinity.translate(rot_geom(sils[p.design], p.rot), p.tx, p.ty) for p in res.placements]
-    info = _neighbours(polys, max(30.0, 3 * req.gap)) if polys else []
+    info = _neighbours(polys, max(30.0, 3 * opts.gap)) if polys else []
     outlines = []
     for ld in ldesigns:
         geoms = ld.cut_sil.geoms if hasattr(ld.cut_sil, "geoms") else [ld.cut_sil]
         outlines.append(" ".join(_d(list(g.exterior.coords), True) for g in geoms))
-    return {
+    ux0, uy0, ux1, uy1 = spec.usable()
+    return L, sils, {
         "layout_id": L.id,
         "stats": L.stats,
         "notes": L.notes,
         "outlines": outlines,
         "grooves": gen_grooves,
         "usable": [ux0, uy0, ux1, uy1],
+        "blocked": [[[round(x, 2), round(y, 2)] for x, y in list(b.exterior.coords)[:-1]] for b in (blocked or [])],
+        "sheet": [spec.width, spec.height],
+        "label": label,
         "placements": [dict(design=p.design, rot=round(p.rot, 4), tx=round(p.tx, 4), ty=round(p.ty, 4), **info[i])
                        for i, p in enumerate(res.placements)],
     }
+
+
+@app.post("/api/nest")
+def run_nest(req: NestReq):
+    spec = SheetSpec(req.sheet_w, req.sheet_h, req.gripper, req.tail, req.left, req.right, req.bar, req.bar_edge)
+    ux0, uy0, ux1, uy1 = spec.usable()
+    if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
+        raise HTTPException(400, "The margins leave no usable area on the sheet.")
+    parts, ldesigns, notes, gen = _build_parts(req.designs)
+    blocked = _blocked_polys(req.blocked)
+    opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort=req.effort, center=req.center,
+                       resolution=req.resolution, rot_step=req.rot_step, blocked=blocked, blocked_clear=req.blocked_clear)
+    _L, _s, resp = _layout(parts, ldesigns, notes, gen, spec, opts, req.price_per_m2, req.profile, req.sheet_label, blocked)
+    return resp
+
+
+# --------------------------------------------------------------------------- stock catalogue
+class PlankReq(BaseModel):
+    name: str = "Plancha"
+    material: str = ""
+    thickness: float = 0
+    width: float = Field(1220, gt=1, le=20000)
+    height: float = Field(2440, gt=1, le=20000)
+    price: float = 0
+    qty: int = Field(1, ge=0, le=100000)
+    notes: str = ""
+    blocked: list[list[list[float]]] = []
+    grain: Literal["w", "h", "any"] = "any"
+    origin: str = ""
+
+
+@app.get("/api/stock")
+def stock_list():
+    return stock.list_planks()
+
+
+@app.post("/api/stock")
+def stock_create(req: PlankReq):
+    return stock.create(req.model_dump())
+
+
+@app.put("/api/stock/{pid}")
+def stock_update(pid: str, req: PlankReq):
+    p = stock.update(pid, req.model_dump())
+    if not p:
+        raise HTTPException(404, "Plank not found")
+    return p
+
+
+@app.delete("/api/stock/{pid}")
+def stock_delete(pid: str):
+    if not stock.delete(pid):
+        raise HTTPException(404, "Plank not found")
+    return {"ok": True}
+
+
+@app.post("/api/stock/{pid}/photo")
+async def stock_photo(pid: str, file: UploadFile = File(...)):
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "File too large (max 40 MB).")
+    try:
+        p = stock.set_photo(pid, data)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"Could not read the image: {e}")
+    if not p:
+        raise HTTPException(404, "Plank not found")
+    return p
+
+
+@app.get("/api/stock/{pid}/photo")
+def stock_photo_get(pid: str):
+    f = stock.photo_path(pid)
+    if not f:
+        raise HTTPException(404, "No photo")
+    return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
+class DetectReq(BaseModel):
+    sensitivity: float = Field(2.2, ge=0.5, le=8)
+    min_area: float = Field(150, ge=1, le=1e6)
+    margin: float = Field(6, ge=0, le=100)
+    merge: float = Field(12, ge=0, le=200)
+    mode: Literal["dark", "both"] = "dark"
+
+
+@app.post("/api/stock/{pid}/detect")
+def stock_detect(pid: str, req: DetectReq):
+    p, f = stock.get(pid), stock.photo_path(pid)
+    if not p or not f:
+        raise HTTPException(404, "Plank or photo not found")
+    with open(f, "rb") as fh:
+        polys, info = vision.detect_defects(fh.read(), p["width"], p["height"], req.sensitivity, req.min_area, req.margin, req.merge, req.mode)
+    return {"polygons": polys, "info": info}
+
+
+# --------------------------------------------------------------------------- production plan (several sheets, stock, remnants)
+class PlanReq(BaseModel):
+    designs: list[DesignReq] = Field(min_length=1, max_length=12)
+    sheet_w: float = Field(1220, gt=10, le=20000)
+    sheet_h: float = Field(2440, gt=10, le=20000)
+    margin: float = Field(10, ge=0, le=500)            # edge margin on all sides (material profile)
+    gripper: float | None = None                       # press margins (override `margin` when given)
+    tail: float | None = None
+    left: float | None = None
+    right: float | None = None
+    bar: float = 0
+    bar_edge: Literal["gripper", "tail", "none"] = "tail"
+    stock_ids: list[str] = []                          # candidate planks (empty = unlimited generic sheets)
+    max_sheets: int = Field(30, ge=1, le=200)
+    gap: float = Field(3, ge=0, le=100)
+    sheet_grain: Literal["w", "h", "any"] = "any"
+    rot_step: Literal[90, 45, 30, 15, 5] = 90
+    mode: Literal["auto", "rect", "shape"] = "auto"
+    effort: Literal["quick", "fast", "normal"] = "quick"
+    blocked: list[list[list[float]]] = []
+    blocked_clear: float = Field(0, ge=0, le=200)
+    price_per_m2: float = Field(0, ge=0, le=1e6)
+    profile: Literal["press", "material"] = "material"
+
+
+@app.post("/api/plan")
+def plan(req: PlanReq):
+    import dataclasses
+
+    parts0, ldesigns, notes0, gen = _build_parts(req.designs)
+    qty = [max(0, d.quantity) for d in req.designs]
+    if not any(qty):
+        raise HTTPException(400, "Enter the quantity needed for at least one part.")
+    remaining = list(qty)
+    cands = []
+    for pid in req.stock_ids:
+        p = stock.get(pid)
+        if p:
+            cands.append({"id": pid, "name": p["name"], "w": p["width"], "h": p["height"], "blocked": _blocked_polys(p.get("blocked")),
+                          "price": p.get("price", 0), "left": p.get("qty", 1), "grain": p.get("grain", "any")})
+    if not req.stock_ids:
+        cands = [{"id": None, "name": "", "w": req.sheet_w, "h": req.sheet_h, "blocked": _blocked_polys(req.blocked), "price": 0, "left": 10 ** 6, "grain": req.sheet_grain}]
+    elif not cands:
+        raise HTTPException(404, "None of the selected planks exists.")
+    sheets, used = [], {}
+    while any(r > 0 for r in remaining) and len(sheets) < req.max_sheets:
+        parts = [dataclasses.replace(p, quantity=r, max_up=r if r > 0 else 1) for p, r in zip(parts0, remaining)]
+        live = [i for i, r in enumerate(remaining) if r > 0]
+        sub_parts = [parts[i] for i in live]
+        sub_ld = [ldesigns[i] for i in live]
+        sub_gen = [gen[i] for i in live]
+        best = None
+        for c in cands:
+            if used.get(c["id"], 0) >= c["left"]:
+                continue
+            g_, t_, l_, r_ = (req.margin if v is None else v for v in (req.gripper, req.tail, req.left, req.right))
+            spec = SheetSpec(c["w"], c["h"], g_, t_, l_, r_, req.bar, req.bar_edge)
+            ux0, uy0, ux1, uy1 = spec.usable()
+            if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
+                continue
+            opts = NestOptions(gap=req.gap, sheet_grain=c["grain"] if req.stock_ids else req.sheet_grain, mode=req.mode, effort=req.effort, center=False,
+                               rot_step=req.rot_step, blocked=c["blocked"], blocked_clear=req.blocked_clear)
+            try:
+                res = nest(sub_parts, spec, opts)
+            except Exception:  # noqa: BLE001
+                continue
+            if not res.placements:
+                continue
+            placed_area = sum(sub_parts[p.design].net_area or sub_parts[p.design].sil.area for p in res.placements)
+            free_area = max(1.0, (ux1 - ux0) * (uy1 - uy0) - sum(b.area for b in c["blocked"]))
+            score = (placed_area / free_area, placed_area)
+            if best is None or score > best[0]:
+                best = (score, c, spec, opts, res)
+        if best is None:
+            break
+        _sc, c, spec, opts, _res = best
+        used[c["id"]] = used.get(c["id"], 0) + 1
+        idx = len(sheets) + 1
+        label = f"Sheet {idx}" + (f" · {c['name']}" if c["name"] else "")
+        L, _s, resp = _layout(sub_parts, sub_ld, [], sub_gen, spec, opts, req.price_per_m2, req.profile, label, c["blocked"])
+        got = [0] * len(sub_parts)
+        for pl in L.placements:
+            got[pl.design] += 1
+        L.letters = [ex.LETTERS[i] for i in live]
+        # remap to global design indices so the UI can draw every sheet with the same colours/letters
+        for pp in resp["placements"]:
+            pp["design"] = live[pp["design"]]
+        n_all = len(parts0)
+        outl, grv, rows = [""] * n_all, [""] * n_all, []
+        local = resp["stats"]["designs"]
+        for k, i in enumerate(live):
+            outl[i], grv[i] = resp["outlines"][k], resp["grooves"][k]
+        for i in range(n_all):
+            if i in live:
+                row = dict(local[live.index(i)]); row["index"] = i; row["letter"] = ex.LETTERS[i]
+            else:
+                row = {"index": i, "name": parts0[i].name, "letter": ex.LETTERS[i], "count": 0, "net_area_mm2": round(parts0[i].net_area, 1), "bbox_mm": [0, 0], "quantity": qty[i]}
+            rows.append(row)
+        resp["outlines"], resp["grooves"], resp["stats"]["designs"] = outl, grv, rows
+        for k, i in enumerate(live):
+            remaining[i] = max(0, remaining[i] - got[k])
+        resp["designs_map"] = live
+        resp["stock_id"] = c["id"]
+        resp["stock_name"] = c["name"]
+        rem = remnants.free_rectangles([p.sil for p in sub_parts], L.placements, c["blocked"], spec, opts.gap)
+        resp["remnants"] = rem
+        resp["placed"] = got
+        resp["cost"] = round(c["price"], 2) if c["price"] else (round(spec.width * spec.height / 1e6 * req.price_per_m2, 2) if req.price_per_m2 else 0)
+        sheets.append(resp)
+        if not any(got):
+            break
+    total_cost = round(sum(s["cost"] for s in sheets), 2)
+    done = [q - r for q, r in zip(qty, remaining)]
+    return {"sheets": sheets, "requested": qty, "placed": done, "remaining": remaining, "names": [p.name for p in parts0], "total_cost": total_cost,
+            "complete": not any(remaining), "notes": notes0}
+
+
+@app.get("/api/layouts/{lid}/remnants")
+def layout_remnants(lid: str):
+    L = LAYOUTS.get(lid)
+    if L is None:
+        raise HTTPException(404, "Layout expired")
+    return remnants.free_rectangles([d.sil for d in L.designs], L.placements, L.blocked, L.spec, L.opts.gap)
 
 
 def _safe(name):
@@ -319,3 +579,53 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+class RemnantReq(BaseModel):
+    x: float
+    y: float
+    w: float = Field(gt=1)
+    h: float = Field(gt=1)
+    name: str = "Sobrante"
+    from_id: str | None = None
+
+
+@app.post("/api/layouts/{lid}/remnant")
+def save_remnant(lid: str, req: RemnantReq):
+    """Store a free rectangle of a layout as a new plank (defects inside it are carried over)."""
+    from shapely import affinity
+    from shapely.geometry import box
+
+    L = LAYOUTS.get(lid)
+    if L is None:
+        raise HTTPException(404, "Layout expired")
+    r = box(req.x, req.y, req.x + req.w, req.y + req.h)
+    blocked = []
+    for b in L.blocked:
+        g = b.intersection(r)
+        for x in (g.geoms if hasattr(g, "geoms") else [g]):
+            if x.geom_type == "Polygon" and x.area > 1:
+                x = affinity.translate(x, -req.x, -req.y)
+                blocked.append([[round(a, 1), round(b_, 1)] for a, b_ in list(x.exterior.coords)[:-1]])
+    base = stock.get(req.from_id) if req.from_id else None
+    d = {"name": req.name, "width": round(req.w, 1), "height": round(req.h, 1), "blocked": blocked, "qty": 1, "origin": "remnant"}
+    if base:
+        d.update(material=base.get("material", ""), thickness=base.get("thickness", 0), grain=base.get("grain", "any"),
+                 price=round(base.get("price", 0) * (req.w * req.h) / max(1.0, base["width"] * base["height"]), 2))
+    return stock.create(d)
+
+
+@app.get("/api/layouts/zip")
+def layouts_zip(ids: str, fmt: Literal["pdf", "dxf", "svg", "csv"] = "pdf"):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, lid in enumerate(ids.split(",")[:200], 1):
+            L = LAYOUTS.get(lid)
+            if L is None:
+                continue
+            fn = {"pdf": ex.export_pdf, "dxf": ex.export_dxf, "svg": ex.export_svg, "csv": ex.export_csv}[fmt]
+            z.writestr(f"sheet_{n:02d}.{fmt}", fn(L))
+    return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="sheets_' + fmt + '.zip"'})

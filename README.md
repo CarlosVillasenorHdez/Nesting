@@ -38,6 +38,22 @@ Built-in help: “?” buttons, a glossary and a quick guide (EN/ES) explain gra
 cut vs crease vs bleed, spacing, rotations. Keys: `F` fit, `M` measure, `Esc` cancel, `+`/`-` zoom.
 Press profiles are saved in the browser.
 
+## v0.4 — more than cartons
+
+Pick the work mode at the top of the left panel:
+
+- **Cartons** – the original press workflow (gripper, tail, colour bar, grain).
+- **Labels** – print-and-cut sheets/rolls: small margins, label presets, a matrix readout (columns × rows) when one label size is repeated.
+- **Parts (MDF · acrylic · wood)** – add simple parts (rectangle, rounded, circle, slot, ellipse) or import DXF/SVG/PDF outlines, set a kerf/spacing, uniform board margin and quantities.
+
+**Plank catalogue** (`📚 Open plank catalogue`): boards with size, price, stock, grain, a top-down photo and *unusable zones* (knots, cracks, damaged edges). Draw zones by hand (polygon / rectangle / circle) or press *Detect*: a basic contrast heuristic proposes zones that you review and add. Nesting never places a part on a zone (clearance configurable). Data is stored in `data/stock.json` + `data/photos/`.
+
+**Production plan** (`Production plan (several sheets)`): enter quantities and tick the planks it may use; it picks the best plank for each sheet until the order is covered, reports cost, unplaced parts and lets you browse sheet by sheet and download everything as a ZIP (PDF/DXF/SVG/CSV).
+
+**Remnants**: free rectangles left on a sheet are shown in green and can be saved to the catalogue as new planks.
+
+Limits: defect detection is a classic image-processing heuristic (assumes the photo shows the whole board, cropped to its edges, with even lighting) — always review it. No G-code/CNC output yet; DXF is the exchange format.
+
 ## How the nesting works
 * **Rectangular** – bounding-box grids and two-block guillotine layouts with 90° rotations.
 * **True shape** – the cut outline is rasterised (0.5 mm, conservative). The engine searches

@@ -239,7 +239,7 @@ function setTab(tab) {
   if (!V().init) fit(); else render();
 }
 $("tabSheet").onclick = () => setTab("sheet"); $("tabDie").onclick = () => { if (state.designs.length) setTab("die"); };
-$("tab3d").onclick = () => { if (state.designs.length) setTab("3d"); };
+$("tab3d").onclick = () => { if (state.designs.length && !state.designs[state.dieIdx].shape) setTab("3d"); };
 function renderDSel() {
   const e = $("dsel"); e.style.display = (state.tab === "die" || state.tab === "3d") && state.designs.length > 1 ? "flex" : "none";
   e.innerHTML = state.designs.map((d, i) => `<button data-i="${i}" class="${i === state.dieIdx ? "on" : ""}" style="${i === state.dieIdx ? "background:" + COLORS[i % 6] + ";border-color:" + COLORS[i % 6] : ""}">${LET[i]}</button>`).join("");
@@ -335,6 +335,7 @@ function foldBody(d) {
 const foldBusy = new Set();
 async function ensureFold(i, force) {
   const d = state.designs[i]; if (!d) return null;
+  if (d.shape) { d.fold = { panels: [], steps: [], grooves: [], warnings: ["shape"], bbox: [0, 0, 1, 1] }; return d.fold; }
   const body = foldBody(d), key = JSON.stringify(body);
   if (!force && d.foldKey === key && d.fold) return d.fold;
   if (foldBusy.has(d.die.id + key)) return d.fold;
@@ -353,6 +354,7 @@ function renderDesignsKeep(i) { const c = document.querySelector(`.dcard[data-i=
 function renderDesigns() {
   const box = $("designs");
   box.innerHTML = state.designs.map((d, i) => {
+    if (d.shape) return shapeCard(d, i);
     const die = d.die, hasBleed = die.groups.some(g => g.role === "bleed"), col = COLORS[i % 6];
     const warn = [...(die.warnings || [])].concat(die.unit_guess ? [t("unit_guess")] : []).map(w => `<div class="warn">${esc(w)}</div>`).join("");
     const rows = die.groups.map(g => {
@@ -386,6 +388,7 @@ function renderDesigns() {
   }).join("");
   box.querySelectorAll(".dcard").forEach(card => {
     const i = +card.dataset.i, d = state.designs[i];
+    if (d.shape) return;
     card.querySelector("[data-rm]").onclick = () => { state.designs.splice(i, 1); state.layout = null; state.sel = -1; state.stale = false; snapCache.key = ""; state.dieIdx = Math.max(0, Math.min(state.dieIdx, state.designs.length - 1)); state.views.sheet.init = false; state.views.die.init = false; if (!state.designs.length) setTab("sheet"); renderDesigns(); renderDSel(); renderResults(); renderInfo(); updateGoHint(); setExports(); render(); };
     card.querySelector("[data-view]").onclick = () => { state.dieIdx = i; state.views.die.init = false; setTab("die"); renderDesigns(); };
     card.querySelector(".dname").onclick = card.querySelector("[data-view]").onclick;
@@ -410,6 +413,7 @@ function renderDesigns() {
       const ch = tr.querySelector("[data-sug]"); if (ch) ch.onclick = () => { g.role = ch.dataset.sug; g.locked = true; snapCache.key = ""; renderDesigns(); inputChanged(); };
     });
   });
+  if (window.afterDesigns) afterDesigns();
 }
 
 /* ------------------------------------------------------------------ settings / profiles / stale */
@@ -439,21 +443,28 @@ function updateGoHint() {
 }
 
 /* ------------------------------------------------------------------ nest */
+function designBody(d) {
+  const base = { carton_grain: d.carton_grain, quantity: d.quantity | 0, max_up: d.max_up | 0, label: d.label || "" };
+  if (d.shape) return Object.assign(base, { shape: { kind: d.shape.kind, w: +d.shape.w || 1, h: +d.shape.h || 1, r: +d.shape.r || 0, points: d.shape.points || [] } });
+  return Object.assign(base, { dieline_id: d.die.id, roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), use_bleed: d.use_bleed, glue_flap: String(d.glue_flap), grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 });
+}
 let busyT;
 $("go").onclick = async () => {
   if (state.busy || !state.designs.length) return;
   for (const d of state.designs) if (!d.die.groups.some(g => g.role === "cut")) { toast("“" + d.die.name + "”: " + t("no_cut"), true); return; }
   const body = {
-    designs: state.designs.map(d => ({ dieline_id: d.die.id, roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), carton_grain: d.carton_grain, quantity: d.quantity | 0, max_up: d.max_up | 0, use_bleed: d.use_bleed, glue_flap: String(d.glue_flap), grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 })),
+    designs: state.designs.map(designBody),
     sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
     gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: $("effort").value, center: $("center").checked, resolution: 0, price_per_m2: num("price")
   };
+  Object.assign(body, window.extraBody ? extraBody() : {});
   const sp = spec(), t0 = Date.now(); state.busy = true; updateGoHint();
   $("busy").style.display = "grid"; $("busytxt").textContent = t("calculating");
   busyT = setInterval(() => { $("busytxt").textContent = t("calculating") + " " + Math.round((Date.now() - t0) / 1000) + " s"; }, 500);
   try {
     const res = await api("/api/nest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     res.spec = sp; res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = state.designs.map(d => d.die.name);
+    state.plan = null; if (window.afterNest) afterNest(res);
     state.layout = res; state.stale = false; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false;
     $("stale").style.display = "none"; renderResults(); renderInfo(); setExports(); setTab("sheet"); requestAnimationFrame(fit);
   } catch (e) { toast(e.message, true); }
@@ -481,6 +492,7 @@ function renderResults() {
   }
   if (L.notes && L.notes.length) h += `<ul class="notes">${L.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
   box.innerHTML = h; box.style.display = "";
+  if (window.afterResults) afterResults(box);
   setTimeout(() => { if (!state.busy) scheduleRender(); }, 30);
 }
 
@@ -554,7 +566,7 @@ function render() {
   const hasD = state.designs.length > 0;
   $("empty").style.display = hasD ? "none" : "grid"; $("legend").style.display = hasD && state.tab !== "3d" ? "flex" : "none";
   $("hintbar").textContent = hasD && state.tab !== "3d" ? (state.tool === "meas" ? t("hint_measure") : t("hint_zoom")) : "";
-  $("tabDie").disabled = !hasD; $("tab3d").disabled = !hasD;
+  $("tabDie").disabled = !hasD; $("tab3d").disabled = !hasD || !!(state.designs[state.dieIdx] && state.designs[state.dieIdx].shape);
   if (state.tab === "3d") { svg.style.display = "none"; return; } else svg.style.display = "";
   if (!hasD) { gBg.innerHTML = gWorld.innerHTML = gOv.innerHTML = ""; return; }
   if (!V().init) fitBox(sceneBox(), state.tab === "sheet" ? 80 : 90);
@@ -570,6 +582,7 @@ function renderSheet() {
   let bg = `<defs><pattern id="fibH" width="8" height="9" patternUnits="userSpaceOnUse"><line x1="0" x2="8" y1="4.5" y2="4.5" stroke="#e6dcc6" stroke-width="1"/></pattern><pattern id="fibV" width="9" height="8" patternUnits="userSpaceOnUse"><line y1="0" y2="8" x1="4.5" x2="4.5" stroke="#e6dcc6" stroke-width="1"/></pattern></defs>`;
   bg += `<rect x="${X0 + 4}" y="${Y0 + 5}" width="${X1 - X0}" height="${Y1 - Y0}" fill="#0002"/>`;
   bg += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="#fffdf9" stroke="#8a94a2" stroke-width="1.5"/>`;
+  if (window.photoSvg) bg += photoSvg(X0, Y0, X1, Y1);
   if (tg.grain && axis !== "any") bg += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="url(#${axis === "w" ? "fibH" : "fibV"})"/>`;
   const ux0 = sx(s.ux0), ux1 = sx(s.ux1), uy0 = sy(s.uy0), uy1 = sy(s.uy1);
   if (tg.margins) {
@@ -578,6 +591,7 @@ function renderSheet() {
   }
   bg += `<rect x="${ux0}" y="${uy1}" width="${Math.max(0, ux1 - ux0)}" height="${Math.max(0, uy0 - uy1)}" fill="none" stroke="#667085" stroke-width="1.2" stroke-dasharray="6 4"/>`;
   bg += `<line x1="${X0}" x2="${X1}" y1="${Y1 + 3}" y2="${Y1 + 3}" stroke="#101828" stroke-width="3"/>`;
+  if (window.blockedSvg) bg += blockedSvg();
   gBg.innerHTML = bg;
 
   /* world: cartons */
@@ -652,6 +666,7 @@ function renderSheet() {
       p.nn.slice(0, 5).forEach(n => { const x1 = sx(n.p[0]), y1 = sy(n.p[1]), x2 = sx(n.q[0]), y2 = sy(n.q[1]); o += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#7c3aed" stroke-width="2"/>` + TX((x1 + x2) / 2 + 6, (y1 + y2) / 2 - 4, n.d.toFixed(1), { s: 10, c: "#6d28d9", w: 700, a: "start" }); });
     }
   }
+  if (window.remnantsSvg) o += remnantsSvg();
   gOv.innerHTML = o;
 }
 function renderDie() {

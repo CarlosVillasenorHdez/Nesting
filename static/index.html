@@ -19,10 +19,12 @@
 </header>
 <main>
 <aside id="side">
+  <div class="seg h modeseg" id="modeSeg"></div>
   <section class="card">
     <h2><span class="n">1</span><span data-t="s_designs"></span></h2>
     <div class="drop" id="drop"><b data-t="drop1"></b><span data-t="drop2"></span>
       <input type="file" id="file" accept=".svg,.pdf,.dxf" multiple hidden></div>
+    <div class="shapebar" id="shapeBar"></div>
     <div id="designs"></div>
   </section>
 
@@ -41,7 +43,21 @@
     <div class="hint" data-t="sg_hint" style="margin-top:6px"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="cardStock">
+    <h2><span data-t="s_stock"></span><button class="q" data-g="stock">?</button></h2>
+    <div id="stockChip"></div>
+    <div class="row"><button class="btn sm" id="btnStock" data-t="open_stock" style="flex:1"></button></div>
+    <div class="hint" data-t="stock_hint"></div>
+    <div id="stockPick"></div>
+  </section>
+
+  <section class="card" id="cardMargin">
+    <h2><span class="n">3</span><span data-t="s_margin"></span></h2>
+    <div class="row"><label class="f"><span class="lt" data-t="edge_margin"></span><input type="number" id="edge_margin" value="10" min="0" step="1"></label></div>
+    <div class="hint" data-t="margin_hint"></div>
+  </section>
+
+  <section class="card" id="cardPress">
     <h2><span class="n">3</span><span data-t="s_press"></span><button class="q" data-g="gripper">?</button></h2>
     <div class="row">
       <label class="f"><span class="lt"><span data-t="gripper"></span><button class="q" data-g="gripper">?</button></span><input type="number" id="gripper" value="10" min="0" step="1"></label>
@@ -89,6 +105,7 @@
 
   <div class="stickygo">
     <button class="btn pri" id="go" data-t="calc"></button>
+    <button class="btn" id="goPlan" data-t="calc_plan"></button>
     <div class="hint" id="gohint"></div>
   </div>
 </aside>
@@ -113,6 +130,8 @@
     <span class="tg on" id="tgGrain"><span data-t="tog_grain"></span></span>
     <span class="tg" id="tgGaps"><span data-t="tog_gaps"></span></span>
     <span class="tg on" id="tgPanels" style="display:none"><span data-t="tog_panels"></span></span>
+    <span class="planNav" id="planNav" style="display:none"><button class="ib" id="planPrev">‹</button><b id="planLbl"></b><button class="ib" id="planNext">›</button></span>
+    <span class="tg" id="tgRemn" style="display:none"><span data-t="tog_remn"></span></span>
     <span class="stale" id="stale" style="display:none" data-t="stale"></span>
     <div class="ex" id="exports">
       <a class="btn sm dis" id="xPdf" data-t="x_pdf"></a>
@@ -162,5 +181,6 @@
 <script src="/static/help.js"></script>
 <script type="module" src="/static/fold3d.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/parts.js"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ from .nesting import NestOptions, Placement, SheetSpec, rot_pts
 
 COLORS = {"cut": "#e60000", "crease": "#0050ff", "perf": "#00a040", "bleed": "#2f9e44", "groove": "#c026d3"}
 ROLE_LAYER = {"cut": "CUT", "crease": "CREASE", "perf": "PERF", "bleed": "BLEED", "groove": "GLUE_GROOVE"}
-LETTERS = "ABCDEFGHIJ"
+LETTERS = "ABCDEFGHIJKL"
 
 
 @dataclass
@@ -43,14 +43,21 @@ class Layout:
     stats: dict = field(default_factory=dict)
     min_gap: float | None = None
     price_per_m2: float = 0.0
+    blocked: list = field(default_factory=list)   # polygons (sheet mm): knots / defects / damaged zones
+    profile: str = "press"                        # press | material
+    sheet_label: str = ""
+    letters: list = field(default_factory=list)    # letter of each local design (when a sheet holds only some of the designs)
 
     @property
     def name(self):
         return " + ".join(d.name for d in self.designs)
 
+    def letter_of(self, d):
+        return self.letters[d] if self.letters else LETTERS[d]
+
     def label(self, i, number):
         """Carton label: 'A3' for several designs, '3' for one."""
-        return f"{LETTERS[self.placements[i].design]}{number}" if len(self.designs) > 1 else str(number)
+        return f"{self.letter_of(self.placements[i].design)}{number}" if (len(self.designs) > 1 or self.letters) else str(number)
 
 
 def transform(pts, pl: Placement):
@@ -80,7 +87,7 @@ def compute_stats(L: Layout) -> dict:
     per = []
     for i, (d, c) in enumerate(zip(L.designs, counts)):
         b = d.cut_sil.bounds
-        row = {"index": i, "name": d.name, "letter": LETTERS[i], "count": c, "net_area_mm2": round(d.cut_sil.area, 1),
+        row = {"index": i, "name": d.name, "letter": L.letter_of(i), "count": c, "net_area_mm2": round(d.cut_sil.area, 1),
                "bbox_mm": [round(b[2] - b[0], 2), round(b[3] - b[1], 2)], "quantity": d.quantity}
         if sheet_cost and used > 0 and c:
             row["board_cost_per_1000"] = round(sheet_cost * d.cut_sil.area / used * 1000, 2)
@@ -137,6 +144,9 @@ def export_svg(L: Layout) -> bytes:
     if s.bar > 0 and s.bar_edge in ("gripper", "tail"):
         by0 = s.gripper if s.bar_edge == "gripper" else H - s.tail - s.bar
         out.append(f'<g id="COLORBAR"><rect x="{_fmt(s.left)}" y="{_fmt(by0)}" width="{_fmt(W-s.left-s.right)}" height="{_fmt(s.bar)}" fill="#fff3c4" stroke="#c9a400" stroke-width="0.2"/></g>')
+    if L.blocked:
+        bd = " ".join("M" + " L".join(f"{_fmt(x)},{_fmt(y)}" for x, y in list(b.exterior.coords)) + " Z" for b in L.blocked)
+        out.append(f'<g id="BLOCKED"><path d="{bd}" fill="#c92a2a" fill-opacity="0.25" stroke="#c92a2a" stroke-width="0.3"/></g>')
     groups = {"cut": [], "crease": [], "perf": [], "bleed": [], "groove": []}
     for pl in L.placements:
         for pts, closed, role in L.designs[pl.design].paths:
@@ -167,6 +177,7 @@ def export_dxf(L: Layout) -> bytes:
     doc.layers.add("PERF", color=3, linetype="DASHED")
     doc.layers.add("BLEED", color=3)
     doc.layers.add("GLUE_GROOVE", color=6)
+    doc.layers.add("BLOCKED", color=1, linetype="DASHED")
     doc.layers.add("INFO", color=7)
     msp = doc.modelspace()
     s = L.spec
@@ -180,6 +191,8 @@ def export_dxf(L: Layout) -> bytes:
     if s.bar > 0 and s.bar_edge in ("gripper", "tail"):
         by0 = s.gripper if s.bar_edge == "gripper" else s.height - s.tail - s.bar
         rect(s.left, by0, s.width - s.right, by0 + s.bar, "COLORBAR")
+    for b in L.blocked:
+        msp.add_lwpolyline([tuple(map(float, p)) for p in list(b.exterior.coords)[:-1]], close=True, dxfattribs={"layer": "BLOCKED"})
     layer = ROLE_LAYER
     for pl in L.placements:
         for pts, closed, role in L.designs[pl.design].paths:
@@ -223,7 +236,7 @@ def export_csv(L: Layout) -> bytes:
     w.writerow([])
     w.writerow(["carton", "design", "rotation_deg", "tx_mm", "ty_mm"])
     for i, p in enumerate(L.placements, 1):
-        w.writerow([i, LETTERS[p.design], round(p.rot, 2), round(p.tx, 3), round(p.ty, 3)])
+        w.writerow([i, L.letter_of(p.design), round(p.rot, 2), round(p.tx, 3), round(p.ty, 3)])
     return buf.getvalue().encode("utf-8-sig")
 
 
@@ -279,10 +292,24 @@ def export_pdf(L: Layout) -> bytes:
     c.setLineWidth(0.3)
     c.rect(*P(ux0, uy0), (ux1 - ux0) * sc * mm, (uy1 - uy0) * sc * mm, stroke=1, fill=0)
     c.setDash()
+    if L.blocked:
+        c.saveState()
+        c.setFillColorRGB(0.79, 0.16, 0.16, alpha=0.25)
+        c.setStrokeColorRGB(0.79, 0.16, 0.16)
+        c.setLineWidth(0.4)
+        for b in L.blocked:
+            p = c.beginPath()
+            cs_ = list(b.exterior.coords)
+            p.moveTo(*P(*cs_[0]))
+            for x, y in cs_[1:]:
+                p.lineTo(*P(x, y))
+            p.close()
+            c.drawPath(p, stroke=1, fill=1)
+        c.restoreState()
     # gripper label
     c.setFillColorRGB(0.3, 0.3, 0.3)
     c.setFont("Helvetica-Bold", 7)
-    c.drawCentredString(P(W / 2, 0)[0], (oy - 4) * mm, "GRIPPER EDGE  (feed direction  ^)")
+    c.drawCentredString(P(W / 2, 0)[0], (oy - 4) * mm, ("GRIPPER EDGE  (feed direction  ^)" if L.profile == "press" else "BOTTOM EDGE (y = 0)") + (f"   |   {L.sheet_label}" if L.sheet_label else ""))
     c.setFont("Helvetica", 7)
     c.drawCentredString(P(W / 2, 0)[0], (oy + H * sc + 2) * mm, f"{W:g} mm")
     c.saveState()
