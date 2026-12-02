@@ -43,22 +43,40 @@ def build_panels(cut_sil, crease_paths, ext=0.7):
     for pg in _polys(cut_sil):
         lines.append(pg.exterior)
         lines += list(pg.interiors)
-    cl = []
+    bound = unary_union(lines)
+    raw = []
     for pts, closed in crease_paths:
         pts = [tuple(map(float, p)) for p in pts]
         if closed and pts[0] != pts[-1]:
             pts.append(pts[0])
-        if len(pts) < 2:
-            continue
+        if len(pts) >= 2:
+            raw.append((pts, closed))
+    allcr = unary_union([LineString(p) for p, _c in raw]) if raw else LineString()
+    cl = []
+    for idx, (pts, closed) in enumerate(raw):
         if not closed:
-            (ax, ay), (bx, by) = pts[0], pts[1]
-            L = math.hypot(bx - ax, by - ay)
-            if L > 1e-6:
-                pts[0] = (ax - (bx - ax) / L * ext, ay - (by - ay) / L * ext)
-            (ax, ay), (bx, by) = pts[-2], pts[-1]
-            L = math.hypot(bx - ax, by - ay)
-            if L > 1e-6:
-                pts[-1] = (bx + (bx - ax) / L * ext, by + (by - ay) / L * ext)
+            me = LineString(pts)
+            others = unary_union([bound] + [LineString(q) for j, (q, _c) in enumerate(raw) if j != idx])
+            for end in (0, 1):
+                P = pts[0] if end == 0 else pts[-1]
+                Q = pts[1] if end == 0 else pts[-2]
+                L = math.hypot(P[0] - Q[0], P[1] - Q[1])
+                if L <= 1e-6:
+                    continue
+                ux, uy = (P[0] - Q[0]) / L, (P[1] - Q[1]) / L
+                e = ext
+                if others.distance(Point(P)) > 0.8:  # free end (e.g. tuck crease ending at a notch): reach the contour
+                    ray = LineString([P, (P[0] + ux * 8.0, P[1] + uy * 8.0)])
+                    hit = ray.intersection(bound)
+                    if not hit.is_empty:
+                        pts_h = [h for h in (list(hit.geoms) if hasattr(hit, "geoms") else [hit]) if h.geom_type == "Point"]
+                        if pts_h:
+                            e = min(h.distance(Point(P)) for h in pts_h) + 0.3
+                nx, ny = P[0] + ux * e, P[1] + uy * e
+                if end == 0:
+                    pts[0] = (nx, ny)
+                else:
+                    pts[-1] = (nx, ny)
         cl.append(LineString(pts))
     crease_union = unary_union(cl) if cl else LineString()
     net = unary_union(lines + cl)

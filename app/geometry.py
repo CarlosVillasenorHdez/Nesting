@@ -215,10 +215,31 @@ def infer_roles(d):
     by = {k: [] for k in d.groups}
     for pts, closed, k in d.mm_paths():
         by[k].append((pts, closed))
+    # --- nested outline groups (e.g. bleed ring around the cut ring): decided by geometry, not colour
+    rings = []
+    for k, g in d.groups.items():
+        ps = [(p, c) for p, c in by[k] if len(p) >= 2]
+        if g.locked or not ps:
+            continue
+        lens = [LineString(p).length for p, _ in ps]
+        if sum(lens) <= 0 or max(lens) < 0.8 * sum(lens):
+            continue
+        try:
+            sil, _w = build_silhouette(ps)
+        except ValueError:
+            continue
+        if sil.area > 0 and sil.boundary.length >= 0.7 * sum(lens):
+            rings.append((sil.area, k, sil))
+    rings.sort(key=lambda r: -r[0])
+    nested = False
     cut_keys = [k for k, g in d.groups.items() if g.role == "cut"]
     ref = None
+    if len(rings) >= 2 and rings[1][2].intersection(rings[0][2].buffer(0.5)).area >= 0.85 * rings[1][2].area and rings[1][0] > 0.5 * rings[0][0]:
+        d.groups[rings[0][1]].role = "bleed"
+        d.groups[rings[1][1]].role = "cut"
+        ref = rings[1][2]; nested = True
     try:
-        if cut_keys:
+        if ref is None and cut_keys:
             ref, _ = build_silhouette([p for k in cut_keys for p in by[k]])
     except ValueError:
         ref = None
@@ -269,3 +290,5 @@ def infer_roles(d):
                     g.role = "crease"
         else:
             g.kind = "mixed"
+            if nested and not g.locked and g.role == "cut" and outside < 0.1:
+                g.role = "crease"

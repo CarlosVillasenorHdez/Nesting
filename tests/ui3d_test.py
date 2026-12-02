@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.add_init_script("localStorage.setItem('nestbox2.seen','1')")
     pg.goto(BASE)
-    pg.set_input_files("#file", [os.path.join(S, "pacdora_like.pdf")]); pg.wait_for_selector(".dcard")
+    pg.set_input_files("#file", [os.path.join(S, os.environ.get("DIE", "pacdora_like.pdf"))]); pg.wait_for_selector(".dcard")
     pg.wait_for_function("state.designs[0].fold && state.designs[0].fold.panels.length>0")
     print("panels:", pg.evaluate("state.designs[0].fold.panels.length"), "glue:", pg.evaluate("state.designs[0].fold.glue"))
     pg.click("#tabDie"); pg.wait_for_timeout(400); pg.screenshot(path=f"{OUT}/d1_die_panels.png")
