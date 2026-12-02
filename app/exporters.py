@@ -10,8 +10,8 @@ import numpy as np
 
 from .nesting import NestOptions, Placement, SheetSpec, rot_pts
 
-COLORS = {"cut": "#e60000", "crease": "#0050ff", "perf": "#00a040", "bleed": "#2f9e44"}
-ROLE_LAYER = {"cut": "CUT", "crease": "CREASE", "perf": "PERF", "bleed": "BLEED"}
+COLORS = {"cut": "#e60000", "crease": "#0050ff", "perf": "#00a040", "bleed": "#2f9e44", "groove": "#c026d3"}
+ROLE_LAYER = {"cut": "CUT", "crease": "CREASE", "perf": "PERF", "bleed": "BLEED", "groove": "GLUE_GROOVE"}
 LETTERS = "ABCDEFGHIJ"
 
 
@@ -20,7 +20,7 @@ class LayoutDesign:
     name: str
     sil: object                # outline used for packing (cut outline or bleed envelope)
     cut_sil: object            # net carton outline (cut)
-    paths: list                # [(pts_mm, closed, role)]  roles: cut|crease|perf|bleed
+    paths: list                # [(pts_mm, closed, role)]  roles: cut|crease|perf|bleed|groove
     carton_grain: str = "any"
     quantity: int = 0
     max_up: int = 0
@@ -137,7 +137,7 @@ def export_svg(L: Layout) -> bytes:
     if s.bar > 0 and s.bar_edge in ("gripper", "tail"):
         by0 = s.gripper if s.bar_edge == "gripper" else H - s.tail - s.bar
         out.append(f'<g id="COLORBAR"><rect x="{_fmt(s.left)}" y="{_fmt(by0)}" width="{_fmt(W-s.left-s.right)}" height="{_fmt(s.bar)}" fill="#fff3c4" stroke="#c9a400" stroke-width="0.2"/></g>')
-    groups = {"cut": [], "crease": [], "perf": [], "bleed": []}
+    groups = {"cut": [], "crease": [], "perf": [], "bleed": [], "groove": []}
     for pl in L.placements:
         for pts, closed, role in L.designs[pl.design].paths:
             if role not in groups:
@@ -145,8 +145,8 @@ def export_svg(L: Layout) -> bytes:
             q = transform(pts, pl)
             d = "M" + " L".join(f"{_fmt(x)},{_fmt(y)}" for x, y in q) + (" Z" if closed else "")
             groups[role].append(d)
-    dash = {"cut": "", "crease": ' stroke-dasharray="2,1"', "perf": ' stroke-dasharray="1,1"', "bleed": ""}
-    for role in ("bleed", "perf", "crease", "cut"):
+    dash = {"cut": "", "crease": ' stroke-dasharray="2,1"', "perf": ' stroke-dasharray="1,1"', "bleed": "", "groove": ""}
+    for role in ("bleed", "groove", "perf", "crease", "cut"):
         if groups[role]:
             out.append(f'<g id="{role.upper()}" stroke="{COLORS[role]}" stroke-width="0.25"{dash[role]}><path d="{" ".join(groups[role])}"/></g>')
     out.append("</g></svg>")
@@ -166,6 +166,7 @@ def export_dxf(L: Layout) -> bytes:
     doc.layers.add("CREASE", color=5, linetype="DASHED")
     doc.layers.add("PERF", color=3, linetype="DASHED")
     doc.layers.add("BLEED", color=3)
+    doc.layers.add("GLUE_GROOVE", color=6)
     doc.layers.add("INFO", color=7)
     msp = doc.modelspace()
     s = L.spec
@@ -290,8 +291,8 @@ def export_pdf(L: Layout) -> bytes:
     c.drawCentredString(0, 0, f"{H:g} mm")
     c.restoreState()
 
-    dash = {"cut": None, "crease": (3, 1.5), "perf": (1, 1), "bleed": None}
-    for role in ("bleed", "perf", "crease", "cut"):
+    dash = {"cut": None, "crease": (3, 1.5), "perf": (1, 1), "bleed": None, "groove": None}
+    for role in ("bleed", "groove", "perf", "crease", "cut"):
         c.setStrokeColorRGB(*_rgb(COLORS[role]))
         c.setLineWidth(0.45 if role == "cut" else 0.25)
         c.setDash(*dash[role]) if dash[role] else c.setDash()

@@ -8,7 +8,7 @@ import shapely
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.ops import polygonize, unary_union
 
-ROLES = ("cut", "crease", "perf", "bleed", "ignore")
+ROLES = ("cut", "crease", "perf", "bleed", "groove", "ignore")
 UNIT_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "pt": 25.4 / 72.0, "px": 25.4 / 96.0}
 
 
@@ -69,6 +69,8 @@ def guess_role(hint: str, rgb, dashed: bool):
         return "bleed", True
     if any(k in s for k in ("crease", "fold", "score", "bend", "hinge", "kiss", "rill", "hendid", "doblez", "pliegue")):
         return "crease", True
+    if any(k in s for k in ("groove", "zurco", "serrat", "glue_groove", "glue groove", "dentad")):
+        return "groove", True
     if "perf" in s:
         return "perf", True
     if any(k in s for k in ("cut", "die", "outline", "knife", "contour", "blade", "corte", "suaje")):

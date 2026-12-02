@@ -25,6 +25,15 @@ Python 3.10+ required. No database, no external services.
    (Shift = orthogonal), click a carton for its details, grain arrows, hover a layer row to highlight its lines.
    Export **PDF**, **DXF**, **SVG**, **CSV**.
 
+6. **3D tab** – folding simulation of the selected carton: panels are detected from the cut contour and the
+   creases; the body folds into a tube, then the glue flap, dust flaps, closing panels and tuck flaps close
+   (slider / play, orbit, iso-front-back-top views, colour by function, closed size, PNG snapshot). Simplified
+   model: every crease folds 90°, no collisions or board stiffness (crash-lock bottoms are not simulated).
+   Click a panel (Dieline or 3D view) to make it the glue flap.
+7. **Glue grooves (zurcos)** – per design: keep those found in the file (role “Glue groove”) and/or generate them on the
+   glue flap with pitch / angle / margin. They are drawn on the sheet and exported to the `GLUE_GROOVE` DXF layer
+   (also in PDF/SVG).
+
 Built-in help: “?” buttons, a glossary and a quick guide (EN/ES) explain grain, gripper/tail, usable area,
 cut vs crease vs bleed, spacing, rotations. Keys: `F` fit, `M` measure, `Esc` cancel, `+`/`-` zoom.
 Press profiles are saved in the browser.
@@ -55,8 +64,9 @@ Press profiles are saved in the browser.
 app/geometry.py    model, role guessing, silhouette extraction
 app/importers.py   SVG / PDF / DXF readers
 app/nesting.py     rect + true-shape engine, verification
+app/fold.py        panel/hinge detection, fold sequence, glue flap, glue grooves
 app/exporters.py   stats, PDF, DXF, SVG, CSV
 app/main.py        FastAPI (POST /api/upload, /api/nest; GET /api/layouts/{id}/export/{pdf|dxf|svg|csv})
-static/             single-page UI: index.html, app.css, app.js, help.js (glossary + illustrations, EN/ES)
-tests/             sample dielines, engine_test.py, ui_test.py (Playwright)
+static/             single-page UI: index.html, app.css, app.js, help.js (glossary + illustrations, EN/ES), fold3d.js (three.js, vendored in static/vendor)
+tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui3d_test.py (Playwright)
 ```

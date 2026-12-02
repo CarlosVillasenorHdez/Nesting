@@ -35,6 +35,12 @@ en: {
   nearest: "Nearest cartons", usable: "Usable area", free: "free", meas_total: "Distance", fail: "Something went wrong", uploading: "Reading file…",
   no_cut: "Assign at least one line group as “cut”.", grain_warn: "The sheet grain is set but a design has no carton-grain rule, so its rotation is not restricted.",
   grain_sheet: "Sheet grain", grain_carton: "Carton grain", bleed_line: "bleed", help_title: "Help", back: "Back", close: "Close",
+  tab_3d: "3D", tog_panels: "Panels", glue_sec: "Glue flap & grooves", glue_flap: "Glue flap", gf_auto: "Auto-detect", gf_none: "None (no glue)",
+  grooves: "Glue grooves (special knives)", g_pitch: "Pitch (mm)", g_angle: "Angle (°)", g_margin: "Margin (mm)", grooves_file: "Grooves found in the file (role “Glue groove”) — they are kept as drawn.", r_groove: "Glue groove", lg_groove: "Glue groove",
+  p3_play: "Play", p3_pause: "Pause", p3_flat: "Flat", p3_closed: "Closed", p3_step: "Step", st_body: "Body tube", st_glue: "Glue flap", st_dust: "Dust flaps", st_close: "Closing panels", st_tuck: "Tuck flaps",
+  v_iso: "Iso", v_front: "Front", v_back: "Back", v_top: "Top", t3_colour: "Colour by function", t3_grooves: "Grooves", t3_thick: "Board (mm)", t3_size: "Closed size ≈", t3_png: "Save image",
+  t3_note: "Simplified simulation: every crease folds 90°, no collisions or board stiffness. Click a panel to make it the glue flap.", no_panels: "Panels could not be detected. Check that the cut contour and the creases are assigned correctly.",
+  pr_root: "Base panel", pr_body: "Body panel", pr_glue: "Glue flap", pr_dust: "Dust flap", pr_close: "Closing panel", pr_tuck: "Tuck flap", glue_set: "Glue flap set to", panels_n: "panels", loading3d: "Building 3D model…", glue_none_found: "No glue flap detected — choose one",
   guide_h: "How to use NestBox in 5 steps",
   g1t: "1 · Load your dielines", g1d: "Drop the SVG / PDF / DXF from Pacdora or your CAD. You can load several different cartons. Check the detected size.",
   g2t: "2 · Check the lines", g2d: "Every colour is a group of lines. Cut = the outer contour that the die cuts. Crease = fold lines. Bleed = the line just outside the cut. The tool guesses them; correct what is wrong.",
@@ -75,6 +81,12 @@ es: {
   nearest: "Cajas más cercanas", usable: "Área útil", free: "libre", meas_total: "Distancia", fail: "Algo salió mal", uploading: "Leyendo archivo…",
   no_cut: "Asigna al menos un grupo de líneas como “corte”.", grain_warn: "La fibra del pliego está definida pero un diseño no tiene regla de fibra de caja, así que su rotación no está restringida.",
   grain_sheet: "Fibra del pliego", grain_carton: "Fibra de la caja", bleed_line: "sangrado", help_title: "Ayuda", back: "Volver", close: "Cerrar",
+  tab_3d: "3D", tog_panels: "Paneles", glue_sec: "Solapa de pegado y zurcos", glue_flap: "Solapa de pegado", gf_auto: "Detectar automático", gf_none: "Ninguna (sin pegamento)",
+  grooves: "Zurcos de pegado (cuchillas especiales)", g_pitch: "Paso (mm)", g_angle: "Ángulo (°)", g_margin: "Margen (mm)", grooves_file: "Zurcos detectados en el archivo (rol «Zurco») — se respetan tal como vienen.", r_groove: "Zurco", lg_groove: "Zurco",
+  p3_play: "Reproducir", p3_pause: "Pausa", p3_flat: "Plano", p3_closed: "Cerrada", p3_step: "Paso", st_body: "Tubo (cuerpo)", st_glue: "Solapa de pegado", st_dust: "Solapas de polvo", st_close: "Tapas", st_tuck: "Lengüetas",
+  v_iso: "Iso", v_front: "Frente", v_back: "Atrás", v_top: "Arriba", t3_colour: "Color por función", t3_grooves: "Zurcos", t3_thick: "Cartón (mm)", t3_size: "Tamaño cerrado ≈", t3_png: "Guardar imagen",
+  t3_note: "Simulación simplificada: todos los hendidos doblan 90°, sin colisiones ni rigidez del cartón. Haz clic en un panel para marcarlo como solapa de pegado.", no_panels: "No se pudieron detectar los paneles. Revisa que el contorno de corte y los hendidos estén bien asignados.",
+  pr_root: "Panel base", pr_body: "Panel del cuerpo", pr_glue: "Solapa de pegado", pr_dust: "Solapa de polvo", pr_close: "Tapa", pr_tuck: "Lengüeta", glue_set: "Solapa de pegado:", panels_n: "paneles", loading3d: "Armando modelo 3D…", glue_none_found: "No se detectó solapa de pegado — elige una",
   guide_h: "Cómo usar NestBox en 5 pasos",
   g1t: "1 · Carga tus suajes", g1d: "Suelta el SVG / PDF / DXF de Pacdora o de tu CAD. Puedes cargar varias cajas distintas. Revisa el tamaño detectado.",
   g2t: "2 · Revisa las líneas", g2d: "Cada color es un grupo de líneas. Corte = el contorno exterior que corta el suaje. Hendido = líneas de doblez. Sangrado = la línea justo afuera del corte. La herramienta lo adivina; corrige lo que esté mal.",
@@ -187,3 +199,22 @@ const GLOSS = [
     en: ["Measure tool", "Click two points to measure the distance, Δx, Δy and angle. Points snap to corners of the lines and of the sheet. Works on the sheet and on the dieline view."],
     es: ["Herramienta de medir", "Haz clic en dos puntos para medir la distancia, Δx, Δy y ángulo. Los puntos se pegan a las esquinas de las líneas y del pliego. Funciona en el pliego y en la vista del suaje."] }
 ];
+
+/* ---------- 3D / glue illustrations and glossary ---------- */
+IL.glue = () => ill(`<g transform="translate(20,18)"><rect x="0" y="0" width="30" height="80" fill="#fff6f6" stroke="${IC.cut}" stroke-width="1.4"/><rect x="30" y="0" width="60" height="80" fill="#fff6f6" stroke="${IC.cut}" stroke-width="1.4"/><rect x="90" y="0" width="60" height="80" fill="#fff6f6" stroke="${IC.cut}" stroke-width="1.4"/>
+  <rect x="0" y="0" width="30" height="80" fill="#ffb454" fill-opacity=".7" stroke="${IC.cut}" stroke-width="1.4"/><g stroke="${IC.cr}" stroke-width="1.3" stroke-dasharray="4 3"><path d="M30,0V80M90,0V80"/></g></g>
+  ${T("glue flap", 35, 124, { b: 1, c: IC.or })}${arr(35, 112, 35, 100, IC.or)}${T("glue goes here", 190, 62, { c: IC.gr })}${T("(inside the first panel)", 190, 74, { c: IC.gr })}`);
+IL.groove = () => ill(`<rect x="60" y="14" width="64" height="100" fill="#ffb45466" stroke="${IC.cut}" stroke-width="1.5"/><g stroke="#c026d3" stroke-width="1.2">${Array.from({length: 11}, (_, i) => `<line x1="${64}" y1="${20 + i * 9}" x2="${120}" y2="${20 + i * 9 - 24}"/>`).join("")}</g>
+  ${T("glue grooves", 190, 50, { b: 1, c: "#c026d3" })}${T("(special blades)", 190, 62, { c: IC.gr })}${T("keep the glue", 190, 80, { c: IC.gr })}${T("from sliding", 190, 92, { c: IC.gr })}`);
+IL.fold3d = () => ill(`<g><path d="M30,100 L110,100 L140,70 L60,70 Z" fill="#8ab4f8" stroke="${IC.ink}"/><path d="M110,100 L140,70 L140,30 L110,60 Z" fill="#6f9de8" stroke="${IC.ink}"/><path d="M60,70 L140,70 L140,30 L60,30 Z" fill="#c3e88d" fill-opacity=".8" stroke="${IC.ink}"/></g>${arr(180, 100, 200, 70, IC.pu)}${T("fold 90°", 200, 112, { c: IC.pu, b: 1 })}`);
+GLOSS.push(
+  { id: "glue", ill: "glue",
+    en: ["Glue flap", "The narrow panel at one end of the body that is glued to the inside of the first panel to form the tube. The tool detects it automatically (a narrow panel at the end of the body row); if it is wrong, choose the right panel in the design card or click it in the dieline / 3D view."],
+    es: ["Solapa de pegado", "El panel angosto en un extremo del cuerpo que se pega por dentro del primer panel para formar el tubo. La herramienta lo detecta sola (un panel angosto al final de la fila del cuerpo); si se equivoca, elige el panel correcto en la tarjeta del diseño o haz clic en él en la vista de suaje / 3D."] },
+  { id: "groove", ill: "groove",
+    en: ["Glue grooves (zurcos)", "Small grooves cut by special blades in the die over the glue flap so the glue grips better. They are not always needed. If your file already has them (role “Glue groove”) they are kept; otherwise you can generate them here with a pitch, angle and margin. They are drawn on the sheet and exported to a separate GLUE_GROOVE layer in the DXF."],
+    es: ["Zurcos de pegado", "Pequeños surcos hechos con cuchillas especiales del suaje sobre la solapa de pegado para que el pegamento agarre mejor. No siempre se requieren. Si tu archivo ya los trae (rol «Zurco») se respetan; si no, puedes generarlos aquí con paso, ángulo y margen. Se dibujan en el pliego y se exportan en una capa GLUE_GROOVE aparte en el DXF."] },
+  { id: "fold3d", ill: "fold3d",
+    en: ["3D folding simulation", "Shows how the carton folds from flat: first the body tube, then the glue flap, dust flaps, closing panels and tuck flaps. It is a simplified model: each crease folds 90°, there are no collisions and no board stiffness, so complex locks (crash-lock bottoms) are not simulated. Use it to check panels, glue flap position and the closed size."],
+    es: ["Simulación 3D del plegado", "Muestra cómo se pliega la caja desde plano: primero el tubo del cuerpo, luego la solapa de pegado, las solapas de polvo, las tapas y las lengüetas. Es un modelo simplificado: cada hendido dobla 90°, sin colisiones ni rigidez del cartón, así que los cierres complejos (fondos automáticos) no se simulan. Úsalo para revisar los paneles, la posición de la solapa de pegado y el tamaño cerrado."] }
+);

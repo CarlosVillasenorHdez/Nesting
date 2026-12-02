@@ -6,6 +6,7 @@
 <title>NestBox — Nesting de suajes</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%274%27 fill=%27%231f6feb%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css">
+<script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.min.js"}}</script>
 </head>
 <body>
 <header>
@@ -94,7 +95,7 @@
 
 <div class="stage">
   <div class="tb">
-    <div class="tabs"><button id="tabSheet" class="on" data-t="tab_sheet"></button><button id="tabDie" data-t="tab_die"></button></div>
+    <div class="tabs"><button id="tabSheet" class="on" data-t="tab_sheet"></button><button id="tabDie" data-t="tab_die"></button><button id="tab3d" data-t="tab_3d"></button></div>
     <div class="dsel" id="dsel" style="display:none"></div>
     <span class="sep"></span>
     <button class="ib" id="zout" title="−">−</button>
@@ -111,6 +112,7 @@
     <span class="tg on" id="tgNum"><span data-t="tog_numbers"></span></span>
     <span class="tg on" id="tgGrain"><span data-t="tog_grain"></span></span>
     <span class="tg" id="tgGaps"><span data-t="tog_gaps"></span></span>
+    <span class="tg on" id="tgPanels" style="display:none"><span data-t="tog_panels"></span></span>
     <span class="stale" id="stale" style="display:none" data-t="stale"></span>
     <div class="ex" id="exports">
       <a class="btn sm dis" id="xPdf" data-t="x_pdf"></a>
@@ -123,6 +125,24 @@
     <svg id="view" xmlns="http://www.w3.org/2000/svg">
       <g id="bg"></g><g id="world"></g><g id="ovl"></g>
     </svg>
+    <div class="ov" id="c3d" style="display:none"></div>
+    <div id="hud3d" style="display:none">
+      <div class="h3top">
+        <div class="seg h" id="views3d"><button data-v="iso" data-t="v_iso"></button><button data-v="front" data-t="v_front"></button><button data-v="back" data-t="v_back"></button><button data-v="top" data-t="v_top"></button></div>
+        <span class="tg on" id="t3Colour"><span data-t="t3_colour"></span></span>
+        <span class="tg on" id="t3Grooves"><span data-t="t3_grooves"></span></span>
+        <label class="f inl"><span data-t="t3_thick"></span><input type="number" id="t3Thick" value="0.6" min="0.1" max="3" step="0.1"></label>
+        <button class="btn sm" id="t3Png" data-t="t3_png"></button>
+      </div>
+      <div class="h3info" id="h3info"></div>
+      <div class="h3bot">
+        <button class="btn sm" id="p3Flat" data-t="p3_flat"></button>
+        <button class="btn pri sm" id="p3Play">▶ <span data-t="p3_play"></span></button>
+        <button class="btn sm" id="p3End" data-t="p3_closed"></button>
+        <input type="range" id="p3Slider" min="0" max="1000" value="0">
+        <span id="p3Step"></span>
+      </div>
+    </div>
     <div class="ov" id="hintbar"></div>
     <div class="ov" id="legend"></div>
     <div class="ov" id="coords"></div>
@@ -140,6 +160,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="/static/help.js"></script>
+<script type="module" src="/static/fold3d.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

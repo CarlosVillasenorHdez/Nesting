@@ -19,15 +19,15 @@ const t = k => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;
 
 const COLORS = ["#1f6feb", "#e8590c", "#2f9e44", "#9c36b5", "#0c8599", "#c2255c"];
 const LET = "ABCDEF";
-const ROLE_STYLE = { cut: ["#e60000", "", 1.5], crease: ["#0050ff", "7 4", 1.3], perf: ["#0aa5a5", "2 3", 1.4], bleed: ["#2f9e44", "", 1], ignore: ["#9aa4b2", "2 3", 1] };
+const ROLE_STYLE = { cut: ["#e60000", "", 1.5], crease: ["#0050ff", "7 4", 1.3], perf: ["#0aa5a5", "2 3", 1.4], bleed: ["#2f9e44", "", 1], ignore: ["#9aa4b2", "2 3", 1], groove: ["#c026d3", "", 1.1] };
 const KIND_ROLE = { outline: "cut", outer: "bleed", interior: "crease", hole: "cut" };
 const PRESETS = [["700 × 1000", 700, 1000], ["720 × 1020", 720, 1020], ["650 × 920", 650, 920], ["640 × 900", 640, 900], ["740 × 1040", 740, 1040], ["750 × 1050", 750, 1050],
   ["520 × 720", 520, 720], ["500 × 700", 500, 700], ["350 × 500", 350, 500], ["320 × 450 (SRA3)", 320, 450], ["1000 × 700", 1000, 700]];
 
 const state = { designs: [], layout: null, stale: false, tab: "sheet", dieIdx: 0, tool: "sel", sel: -1, hl: null, hover: -1,
-  tog: { dims: true, margins: true, num: true, grain: true, gaps: false }, meas: [], pend: null, sgrain: "any",
+  tog: { dims: true, margins: true, num: true, grain: true, gaps: false, panels: true }, meas: [], pend: null, sgrain: "any",
   views: { sheet: { s: 1, tx: 0, ty: 0, init: false }, die: { s: 1, tx: 0, ty: 0, init: false } }, busy: false, cursor: null, snap: null };
-const V = () => state.views[state.tab];
+const V = () => state.views[state.tab] || state.views.die;
 
 /* ------------------------------------------------------------------ i18n */
 function applyLang() {
@@ -201,6 +201,10 @@ svg.addEventListener("pointerup", e => {
     if (!state.pend) state.pend = p; else { state.meas.push({ tab: state.tab, d: state.dieIdx, p: state.pend, q: p }); state.pend = null; $("clrMeas").style.display = ""; }
     render(); return;
   }
+  if (state.tab === "die" && state.tool === "sel" && state.tog.panels) {
+    const des = state.designs[state.dieIdx], P = des && des.fold && des.fold.panels;
+    if (P) { const pt = [wx(px), wy(py)], hit = P.find(p => pip(pt, p.poly)); if (hit) { setGlue(state.dieIdx, hit.id); return; } }
+  }
   const el = d.target.closest && d.target.closest("[data-i]");
   state.sel = el && state.tab === "sheet" ? +el.dataset.i : -1; renderInfo(); render();
 });
@@ -217,7 +221,7 @@ new ResizeObserver(() => { if (!V().init || V().fitted) fit(); else scheduleRend
 function setTool(t_) { state.tool = t_; state.pend = null; $("toolSel").classList.toggle("on", t_ === "sel"); $("toolMeas").classList.toggle("on", t_ === "meas"); svg.classList.toggle("measure", t_ === "meas"); render(); }
 $("toolSel").onclick = () => setTool("sel"); $("toolMeas").onclick = () => setTool(state.tool === "meas" ? "sel" : "meas");
 $("clrMeas").onclick = () => { state.meas = []; state.pend = null; $("clrMeas").style.display = "none"; render(); };
-[["tgDims", "dims"], ["tgMargins", "margins"], ["tgNum", "num"], ["tgGrain", "grain"], ["tgGaps", "gaps"]].forEach(([id, k]) => $(id).onclick = () => { state.tog[k] = !state.tog[k]; $(id).classList.toggle("on", state.tog[k]); render(); });
+[["tgDims", "dims"], ["tgMargins", "margins"], ["tgNum", "num"], ["tgGrain", "grain"], ["tgGaps", "gaps"], ["tgPanels", "panels"]].forEach(([id, k]) => $(id).onclick = () => { state.tog[k] = !state.tog[k]; $(id).classList.toggle("on", state.tog[k]); render(); });
 document.addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === "Escape") { state.pend = null; state.sel = -1; renderInfo(); document.querySelectorAll(".modal").forEach(m => m.classList.remove("on")); pop.style.display = "none"; render(); }
@@ -226,14 +230,20 @@ document.addEventListener("keydown", e => {
   else if (e.key === "+" || e.key === "=") $("zin").click(); else if (e.key === "-") $("zout").click();
 });
 function setTab(tab) {
-  state.tab = tab; $("tabSheet").classList.toggle("on", tab === "sheet"); $("tabDie").classList.toggle("on", tab === "die");
-  state.pend = null; state.snap = null; renderInfo(); renderDSel(); if (!V().init) fit(); else render();
+  state.tab = tab; ["Sheet", "Die", "3d"].forEach(n => $("tab" + n).classList.toggle("on", (n === "Sheet" ? "sheet" : n === "Die" ? "die" : "3d") === tab));
+  $("tgPanels").style.display = tab === "die" ? "" : "none"; document.querySelector(".tb").classList.toggle("is3d", tab === "3d");
+  state.pend = null; state.snap = null; renderInfo(); renderDSel();
+  if (tab === "3d") { enter3D(); return; }
+  leave3D();
+  if (tab === "die") ensureFold(state.dieIdx);
+  if (!V().init) fit(); else render();
 }
 $("tabSheet").onclick = () => setTab("sheet"); $("tabDie").onclick = () => { if (state.designs.length) setTab("die"); };
+$("tab3d").onclick = () => { if (state.designs.length) setTab("3d"); };
 function renderDSel() {
-  const e = $("dsel"); e.style.display = state.tab === "die" && state.designs.length > 1 ? "flex" : "none";
+  const e = $("dsel"); e.style.display = (state.tab === "die" || state.tab === "3d") && state.designs.length > 1 ? "flex" : "none";
   e.innerHTML = state.designs.map((d, i) => `<button data-i="${i}" class="${i === state.dieIdx ? "on" : ""}" style="${i === state.dieIdx ? "background:" + COLORS[i % 6] + ";border-color:" + COLORS[i % 6] : ""}">${LET[i]}</button>`).join("");
-  e.querySelectorAll("button").forEach(b => b.onclick = () => { state.dieIdx = +b.dataset.i; state.views.die.init = false; renderDSel(); renderDesigns(); fit(); });
+  e.querySelectorAll("button").forEach(b => b.onclick = () => { state.dieIdx = +b.dataset.i; state.views.die.init = false; renderDSel(); renderDesigns(); if (state.tab === "3d") { enter3D(); return; } ensureFold(state.dieIdx); fit(); });
 }
 
 /* ------------------------------------------------------------------ snapping */
@@ -278,13 +288,13 @@ async function addFiles(files) {
       const die = await api("/api/upload", { method: "POST", body: fd });
       state.designs.push(mkDesign(die));
       state.layout = null; state.sel = -1; state.stale = false; snapCache.key = "";
-      state.dieIdx = state.designs.length - 1; state.views.die.init = false; state.views.sheet.init = false;
+      state.dieIdx = state.designs.length - 1; state.views.die.init = false; state.views.sheet.init = false; ensureFold(state.dieIdx);
       toast(t("added") + ": " + die.name);
     } catch (e) { toast(e.message, true); }
   }
   renderDesigns(); renderDSel(); renderResults(); renderInfo(); updateGoHint(); setTab(state.tab); setExports();
 }
-function mkDesign(die) { return { die, carton_grain: "any", quantity: 0, max_up: 0, use_bleed: true }; }
+function mkDesign(die) { return { die, carton_grain: "any", quantity: 0, max_up: 0, use_bleed: true, glue_flap: "auto", grooves: false, groove_pitch: 3, groove_angle: 45, groove_margin: 2, fold: null, foldKey: "" }; }
 $("drop").onclick = () => $("file").click();
 $("file").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
 ["dragenter", "dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
@@ -304,6 +314,42 @@ function cgIcon(k) {
   const a = k === "any" ? `<text x="9" y="13" text-anchor="middle" font-size="11" fill="#98a2b3">?</text>` : k === "y" ? `<path d="M9,3V15M9,3l-3,3M9,3l3,3M9,15l-3,-3M9,15l3,-3" stroke="#7c3aed" fill="none" stroke-width="1.5"/>` : `<path d="M3,9H15M3,9l3,-3M3,9l3,3M15,9l-3,-3M15,9l-3,3" stroke="#7c3aed" fill="none" stroke-width="1.5"/>`;
   return `<svg width="18" height="18" viewBox="0 0 18 18">${a}</svg>`;
 }
+function hasFileGrooves(d) { return d.die.groups.some(g => g.role === "groove"); }
+function glueSection(d, i) {
+  const f = d.fold, P = f && f.panels ? f.panels : [];
+  const opts = [`<option value="auto" ${d.glue_flap === "auto" ? "selected" : ""}>${esc(t("gf_auto"))}${f && f.glue !== null && f.glue !== undefined && d.glue_flap === "auto" ? " → " + esc(P[f.glue].name) : ""}</option>`, `<option value="none" ${d.glue_flap === "none" ? "selected" : ""}>${esc(t("gf_none"))}</option>`]
+    .concat(P.map(p => `<option value="${p.id}" ${String(d.glue_flap) === String(p.id) ? "selected" : ""}>${esc(p.name)} (${Math.round(p.area)} mm²)</option>`)).join("");
+  const warn = f && P.length && d.glue_flap === "auto" && (f.glue === null || f.glue === undefined) ? `<div class="warn">${esc(t("glue_none_found"))}</div>` : (f && !P.length ? `<div class="warn">${esc(t("no_panels"))}</div>` : "");
+  const file = hasFileGrooves(d);
+  return `<div class="gsec"><div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px">${esc(t("glue_sec"))}${qb("glue")}</div>
+    <label class="f"><span class="lt">${esc(t("glue_flap"))}</span><select data-gf>${opts}</select></label>${warn}
+    ${file ? `<div class="hint">${esc(t("grooves_file"))}</div>` : ""}
+    <label class="chk" style="margin-top:6px"><input type="checkbox" data-gg ${d.grooves ? "checked" : ""}><span>${esc(t("grooves"))} ${qb("groove")}</span></label>
+    ${d.grooves ? `<div class="row"><label class="f"><span class="lt">${esc(t("g_pitch"))}</span><input type="number" data-gp step="0.5" min="0.5" value="${d.groove_pitch}"></label>
+      <label class="f"><span class="lt">${esc(t("g_angle"))}</span><input type="number" data-ga step="5" value="${d.groove_angle}"></label>
+      <label class="f"><span class="lt">${esc(t("g_margin"))}</span><input type="number" data-gm step="0.5" min="0" value="${d.groove_margin}"></label></div>` : ""}</div>`;
+}
+function foldBody(d) {
+  return { roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), glue_flap: String(d.glue_flap), grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 };
+}
+const foldBusy = new Set();
+async function ensureFold(i, force) {
+  const d = state.designs[i]; if (!d) return null;
+  const body = foldBody(d), key = JSON.stringify(body);
+  if (!force && d.foldKey === key && d.fold) return d.fold;
+  if (foldBusy.has(d.die.id + key)) return d.fold;
+  foldBusy.add(d.die.id + key);
+  try {
+    if (!d.die.groups.some(g => g.role === "cut")) { d.fold = { panels: [], steps: [], grooves: [], warnings: ["no_cut"], bbox: [0, 0, 1, 1] }; d.foldKey = key; return d.fold; }
+    const m = await api(`/api/dielines/${d.die.id}/fold`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    d.fold = m; d.foldKey = key;
+  } catch (e) { d.fold = { panels: [], steps: [], grooves: [], warnings: ["error"], bbox: [0, 0, 1, 1] }; d.foldKey = key; toast(e.message, true); }
+  foldBusy.delete(d.die.id + key);
+  const card = document.querySelector(`.dcard[data-i="${i}"] .gsec`); if (card) { const keep = document.activeElement && document.activeElement.tagName; renderDesignsKeep(i); }
+  if (state.tab === "3d" && i === state.dieIdx) load3D(); else if (state.tab === "die") render();
+  return d.fold;
+}
+function renderDesignsKeep(i) { const c = document.querySelector(`.dcard[data-i="${i}"] .gsec`); if (!c) return; if (c.contains(document.activeElement)) return; renderDesigns(); }
 function renderDesigns() {
   const box = $("designs");
   box.innerHTML = state.designs.map((d, i) => {
@@ -316,7 +362,7 @@ function renderDesigns() {
         <div class="gmeta">${g.count} ${t("paths")} · ${fmt(g.length_mm)} mm${g.dashed ? " · ┄" : ""}</div>
         ${g.kind && g.kind !== "mixed" ? `<div class="gmeta" title="${esc(t("k_" + g.kind))}">${esc(t("k_" + g.kind))}</div>` : (g.kind === "mixed" ? `<div class="gmeta" style="color:var(--warn)">${esc(t("k_mixed"))}</div>` : "")}
         ${showSug ? `<span class="chip" data-sug="${sug}">💡 ${esc(t("sug"))}: ${esc(t("r_" + sug))}</span>` : ""}</td>
-        <td style="width:92px"><select data-role>${["cut", "crease", "perf", "bleed", "ignore"].map(r => `<option value="${r}" ${g.role === r ? "selected" : ""}>${esc(t("r_" + r))}</option>`).join("")}</select></td></tr>`;
+        <td style="width:92px"><select data-role>${["cut", "crease", "perf", "bleed", "groove", "ignore"].map(r => `<option value="${r}" ${g.role === r ? "selected" : ""}>${esc(t("r_" + r))}</option>`).join("")}</select></td></tr>`;
     }).join("");
     const sz = dieBBox(d, ["cut"]);
     return `<div class="dcard ${state.tab === "die" && i === state.dieIdx ? "act" : ""}" data-i="${i}">
@@ -334,6 +380,7 @@ function renderDesigns() {
       <div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted)">${esc(t("layers"))}${qb("cut")}</div>
       <div class="hint">${esc(t("roles_hint"))}</div>
       <table class="lay">${rows}</table>
+      ${glueSection(d, i)}
       ${hasBleed ? `<label class="chk" style="margin-top:6px"><input type="checkbox" data-bleed ${d.use_bleed ? "checked" : ""}><span>${esc(t("use_bleed"))}</span></label>` : ""}
       <button class="btn sm" data-view style="margin-top:6px">${esc(t("view_die"))}</button></div>`;
   }).join("");
@@ -351,6 +398,9 @@ function renderDesigns() {
     card.querySelector("[data-qty]").oninput = e => { d.quantity = parseInt(e.target.value) || 0; inputChanged(); };
     card.querySelector("[data-maxup]").oninput = e => { d.max_up = parseInt(e.target.value) || 0; inputChanged(); };
     card.querySelectorAll("[data-cg] button").forEach(b => b.onclick = () => { d.carton_grain = b.dataset.k; renderDesigns(); inputChanged(); });
+    const gf = card.querySelector("[data-gf]"); if (gf) gf.onchange = () => { d.glue_flap = gf.value; d.foldKey = ""; inputChanged(); ensureFold(i); };
+    const gg = card.querySelector("[data-gg]"); if (gg) gg.onchange = () => { d.grooves = gg.checked; d.foldKey = ""; renderDesigns(); inputChanged(); ensureFold(i); };
+    [["gp", "groove_pitch"], ["ga", "groove_angle"], ["gm", "groove_margin"]].forEach(([a, k]) => { const e = card.querySelector(`[data-${a}]`); if (e) e.onchange = () => { d[k] = parseFloat(e.value) || 0; d.foldKey = ""; inputChanged(); ensureFold(i); }; });
     const bl = card.querySelector("[data-bleed]"); if (bl) bl.onchange = () => { d.use_bleed = bl.checked; inputChanged(); };
     card.querySelectorAll("tr[data-k]").forEach(tr => {
       const g = d.die.groups.find(x => x.key === tr.dataset.k);
@@ -366,10 +416,11 @@ function renderDesigns() {
 const FIELDS = ["sheet_w", "sheet_h", "gripper", "tail", "left", "right", "bar", "bar_edge", "gap", "rot_step", "mode", "effort", "price"];
 function getSettings() { const o = {}; FIELDS.forEach(k => o[k] = $(k).value); o.center = $("center").checked; o.sgrain = state.sgrain; return o; }
 function setSettings(o) { FIELDS.forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; }); if (o.center !== undefined) $("center").checked = o.center; if (o.sgrain) state.sgrain = o.sgrain; renderPresets(); renderSGrain(); renderDesigns(); state.views.sheet.init = false; inputChanged(); }
+let foldT = 0;
 function inputChanged() {
   if (state.layout) { state.stale = true; }
   try { localStorage.setItem("nestbox2.last", JSON.stringify(getSettings())); } catch (e) { /* ignore */ }
-  $("stale").style.display = state.stale ? "" : "none"; updateAllowed(); updateGoHint(); render();
+  $("stale").style.display = state.stale ? "" : "none"; updateAllowed(); updateGoHint(); render(); clearTimeout(foldT); foldT = setTimeout(() => { if (state.designs.length) ensureFold(state.dieIdx); }, 300);
 }
 function updateAllowed() { document.querySelectorAll(".dcard").forEach(c => { const d = state.designs[+c.dataset.i]; const el = c.querySelector("[data-allowed]"); if (d && el) el.innerHTML = `${esc(t("allowed"))}: <b>${esc(allowedText(d))}</b>`; }); }
 FIELDS.concat(["center"]).forEach(k => $(k).addEventListener("input", () => { if (k !== "sheet_w" && k !== "sheet_h") inputChanged(); }));
@@ -393,7 +444,7 @@ $("go").onclick = async () => {
   if (state.busy || !state.designs.length) return;
   for (const d of state.designs) if (!d.die.groups.some(g => g.role === "cut")) { toast("“" + d.die.name + "”: " + t("no_cut"), true); return; }
   const body = {
-    designs: state.designs.map(d => ({ dieline_id: d.die.id, roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), carton_grain: d.carton_grain, quantity: d.quantity | 0, max_up: d.max_up | 0, use_bleed: d.use_bleed })),
+    designs: state.designs.map(d => ({ dieline_id: d.die.id, roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), carton_grain: d.carton_grain, quantity: d.quantity | 0, max_up: d.max_up | 0, use_bleed: d.use_bleed, glue_flap: String(d.glue_flap), grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 })),
     sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
     gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: $("effort").value, center: $("center").checked, resolution: 0, price_per_m2: num("price")
   };
@@ -460,7 +511,7 @@ function renderInfo() {
 
 /* ------------------------------------------------------------------ legend */
 function renderLegend() {
-  $("legend").innerHTML = ["cut", "crease", "perf", "bleed"].map(r => { const st = ROLE_STYLE[r]; return `<span data-lg="${r === "bleed" ? "bleed" : r}"><i style="border-color:${st[0]};border-top-style:${st[1] ? "dashed" : "solid"}"></i>${esc(t("lg_" + r))}</span>`; }).join("");
+  $("legend").innerHTML = ["cut", "crease", "perf", "bleed", "groove"].map(r => { const st = ROLE_STYLE[r]; return `<span data-lg="${r}"><i style="border-color:${st[0]};border-top-style:${st[1] ? "dashed" : "solid"}"></i>${esc(t("lg_" + r))}</span>`; }).join("");
 }
 
 /* ------------------------------------------------------------------ rendering */
@@ -485,7 +536,7 @@ function defsFor(i, des, layout) {
   const col = COLORS[i % 6], hl = state.hl && state.hl.i === i ? state.hl.key : null;
   let s = `<g id="d${i}">`;
   if (layout && layout.outlines[i]) s += `<path d="${layout.outlines[i]}" fill="${col}" fill-opacity=".09" stroke="none"/>`;
-  for (const role of ["ignore", "bleed", "perf", "crease", "cut"]) {
+  for (const role of ["ignore", "bleed", "perf", "crease", "groove", "cut"]) {
     if (role === "ignore" && state.tab === "sheet") continue;
     des.die.groups.filter(g => g.role === role).forEach(g => {
       const st = ROLE_STYLE[role], on = hl === g.key, dim = hl && !on;
@@ -493,14 +544,18 @@ function defsFor(i, des, layout) {
       s += `<path d="${g.d}" fill="none" stroke="${c}" stroke-width="${w}" ${st[1] ? `stroke-dasharray="${st[1]}"` : ""} ${dim ? 'opacity=".18"' : ""} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
     });
   }
+  const gen = layout ? (layout.grooves && layout.grooves[i]) : groovesD(des);
+  if (gen) s += `<path d="${gen}" fill="none" stroke="${ROLE_STYLE.groove[0]}" stroke-width="1.1" vector-effect="non-scaling-stroke"/>`;
   return s + "</g>";
 }
+function groovesD(des) { return des.grooves && des.fold && des.fold.grooves && des.fold.grooves.length ? des.fold.grooves.map(sg => `M${sg[0][0]},${sg[0][1]} L${sg[1][0]},${sg[1][1]}`).join(" ") : ""; }
 function render() {
   const [cw, ch] = csize(); if (!cw) return;
   const hasD = state.designs.length > 0;
-  $("empty").style.display = hasD ? "none" : "grid"; $("legend").style.display = hasD ? "flex" : "none";
-  $("hintbar").textContent = hasD ? (state.tool === "meas" ? t("hint_measure") : t("hint_zoom")) : "";
-  $("tabDie").disabled = !hasD;
+  $("empty").style.display = hasD ? "none" : "grid"; $("legend").style.display = hasD && state.tab !== "3d" ? "flex" : "none";
+  $("hintbar").textContent = hasD && state.tab !== "3d" ? (state.tool === "meas" ? t("hint_measure") : t("hint_zoom")) : "";
+  $("tabDie").disabled = !hasD; $("tab3d").disabled = !hasD;
+  if (state.tab === "3d") { svg.style.display = "none"; return; } else svg.style.display = "";
   if (!hasD) { gBg.innerHTML = gWorld.innerHTML = gOv.innerHTML = ""; return; }
   if (!V().init) fitBox(sceneBox(), state.tab === "sheet" ? 80 : 90);
   const v = V();
@@ -619,6 +674,17 @@ function renderDie() {
     o += hx ? arrowPx(cx - ln, cy, cx + ln, cy, "#7c3aed") + arrowPx(cx + ln, cy, cx - ln, cy, "#7c3aed") + TX(cx, cy - 8, t("grain_carton"), { s: 11, c: "#7c3aed", w: 600 })
       : arrowPx(cx, cy - ln, cx, cy + ln, "#7c3aed") + arrowPx(cx, cy + ln, cx, cy - ln, "#7c3aed") + TX(cx + 8, cy, t("grain_carton"), { s: 11, c: "#7c3aed", w: 600, a: "start" });
   }
+  if (state.tog.panels && d.fold && d.fold.panels && d.fold.panels.length) {
+    const PC = { root: "#7aa7ff", body: "#8ab4f8", glue: "#ffb454", dust: "#b6e08a", close: "#6bc5d6", tuck: "#d6a8f0", none: "#cfd6e0" };
+    let pp = "";
+    d.fold.panels.forEach(p => {
+      const pts = p.poly.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" "), glue = p.role === "glue";
+      pp += `<polygon points="${pts}" fill="${PC[p.role] || PC.none}" fill-opacity="${glue ? .5 : .2}" stroke="none"/>`;
+      const cx = sx(p.centroid[0]), cy = sy(p.centroid[1]);
+      if (Math.sqrt(p.area) * v.s > 26) pp += TX(cx, cy + 4, p.name + (glue ? " · " + t("pr_glue") : ""), { s: 11, c: glue ? "#b54708" : "#475467", w: 700 });
+    });
+    o = pp + o;
+  }
   gOv.innerHTML = o;
 }
 function renderMeasures() {
@@ -638,6 +704,53 @@ function renderMeasures() {
   }
   gOv.insertAdjacentHTML("beforeend", o);
 }
+
+/* ------------------------------------------------------------------ glue / 3D */
+function pip(pt, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c; } return c; }
+function setGlue(i, pid) {
+  const d = state.designs[i]; if (!d) return;
+  d.glue_flap = String(d.fold && d.fold.glue === pid && d.glue_flap !== "auto" ? "auto" : pid); d.foldKey = "";
+  const P = d.fold && d.fold.panels; if (P && P[pid]) toast(t("glue_set") + " " + P[pid].name);
+  renderDesigns(); inputChanged(); ensureFold(i, true);
+}
+const FOLD_COL = { root: "#7aa7ff", body: "#8ab4f8", glue: "#ffb454", dust: "#b6e08a", close: "#6bc5d6", tuck: "#d6a8f0" };
+let f3Ready = !!window.Fold3D;
+window.addEventListener("fold3d-ready", () => { f3Ready = true; if (state.tab === "3d") enter3D(); });
+const f3 = { thick: 0.6, colour: true, grooves: true, size: null, step: null };
+function leave3D() { svg.style.display = ""; $("c3d").style.display = "none"; $("hud3d").style.display = "none"; if (window.Fold3D) Fold3D.stop(); }
+async function enter3D() {
+  $("c3d").style.display = "block"; $("hud3d").style.display = "block"; svg.style.display = "none"; $("empty").style.display = "none"; $("legend").style.display = "none"; $("hintbar").textContent = "";
+  if (!f3Ready || !window.Fold3D) { $("h3info").textContent = t("loading3d"); return; }
+  Fold3D.init($("c3d"));
+  Fold3D.cb.step = (key, idx, S, p) => { f3.step = key; $("p3Slider").value = Math.round(p * 1000); $("p3Step").textContent = p <= 0.001 ? t("p3_flat") : (p >= .999 ? t("p3_closed") : `${t("p3_step")} ${idx + 1}/${S} · ${key ? t("st_" + key) : ""}`); $("p3Play").innerHTML = (Fold3D.isPlaying() ? "⏸ " + esc(t("p3_pause")) : "▶ " + esc(t("p3_play"))); };
+  Fold3D.cb.size = s => { f3.size = s; renderH3(); };
+  Fold3D.cb.pick = pid => setGlue(state.dieIdx, pid);
+  $("h3info").textContent = t("loading3d");
+  await ensureFold(state.dieIdx); load3D();
+}
+function load3D() {
+  if (state.tab !== "3d" || !window.Fold3D || !Fold3D.isReady()) return;
+  const d = state.designs[state.dieIdx]; if (!d || !d.fold) return;
+  Fold3D.setModel(Object.assign({}, d.fold), { thickness: f3.thick, colour: f3.colour, grooves: f3.grooves }); Fold3D.resize(); renderH3();
+}
+function renderH3() {
+  const d = state.designs[state.dieIdx], f = d && d.fold, e = $("h3info"); if (!f) return;
+  if (!f.panels.length) { e.innerHTML = `<div class="warn">${esc(t("no_panels"))}</div>`; return; }
+  const roles = [...new Set(f.panels.map(p => p.role))].filter(r => r !== "none");
+  e.innerHTML = `<b>${esc(d.die.name)}</b> · ${f.panels.length} ${esc(t("panels_n"))}<div class="lg">${roles.map(r => `<span><i style="background:${FOLD_COL[r] || "#ccc"}"></i>${esc(t("pr_" + r))}</span>`).join("")}</div>` +
+    (f3.size ? `<div>${esc(t("t3_size"))} <b>${f3.size.map(v => fmt(v)).sort((a, b) => parseFloat(b) - parseFloat(a)).join(" × ")} mm</b></div>` : "") + `<div class="nt">${esc(t("t3_note"))}</div>`;
+}
+$("p3Slider").oninput = e => Fold3D.setProgress(+e.target.value / 1000);
+$("p3Flat").onclick = () => Fold3D.animateTo(0, 1.2);
+$("p3End").onclick = () => Fold3D.animateTo(1, 1.2);
+$("p3Play").onclick = () => { if (Fold3D.isPlaying()) { Fold3D.stop(); Fold3D.setProgress(Fold3D.getProgress()); return; } if (Fold3D.getProgress() >= .999) Fold3D.setProgress(0); Fold3D.animateTo(1, 8, () => { $("p3Play").innerHTML = "▶ " + esc(t("p3_play")); }); $("p3Play").innerHTML = "⏸ " + esc(t("p3_pause")); };
+document.querySelectorAll("#views3d button").forEach(b => b.onclick = () => Fold3D.view(b.dataset.v));
+$("t3Colour").onclick = () => { f3.colour = !f3.colour; $("t3Colour").classList.toggle("on", f3.colour); Fold3D.setOptions({ colour: f3.colour }); };
+$("t3Grooves").onclick = () => { f3.grooves = !f3.grooves; $("t3Grooves").classList.toggle("on", f3.grooves); Fold3D.setOptions({ grooves: f3.grooves }); };
+$("t3Thick").onchange = e => { f3.thick = Math.max(0.1, parseFloat(e.target.value) || 0.6); Fold3D.setOptions({ thickness: f3.thick }); };
+$("t3Png").onclick = () => { const a = document.createElement("a"); a.href = Fold3D.snapshot(); a.download = "carton-3d.png"; a.click(); };
+["zout", "zin", "zfit", "z100", "toolSel", "toolMeas", "clrMeas", "tgDims", "tgMargins", "tgNum", "tgGrain", "tgGaps", "tgPanels"].forEach(id => $(id).classList.add("t2d"));
+document.addEventListener("keydown", e => { if (state.tab === "3d" && e.code === "Space" && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); $("p3Play").click(); } });
 
 /* ------------------------------------------------------------------ init */
 try { const last = JSON.parse(localStorage.getItem("nestbox2.last") || "null"); if (last) { FIELDS.forEach(k => { if (last[k] !== undefined) $(k).value = last[k]; }); if (last.center !== undefined) $("center").checked = last.center; if (last.sgrain) state.sgrain = last.sgrain; } } catch (e) { /* ignore */ }

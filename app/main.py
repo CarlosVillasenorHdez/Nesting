@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import exporters as ex
 from .geometry import ROLES, UNIT_MM, build_silhouette
+from . import fold as fold_mod
 from .importers import ImportError_, load_dieline
 from .nesting import NestOptions, Part, SheetSpec, nest, rot_geom, verify
 
@@ -110,6 +111,58 @@ class DesignReq(BaseModel):
     quantity: int = Field(0, ge=0, le=100_000_000)
     max_up: int = Field(0, ge=0, le=10_000)
     use_bleed: bool = True
+    glue_flap: str = "auto"                 # "auto" | "none" | panel index as text
+    grooves: bool = False                   # generate glue grooves (zurcos) on the glue flap
+    groove_pitch: float = Field(3.0, ge=0.5, le=50)
+    groove_angle: float = Field(45.0, ge=-90, le=180)
+    groove_margin: float = Field(2.0, ge=0, le=30)
+
+
+class FoldReq(BaseModel):
+    roles: dict[str, str] = {}
+    glue_flap: str = "auto"
+    grooves: bool = False
+    groove_pitch: float = Field(3.0, ge=0.5, le=50)
+    groove_angle: float = Field(45.0, ge=-90, le=180)
+    groove_margin: float = Field(2.0, ge=0, le=30)
+
+
+def _glue_arg(v):
+    v = (v or "auto").strip().lower()
+    if v in ("auto", "none"):
+        return v
+    try:
+        return int(v)
+    except ValueError:
+        return "auto"
+
+
+def _fold_model(d, roles, glue, grooves=None):
+    for k, r in roles.items():
+        if k in d.groups and r in ROLES:
+            d.groups[k].role = r
+    mp = d.mm_paths()
+    cut = [(p, c) for p, c, k in mp if d.groups[k].role == "cut"]
+    if not cut:
+        raise HTTPException(400, "no cut group")
+    sil, _w = build_silhouette(cut)
+    cr = [(p, c) for p, c, k in mp if d.groups[k].role == "crease"]
+    model = fold_mod.analyse(sil, cr, _glue_arg(glue))
+    gr = []
+    if grooves and model.get("glue") is not None:
+        gp = model["panels"][model["glue"]]
+        gr = fold_mod.glue_grooves(gp["poly"], grooves["pitch"], grooves["angle"], grooves["margin"])
+    model["grooves"] = [[[round(x, 3), round(y, 3)] for x, y in seg] for seg in gr]
+    model["file_grooves"] = " ".join(_path_d(p, c) for p, c, k in mp if d.groups[k].role == "groove")
+    return model, gr
+
+
+@app.post("/api/dielines/{did}/fold")
+def fold(did: str, req: FoldReq):
+    d = _get_dieline(did)
+    g = {"pitch": req.groove_pitch, "angle": req.groove_angle, "margin": req.groove_margin} if req.grooves else None
+    model, _gr = _fold_model(d, req.roles, req.glue_flap, g)
+    return model
 
 
 class NestReq(BaseModel):
@@ -166,7 +219,7 @@ def run_nest(req: NestReq):
     ux0, uy0, ux1, uy1 = spec.usable()
     if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
         raise HTTPException(400, "The margins leave no usable area on the sheet.")
-    parts, ldesigns, notes = [], [], []
+    parts, ldesigns, notes, gen_grooves = [], [], [], []
     for dr in req.designs:
         d = _get_dieline(dr.dieline_id)
         for k, r in dr.roles.items():
@@ -194,7 +247,19 @@ def run_nest(req: NestReq):
                 pass
         parts.append(Part(sil=pack, name=d.name, carton_grain=dr.carton_grain, quantity=dr.quantity, max_up=dr.max_up,
                           net_area=cut_sil.area))
-        paths = [(p, c, d.groups[k].role) for p, c, k in mp if d.groups[k].role in ("cut", "crease", "perf", "bleed")]
+        paths = [(p, c, d.groups[k].role) for p, c, k in mp if d.groups[k].role in ("cut", "crease", "perf", "bleed", "groove")]
+        gen_grooves.append("")
+        if dr.grooves:
+            try:
+                _m, gr = _fold_model(d, {}, dr.glue_flap, {"pitch": dr.groove_pitch, "angle": dr.groove_angle, "margin": dr.groove_margin})
+                if gr:
+                    paths += [(seg, False, "groove") for seg in gr]
+                    gen_grooves[-1] = " ".join(_path_d(seg, False) for seg in gr)
+                    notes.append(f"{d.name}: {len(gr)} glue-groove lines generated on the glue flap.")
+                else:
+                    notes.append(f"{d.name}: no glue flap found, grooves not generated (choose the flap manually).")
+            except Exception as e:  # noqa: BLE001
+                notes.append(f"{d.name}: grooves skipped ({e}).")
         ldesigns.append(ex.LayoutDesign(name=d.name, sil=pack, cut_sil=cut_sil, paths=paths, carton_grain=dr.carton_grain,
                                         quantity=dr.quantity, max_up=dr.max_up))
     opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort=req.effort, center=req.center,
@@ -220,6 +285,7 @@ def run_nest(req: NestReq):
         "stats": L.stats,
         "notes": L.notes,
         "outlines": outlines,
+        "grooves": gen_grooves,
         "usable": [ux0, uy0, ux1, uy1],
         "placements": [dict(design=p.design, rot=round(p.rot, 4), tx=round(p.tx, 4), ty=round(p.ty, 4), **info[i])
                        for i, p in enumerate(res.placements)],
