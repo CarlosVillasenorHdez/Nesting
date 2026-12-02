@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>NestBox · Folding carton nesting</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#fff; --ink:#1c2430; --muted:#6b7686; --line:#e1e5ea; --accent:#1f6feb; --accent-ink:#fff;
+  --cut:#e60000; --crease:#0050ff; --perf:#00a040; --warn:#b45309; --warn-bg:#fff7e6; --ok:#157347;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;letter-spacing:.2px}
+header h1 span{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+header .sp{flex:1}
+.lang button{border:1px solid var(--line);background:#fff;padding:4px 10px;cursor:pointer;font:inherit}
+.lang button:first-child{border-radius:6px 0 0 6px}.lang button:last-child{border-radius:0 6px 6px 0;border-left:0}
+.lang button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+main{flex:1;display:flex;min-height:0}
+aside{width:390px;min-width:340px;overflow:auto;padding:14px;border-right:1px solid var(--line);background:var(--bg)}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+section.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+section.card h2 b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--ink);color:#fff;font-size:11px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+input,select{width:100%;font:inherit;padding:6px 8px;border:1px solid #cdd3da;border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid #b6d0fb;border-color:var(--accent)}
+.row{display:grid;gap:8px;margin-bottom:8px}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:1fr 1fr 1fr}.c4{grid-template-columns:repeat(4,1fr)}
+.hint{font-size:12px;color:var(--muted);margin:2px 0 0}
+#drop{border:2px dashed #b9c2cd;border-radius:10px;padding:16px;text-align:center;color:var(--muted);cursor:pointer;background:#fafbfc;transition:.15s}
+#drop.over{border-color:var(--accent);background:#eef5ff;color:var(--accent)}
+#drop b{color:var(--ink)}
+.groups{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+.groups td{padding:4px 4px;border-top:1px solid var(--line);vertical-align:middle}
+.groups select{padding:3px 4px;font-size:12.5px}
+.sw{display:block;width:34px;height:0;border-top:3px solid}
+.sw.dashed{border-top-style:dashed}
+.warn{background:var(--warn-bg);border:1px solid #f3d9a4;color:var(--warn);border-radius:8px;padding:7px 10px;margin-top:8px;font-size:12.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;padding:9px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);width:100%;padding:12px;font-size:15px}
+.btn.ghost{background:#fff;color:var(--ink);border-color:#cdd3da;font-weight:500}
+.btn.sm{padding:5px 9px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.spin{width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:s 0.8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.stage{flex:1;display:flex;flex-direction:column;min-width:0;padding:14px;gap:12px}
+#err{display:none;background:#fdecec;border:1px solid #f3b4b4;color:#9b1c1c;padding:8px 12px;border-radius:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.stat .k{font-size:11.5px;color:var(--muted)}
+.stat .v{font-size:22px;font-weight:700;line-height:1.15}
+.stat .v small{font-size:12px;color:var(--muted);font-weight:500}
+.stat.big{background:var(--ink);color:#fff;border-color:var(--ink)}.stat.big .k{color:#b8c2d0}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar .sp{flex:1}
+.badge{font-size:12px;padding:3px 8px;border-radius:99px;background:var(--warn-bg);color:var(--warn);border:1px solid #f3d9a4;display:none}
+#viewwrap{flex:1;min-height:320px;background:#e9ecf0;border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+#view{position:absolute;inset:0;width:100%;height:100%}
+#legend{position:absolute;left:10px;bottom:8px;background:#ffffffd9;border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:12px;display:flex;gap:12px}
+#legend i{display:inline-block;width:20px;border-top:2px solid;vertical-align:middle;margin-right:5px}
+#notes{font-size:12.5px;color:var(--muted)}
+#notes div{margin-top:2px}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px}
+.inline{display:flex;gap:6px}
+.inline input{flex:1}
+@media (max-width:900px){main{flex-direction:column}aside{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:55vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>NestBox <span data-i18n="tagline">Folding carton die nesting</span></h1>
+  <div class="sp"></div>
+  <div class="lang"><button data-lang="en">EN</button><button data-lang="es">ES</button></div>
+</header>
+<main>
+<aside>
+  <section class="card">
+    <h2><b>1</b><span data-i18n="s_die">Dieline</span></h2>
+    <div id="drop"><b data-i18n="drop1">Drop the dieline here</b><br><span data-i18n="drop2">SVG, PDF or DXF — or click to browse</span></div>
+    <input type="file" id="file" accept=".svg,.pdf,.dxf" hidden>
+    <div id="dieinfo" style="display:none">
+      <div class="row c2" style="margin:10px 0 0">
+        <div><label data-i18n="file">File</label><div id="dname" style="font-weight:600;overflow:hidden;text-overflow:ellipsis"></div></div>
+        <div><label data-i18n="units">File units</label>
+          <select id="unit"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option><option value="pt">pt (1/72")</option><option value="px">px (96 dpi)</option><option value="m">m</option></select></div>
+      </div>
+      <div class="hint"><span data-i18n="size">Detected size</span>: <b id="dsize"></b></div>
+      <table class="groups" id="groups"></table>
+      <div class="hint" data-i18n="roles_hint">Assign each line group: cut = die outline, crease = fold lines, perf = perforation, ignore = artwork/guides.</div>
+      <div id="dwarn"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><b>2</b><span data-i18n="s_sheet">Paper sheet</span></h2>
+    <div class="row"><div><label data-i18n="preset">Standard size</label>
+      <select id="preset"><option value="">Custom</option><option>700x1000</option><option>720x1020</option><option>640x900</option><option>500x700</option><option>520x740</option><option>350x500</option><option>1000x1400</option><option>1020x1440</option></select></div></div>
+    <div class="row c2"><div><label data-i18n="w">Width (mm)</label><input id="sheet_w" type="number" step="any" value="700"></div>
+      <div><label data-i18n="h">Height / feed (mm)</label><input id="sheet_h" type="number" step="any" value="1000"></div></div>
+    <div class="row c2">
+      <div><label data-i18n="sgrain">Sheet grain runs along</label>
+        <select id="sheet_grain"><option value="any" data-i18n="any">Any</option><option value="h" data-i18n="g_h">Height (feed)</option><option value="w" data-i18n="g_w">Width</option></select></div>
+      <div><label data-i18n="cgrain">Carton grain on dieline</label>
+        <select id="carton_grain"><option value="any" data-i18n="any">Any</option><option value="y">Y (vertical in file)</option><option value="x">X (horizontal in file)</option></select></div>
+    </div>
+    <div class="hint" data-i18n="grain_hint">When both are set, only rotations that keep the grain direction are allowed.</div>
+  </section>
+
+  <section class="card">
+    <h2><b>3</b><span data-i18n="s_press">Press borders</span></h2>
+    <div class="row c4">
+      <div><label data-i18n="gripper">Gripper</label><input id="gripper" type="number" step="any" min="0" value="12"></div>
+      <div><label data-i18n="tail">Tail</label><input id="tail" type="number" step="any" min="0" value="5"></div>
+      <div><label data-i18n="left">Left</label><input id="left" type="number" step="any" min="0" value="5"></div>
+      <div><label data-i18n="right">Right</label><input id="right" type="number" step="any" min="0" value="5"></div>
+    </div>
+    <div class="row c2">
+      <div><label data-i18n="bar">Colour bar strip (mm)</label><input id="bar" type="number" step="any" min="0" value="0"></div>
+      <div><label data-i18n="bar_edge">Strip at</label>
+        <select id="bar_edge"><option value="tail" data-i18n="tailedge">Tail edge</option><option value="gripper" data-i18n="gripedge">Gripper edge</option></select></div>
+    </div>
+    <div class="hint" data-i18n="press_hint">Gripper edge is at the bottom of the preview. Margins and the strip are kept free of cartons.</div>
+  </section>
+
+  <section class="card">
+    <h2><b>4</b><span data-i18n="s_nest">Nesting</span></h2>
+    <div class="row c2">
+      <div><label data-i18n="gap">Spacing between cartons (mm)</label><input id="gap" type="number" step="any" min="0" value="3"></div>
+      <div><label data-i18n="price">Board price / m² (optional)</label><input id="price" type="number" step="any" min="0" value="0"></div>
+    </div>
+    <div class="row c2">
+      <div><label data-i18n="mode">Method</label>
+        <select id="mode"><option value="auto" data-i18n="m_auto">Automatic (best of both)</option><option value="shape" data-i18n="m_shape">True shape (interlock)</option><option value="rect" data-i18n="m_rect">Rectangular (bounding box)</option></select></div>
+      <div><label data-i18n="effort">Search effort</label>
+        <select id="effort"><option value="fast" data-i18n="e_fast">Fast (~3 s)</option><option value="normal" selected data-i18n="e_normal">Normal (~10 s)</option><option value="thorough" data-i18n="e_thorough">Thorough (~30 s)</option></select></div>
+    </div>
+    <div class="row" style="margin:0"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="center" checked style="width:auto"><span data-i18n="center">Centre rectangular layouts in the usable area</span></label></div>
+  </section>
+
+  <section class="card">
+    <h2><span data-i18n="s_prof">Press profiles</span></h2>
+    <div class="inline"><select id="profsel"></select><button class="btn ghost sm" id="profload" data-i18n="load">Load</button><button class="btn ghost sm" id="profdel" data-i18n="delete">Delete</button></div>
+    <div class="inline" style="margin-top:6px"><input id="profname" placeholder="e.g. Press 1 – B2"><button class="btn ghost sm" id="profsave" data-i18n="save">Save</button></div>
+    <div class="hint" data-i18n="prof_hint">Saves sheet size, borders, colour bar and spacing in this browser.</div>
+  </section>
+
+  <button class="btn primary" id="go" disabled><span data-i18n="calc">Calculate nesting</span></button>
+  <div class="hint" id="gohint" style="text-align:center;margin-top:6px" data-i18n="go_hint">Upload a dieline to start.</div>
+</aside>
+
+<div class="stage">
+  <div id="err"></div>
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <span class="badge" id="stale" data-i18n="stale">Parameters changed — recalculate</span>
+    <span class="sp"></span>
+    <span class="hint" data-i18n="export">Export</span>
+    <a class="btn ghost sm" id="x_pdf" data-i18n="x_pdf">PDF proof</a>
+    <a class="btn ghost sm" id="x_dxf" data-i18n="x_dxf">DXF (die maker)</a>
+    <a class="btn ghost sm" id="x_svg">SVG</a>
+    <a class="btn ghost sm" id="x_csv" data-i18n="x_csv">CSV report</a>
+  </div>
+  <div id="viewwrap">
+    <svg id="view" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="empty" id="empty"><div><b data-i18n="empty1">No dieline yet</b><br><span data-i18n="empty2">Upload a file to see it on the sheet.</span></div></div>
+    <div id="legend" style="display:none">
+      <span><i style="border-color:var(--cut)"></i><span data-i18n="cut">Cut</span></span>
+      <span><i style="border-color:var(--crease);border-top-style:dashed"></i><span data-i18n="crease">Crease</span></span>
+      <span><i style="border-color:var(--perf);border-top-style:dotted"></i><span data-i18n="perf">Perf</span></span>
+    </div>
+  </div>
+  <div id="notes"></div>
+</div>
+</main>
+
+<script>
+"use strict";
+const I18N = {
+  en:{tagline:"Folding carton die nesting",s_die:"Dieline",drop1:"Drop the dieline here",drop2:"SVG, PDF or DXF — or click to browse",file:"File",units:"File units",size:"Detected size",
+   roles_hint:"Assign each line group: cut = die outline, crease = fold lines, perf = perforation, ignore = artwork/guides.",
+   s_sheet:"Paper sheet",preset:"Standard size",w:"Width (mm)",h:"Height / feed (mm)",sgrain:"Sheet grain runs along",cgrain:"Carton grain on dieline",any:"Any",g_h:"Height (feed)",g_w:"Width",
+   grain_hint:"When both are set, only rotations that keep the grain direction are allowed.",
+   s_press:"Press borders",gripper:"Gripper",tail:"Tail",left:"Left",right:"Right",bar:"Colour bar strip (mm)",bar_edge:"Strip at",tailedge:"Tail edge",gripedge:"Gripper edge",
+   press_hint:"Gripper edge is at the bottom of the preview. Margins and the strip are kept free of cartons.",
+   s_nest:"Nesting",gap:"Spacing between cartons (mm)",price:"Board price / m² (optional)",mode:"Method",m_auto:"Automatic (best of both)",m_shape:"True shape (interlock)",m_rect:"Rectangular (bounding box)",
+   effort:"Search effort",e_fast:"Fast (~3 s)",e_normal:"Normal (~10 s)",e_thorough:"Thorough (~30 s)",center:"Centre rectangular layouts in the usable area",
+   s_prof:"Press profiles",load:"Load",delete:"Delete",save:"Save",prof_hint:"Saves sheet size, borders, colour bar and spacing in this browser.",
+   calc:"Calculate nesting",calculating:"Calculating…",go_hint:"Upload a dieline to start.",go_ready:"Ready.",stale:"Parameters changed — recalculate",export:"Export",x_pdf:"PDF proof",x_dxf:"DXF (die maker)",x_csv:"CSV report",
+   empty1:"No dieline yet",empty2:"Upload a file to see it on the sheet.",cut:"Cut",crease:"Crease",perf:"Perf",
+   r_cut:"Cut",r_crease:"Crease",r_perf:"Perforation",r_ignore:"Ignore",paths:"paths",
+   k_up:"Cartons per sheet",k_util:"Sheet utilisation",k_waste:"Waste",k_gap:"Min. spacing",k_c1000:"Board / 1000 cartons",k_sheets:"Sheets per 1000",k_method:"Method",k_rot:"Rotations",
+   m_rect_n:"Rectangular",m_shape_n:"True shape",uploading:"Reading file…",
+   no_cut:"Assign at least one line group as “cut”.",fail:"Something went wrong",
+   ph_name:"e.g. Press 1 – B2",saved:"Profile saved"},
+  es:{tagline:"Nesting de suajes para cartón plegadizo",s_die:"Suaje (dieline)",drop1:"Suelta aquí el archivo del suaje",drop2:"SVG, PDF o DXF — o haz clic para buscar",file:"Archivo",units:"Unidades del archivo",size:"Tamaño detectado",
+   roles_hint:"Asigna cada grupo de líneas: corte = contorno del suaje, hendido = líneas de doblez, perf = perforado, ignorar = arte/guías.",
+   s_sheet:"Pliego de papel",preset:"Tamaño estándar",w:"Ancho (mm)",h:"Alto / avance (mm)",sgrain:"La fibra del pliego corre en",cgrain:"Fibra del cartón en el suaje",any:"Cualquiera",g_h:"Alto (avance)",g_w:"Ancho",
+   grain_hint:"Si ambos están definidos, solo se permiten rotaciones que respeten la dirección de fibra.",
+   s_press:"Márgenes de la prensa",gripper:"Pinza",tail:"Cola",left:"Izquierda",right:"Derecha",bar:"Franja de control de color (mm)",bar_edge:"Franja en",tailedge:"Borde de cola",gripedge:"Borde de pinza",
+   press_hint:"El borde de pinza está en la parte inferior de la vista. Los márgenes y la franja quedan libres de cajas.",
+   s_nest:"Nesting",gap:"Separación entre cajas (mm)",price:"Precio del cartón / m² (opcional)",mode:"Método",m_auto:"Automático (el mejor de ambos)",m_shape:"Forma real (encaje)",m_rect:"Rectangular (caja envolvente)",
+   effort:"Esfuerzo de búsqueda",e_fast:"Rápido (~3 s)",e_normal:"Normal (~10 s)",e_thorough:"Profundo (~30 s)",center:"Centrar los layouts rectangulares en el área útil",
+   s_prof:"Perfiles de prensa",load:"Cargar",delete:"Borrar",save:"Guardar",prof_hint:"Guarda pliego, márgenes, franja de color y separación en este navegador.",
+   calc:"Calcular nesting",calculating:"Calculando…",go_hint:"Sube un suaje para comenzar.",go_ready:"Listo.",stale:"Parámetros cambiados — recalcula",export:"Exportar",x_pdf:"PDF de prueba",x_dxf:"DXF (suajador)",x_csv:"Reporte CSV",
+   empty1:"Aún no hay suaje",empty2:"Sube un archivo para verlo sobre el pliego.",cut:"Corte",crease:"Hendido",perf:"Perf.",
+   r_cut:"Corte",r_crease:"Hendido",r_perf:"Perforado",r_ignore:"Ignorar",paths:"trazos",
+   k_up:"Cajas por pliego",k_util:"Aprovechamiento",k_waste:"Merma",k_gap:"Separación mín.",k_c1000:"Cartón / 1000 cajas",k_sheets:"Pliegos por 1000",k_method:"Método",k_rot:"Rotaciones",
+   m_rect_n:"Rectangular",m_shape_n:"Forma real",uploading:"Leyendo archivo…",
+   no_cut:"Asigna al menos un grupo de líneas como “corte”.",fail:"Algo salió mal",
+   ph_name:"p. ej. Prensa 1 – B2",saved:"Perfil guardado"}
+};
+let lang = localStorage.getItem("nestbox.lang") || ((navigator.language||"en").toLowerCase().startsWith("es") ? "es" : "en");
+const t = k => (I18N[lang][k] ?? I18N.en[k] ?? k);
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  $("profname").placeholder = t("ph_name");
+  if (state.die) renderGroups();
+  renderStats(); setHint();
+}
+const $ = id => document.getElementById(id);
+const state = {die:null, layout:null, busy:false};
+const FIELDS = ["sheet_w","sheet_h","sheet_grain","carton_grain","gripper","tail","left","right","bar","bar_edge","gap","price","mode","effort","center"];
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+
+// ---------------------------------------------------------------- settings / profiles
+function getSettings(){ const o={}; FIELDS.forEach(f => o[f] = $(f).type==="checkbox" ? $(f).checked : $(f).value); return o; }
+function setSettings(o){ FIELDS.forEach(f => { if (o[f] === undefined) return; if ($(f).type==="checkbox") $(f).checked = !!o[f]; else $(f).value = o[f]; }); syncPreset(); }
+function saveLast(){ try{ localStorage.setItem("nestbox.last", JSON.stringify(getSettings())); }catch(e){} }
+function profiles(){ try{ return JSON.parse(localStorage.getItem("nestbox.profiles")||"{}"); }catch(e){ return {}; } }
+function refreshProfiles(){
+  const p = profiles(); const s = $("profsel"); s.innerHTML = "";
+  Object.keys(p).forEach(n => { const o = document.createElement("option"); o.textContent = n; s.appendChild(o); });
+  $("profload").disabled = $("profdel").disabled = !Object.keys(p).length;
+}
+$("profsave").onclick = () => {
+  const n = $("profname").value.trim(); if (!n) { $("profname").focus(); return; }
+  const p = profiles(); const s = getSettings();
+  p[n] = {sheet_w:s.sheet_w,sheet_h:s.sheet_h,gripper:s.gripper,tail:s.tail,left:s.left,right:s.right,bar:s.bar,bar_edge:s.bar_edge,gap:s.gap,sheet_grain:s.sheet_grain};
+  localStorage.setItem("nestbox.profiles", JSON.stringify(p)); refreshProfiles(); $("profsel").value = n; $("profname").value = "";
+};
+$("profload").onclick = () => { const p = profiles()[$("profsel").value]; if (p) { setSettings(p); onChange(); } };
+$("profdel").onclick = () => { const p = profiles(); delete p[$("profsel").value]; localStorage.setItem("nestbox.profiles", JSON.stringify(p)); refreshProfiles(); };
+
+function syncPreset(){ const v = `${+$("sheet_w").value}x${+$("sheet_h").value}`; const o=[...$("preset").options].find(x=>x.value===v||x.text===v); $("preset").value = o ? o.value||o.text : ""; }
+$("preset").onchange = () => { const v = $("preset").value; if (v) { const [w,h] = v.split("x"); $("sheet_w").value = w; $("sheet_h").value = h; onChange(); } };
+
+function onChange(){ saveLast(); if (state.layout) $("stale").style.display = "inline-block"; syncPreset(); drawView(); }
+FIELDS.forEach(f => $(f).addEventListener("input", onChange));
+
+// ---------------------------------------------------------------- upload
+const drop = $("drop"), fileIn = $("file");
+drop.onclick = () => fileIn.click();
+fileIn.onchange = () => fileIn.files[0] && upload(fileIn.files[0]);
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => { const f = ev.dataTransfer.files[0]; if (f) upload(f); });
+
+function showErr(m){ const e=$("err"); e.textContent=m; e.style.display=m?"block":"none"; }
+async function api(url, opt){
+  const r = await fetch(url, opt);
+  if (!r.ok) { let m = t("fail"); try { const j = await r.json(); m = typeof j.detail==="string" ? j.detail : JSON.stringify(j.detail); } catch(e){} throw new Error(m); }
+  return r.json();
+}
+async function upload(f){
+  showErr(""); drop.firstElementChild.textContent = t("uploading");
+  const fd = new FormData(); fd.append("file", f);
+  try { setDie(await api("/api/upload", {method:"POST", body:fd})); }
+  catch(e){ showErr(e.message); }
+  drop.firstElementChild.textContent = t("drop1");
+}
+function setDie(d){
+  state.die = d; state.layout = null; $("stale").style.display = "none";
+  $("dieinfo").style.display = "block"; $("dname").textContent = `${d.name}.${d.source}`; $("unit").value = d.unit === "custom" ? "mm" : d.unit;
+  $("dsize").textContent = `${d.size_mm[0]} × ${d.size_mm[1]} mm`;
+  $("dwarn").innerHTML = d.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join("");
+  renderGroups(); $("go").disabled = false; setHint(); drawView(); renderStats(); setExports();
+}
+$("unit").onchange = async () => {
+  try { const d = await api(`/api/dielines/${state.die.id}/units`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({unit:$("unit").value})});
+    const roles = Object.fromEntries(state.die.groups.map(g => [g.key, g.role])); d.groups.forEach(g => g.role = roles[g.key] || g.role); setDie(d); $("unit").value = d.unit; }
+  catch(e){ showErr(e.message); }
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function renderGroups(){
+  const tb = $("groups"); tb.innerHTML = "";
+  state.die.groups.forEach(g => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><span class="sw ${g.dashed?"dashed":""}" style="border-color:${g.color}"></span></td>
+      <td>${esc(g.label)}<div class="hint" style="margin:0">${g.count} ${t("paths")} · ${g.length_mm} mm</div></td>
+      <td style="width:105px"><select>${["cut","crease","perf","ignore"].map(r=>`<option value="${r}" ${g.role===r?"selected":""}>${t("r_"+r)}</option>`).join("")}</select></td>`;
+    tr.querySelector("select").onchange = e => { g.role = e.target.value; onChange(); };
+    tb.appendChild(tr);
+  });
+}
+function setHint(){ $("gohint").textContent = state.die ? t("go_ready") : t("go_hint"); }
+
+// ---------------------------------------------------------------- nesting
+$("go").onclick = async () => {
+  if (!state.die || state.busy) return;
+  if (!state.die.groups.some(g => g.role === "cut")) { showErr(t("no_cut")); return; }
+  showErr(""); state.busy = true; $("go").disabled = true; $("go").innerHTML = `<span class="spin"></span> ${t("calculating")}`;
+  const s = getSettings();
+  const body = {dieline_id:state.die.id, roles:Object.fromEntries(state.die.groups.map(g => [g.key,g.role])),
+    sheet_w:num("sheet_w"), sheet_h:num("sheet_h"), gripper:num("gripper"), tail:num("tail"), left:num("left"), right:num("right"),
+    bar:num("bar"), bar_edge:s.bar_edge, gap:num("gap"), sheet_grain:s.sheet_grain, carton_grain:s.carton_grain,
+    mode:s.mode, effort:s.effort, center:s.center, price_per_m2:num("price")};
+  try { state.layout = await api("/api/nest", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+        state.layout.spec = body; $("stale").style.display = "none"; }
+  catch(e){ showErr(e.message); }
+  state.busy = false; $("go").disabled = false; $("go").innerHTML = `<span data-i18n="calc">${t("calc")}</span>`;
+  renderStats(); drawView(); setExports();
+};
+
+function setExports(){
+  const id = state.layout && state.layout.layout_id;
+  ["pdf","dxf","svg","csv"].forEach(f => { const a = $("x_"+f); if (id) { a.href = `/api/layouts/${id}/export/${f}`; a.style.opacity = 1; a.style.pointerEvents = "auto"; } else { a.removeAttribute("href"); a.style.opacity = .4; a.style.pointerEvents = "none"; } });
+}
+
+function renderStats(){
+  const L = state.layout, box = $("stats"), notes = $("notes"); box.innerHTML = ""; notes.innerHTML = "";
+  if (!L) return;
+  const s = L.stats, cards = [];
+  cards.push(`<div class="stat big"><div class="k">${t("k_up")}</div><div class="v">${s.cartons_per_sheet}</div></div>`);
+  cards.push(`<div class="stat"><div class="k">${t("k_util")}</div><div class="v">${s.sheet_utilisation_pct}<small>%</small></div></div>`);
+  cards.push(`<div class="stat"><div class="k">${t("k_waste")}</div><div class="v">${s.waste_pct}<small>%</small></div></div>`);
+  if (s.min_spacing_mm != null) cards.push(`<div class="stat"><div class="k">${t("k_gap")}</div><div class="v">${s.min_spacing_mm}<small> mm</small></div></div>`);
+  if (s.board_cost_per_1000 != null) cards.push(`<div class="stat"><div class="k">${t("k_c1000")}</div><div class="v">${s.board_cost_per_1000}</div></div>`);
+  if (s.sheets_per_1000) cards.push(`<div class="stat"><div class="k">${t("k_sheets")}</div><div class="v">${s.sheets_per_1000}</div></div>`);
+  cards.push(`<div class="stat"><div class="k">${t("k_method")}</div><div class="v" style="font-size:16px">${s.method==="rect"?t("m_rect_n"):t("m_shape_n")}<small> · ${s.seconds}s</small></div></div>`);
+  const rots = Object.entries(s.rotations||{}).map(([r,n]) => `${r}°×${n}`).join("  ");
+  if (rots) cards.push(`<div class="stat"><div class="k">${t("k_rot")}</div><div class="v" style="font-size:15px">${rots}</div></div>`);
+  box.innerHTML = cards.join("");
+  notes.innerHTML = (L.notes||[]).map(n => `<div>• ${esc(n)}</div>`).join("");
+}
+
+// ---------------------------------------------------------------- drawing
+const COL = {cut:"#e60000", crease:"#0050ff", perf:"#00a040"};
+const DASH = {cut:"", crease:"7 4", perf:"2 3"};
+function bboxOfD(d){ const n = d.match(/-?\d+\.?\d*/g).map(Number); let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18; for (let i=0;i<n.length;i+=2){ x0=Math.min(x0,n[i]); x1=Math.max(x1,n[i]); y0=Math.min(y0,n[i+1]); y1=Math.max(y1,n[i+1]); } return [x0,y0,x1,y1]; }
+function rotM(r){ return {0:[1,0,0,1],90:[0,1,-1,0],180:[-1,0,0,-1],270:[0,-1,1,0]}[r]; }   // svg matrix a,b,c,d
+function drawView(){
+  const svg = $("view");
+  if (!state.die) { svg.innerHTML = ""; $("empty").style.display = "grid"; $("legend").style.display = "none"; return; }
+  $("empty").style.display = "none"; $("legend").style.display = "flex";
+  const W = num("sheet_w") || 700, H = num("sheet_h") || 1000;
+  const g = num("gripper"), tl = num("tail"), l = num("left"), r = num("right"), bar = num("bar"), be = $("bar_edge").value;
+  let ux0 = l, ux1 = W - r, uy0 = g, uy1 = H - tl;
+  if (bar > 0) { if (be === "gripper") uy0 += bar; else uy1 -= bar; }
+  const pad = Math.max(W,H) * .04;
+  svg.setAttribute("viewBox", `${-pad} ${-pad} ${W+2*pad} ${H+2*pad+pad*0.6}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  const sw = Math.max(W,H) / 900;   // used for sheet-level strokes
+  let h = `<defs><pattern id="hatch" width="${sw*10}" height="${sw*10}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${sw*10}" stroke="#c4cbd4" stroke-width="${sw}"/></pattern></defs>`;
+  h += `<g transform="translate(0,${H}) scale(1,-1)">`;
+  h += `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#8a94a2" stroke-width="${sw*1.2}"/>`;
+  h += `<path fill-rule="evenodd" fill="url(#hatch)" d="M0,0H${W}V${H}H0Z M${ux0},${uy0}V${uy1}H${ux1}V${uy0}Z"/>`;
+  if (bar > 0) { const by = be === "gripper" ? g : H - tl - bar; h += `<rect x="${l}" y="${by}" width="${Math.max(0,W-l-r)}" height="${bar}" fill="#fff3c4" stroke="#d5b100" stroke-width="${sw*.8}"/>`; }
+  h += `<rect x="${ux0}" y="${uy0}" width="${Math.max(0,ux1-ux0)}" height="${Math.max(0,uy1-uy0)}" fill="none" stroke="#8a94a2" stroke-width="${sw*.8}" stroke-dasharray="${sw*6} ${sw*4}"/>`;
+  // dieline definition
+  let def = "";
+  const outline = state.layout ? state.layout.outline_d : null;
+  if (outline) def += `<path d="${outline}" fill="#1f6feb" fill-opacity=".06" stroke="none"/>`;
+  ["perf","crease","cut"].forEach(role => state.die.groups.filter(gg => gg.role === role).forEach(gg => {
+    def += `<path d="${gg.d}" fill="none" stroke="${COL[role]}" stroke-width="1.3" ${DASH[role]?`stroke-dasharray="${DASH[role]}"`:""} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`; }));
+  h += `<defs><g id="die">${def}</g></defs>`;
+  let labels = "";
+  if (state.layout && state.layout.placements.length) {
+    const bb = outline ? bboxOfD(outline) : null;
+    state.layout.placements.forEach((p,i) => {
+      const [a,b,c,d] = rotM(p.rot);
+      h += `<use href="#die" transform="matrix(${a} ${b} ${c} ${d} ${p.tx} ${p.ty})"/>`;
+      if (bb) { const cx=(bb[0]+bb[2])/2, cy=(bb[1]+bb[3])/2; labels += `<text x="${a*cx+c*cy+p.tx}" y="${H-(b*cx+d*cy+p.ty)}" font-size="${Math.max(W,H)/55}" fill="#94a3b8" text-anchor="middle" dominant-baseline="middle">${i+1}</text>`; }
+    });
+  } else {
+    h += `<use href="#die" transform="translate(${ux0},${uy0})"/>`;
+  }
+  h += `</g>` + labels;
+  const fs = Math.max(W,H) / 70;
+  h += `<text x="${W/2}" y="${H+fs*1.6}" font-size="${fs}" text-anchor="middle" fill="#475467" font-weight="600">▲ ${t("gripedge").toUpperCase()}  ·  ${W} × ${H} mm</text>`;
+  svg.innerHTML = h;
+}
+window.addEventListener("resize", () => {});
+
+// ---------------------------------------------------------------- init
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { lang = b.dataset.lang; localStorage.setItem("nestbox.lang", lang); applyLang(); });
+try { const last = JSON.parse(localStorage.getItem("nestbox.last")||"null"); if (last) setSettings(last); } catch(e){}
+refreshProfiles(); syncPreset(); setExports(); applyLang(); drawView();
+</script>
+</body>
+</html>

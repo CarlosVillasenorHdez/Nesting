@@ -1,0 +1,11 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+shapely>=2.0
+numpy
+scipy
+pillow
+ezdxf>=1.1
+pymupdf>=1.24
+svgelements>=1.9
+reportlab>=4.0
