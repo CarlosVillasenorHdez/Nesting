@@ -19,4 +19,5 @@ j, a, d, ck = run("fixed", cg="y"); print("fixed vs grain:", ck["grain"]["status
 j, a, d, ck = run("free", cg="y"); print("free vs grain:", ck["grain"]["status"], a); assert ck["grain"]["status"] in ("warn", "ok")
 # no grain on the drawing while the sheet has grain -> warning naming the design
 j, a, d, ck = run("grain", cg="any"); assert ck["grain"]["status"] == "warn" and "T" in ck["grain"]["detail"], ck["grain"]
+j, a, d, ck = run("grain"); assert sum(d["rotations_used"].values()) == d["count"], d
 print("ROTMODE OK")

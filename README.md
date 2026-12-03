@@ -189,3 +189,10 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Verificación**: error si una rotación fija contradice la fibra; aviso si la rotación libre va contra la fibra o si la fibra no está definida (nombra el diseño).
 - **PDF de prueba y CSV** incluyen fibra en el dibujo, política y ángulos permitidos por diseño.
 - Pruebas: `tests/rotmode_test.py`, `tests/ui_rotmode_test.py`.
+
+## v0.8.9 — Fibra más clara y plano con fibra para el fabricante de suajes
+
+- Tarjeta de cada caja rediseñada en dos pasos: **1)** hacia dónde corren las fibras en la caja, elegido sobre una miniatura del suaje con la flecha dibujada; **2)** cómo puede girar en el pliego. Un mensaje en vivo dice si la fibra de la caja coincidirá con la del pliego y qué giros se usaron realmente en el nesting (p. ej. `0° ×5, 180° ×4`).
+- Cada diseño tiene su propia regla de giro; con «Obedecer fibra» cada copia puede ir a 0° o 180° de forma independiente.
+- **PDF y SVG del pliego** ahora llevan una flecha de fibra por caja (ya girada según su posición) y la flecha de **fibra del pliego**, para enviarlos al fabricante de suajes. Estadísticas por diseño incluyen `rotations_used`.
+- Pruebas: `tests/rotmode_test.py`, `tests/ui_rotmode_test.py`.

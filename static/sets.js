@@ -52,7 +52,7 @@ $("go").onclick = async function () {
 
 const _afterResultsSM = afterResults;
 afterResults = function (box) {
-  _afterResultsSM(box);
+  _afterResultsSM(box); try { updateAllowed(); } catch (e) {}
   if (!SM.list || !SM.list.includes(state.layout)) return;
   const tot = SM.list.reduce((a, r) => a + (r.stats.sheets_needed || 0), 0);
   const bar = `<div class="sepbar"><b>${esc(t("sm_sep"))}</b>` + SM.list.map((r, i) => `<button class="btn sm ${r === state.layout ? "pri" : ""}" data-sep="${i}"><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]} · ${esc(r.names[0])} — ${r.stats.cartons_per_sheet} ${esc(t("k_up"))}${r.stats.sheets_needed ? " · " + r.stats.sheets_needed.toLocaleString() + " " + esc(t("sheets_lbl")) : ""}</button>`).join("") +

@@ -75,8 +75,11 @@ def compute_stats(L: Layout) -> dict:
     usable_area = max(0.0, (ux1 - ux0) * (uy1 - uy0))
     counts = [0] * len(L.designs)
     rots = {}
+    rots_d = [dict() for _ in L.designs]
     for p in L.placements:
         counts[p.design] += 1
+        kk = f"{round(p.rot % 360, 1):g}"
+        rots_d[p.design][kk] = rots_d[p.design].get(kk, 0) + 1
         k = round(p.rot % 360, 1)
         rots[k] = rots.get(k, 0) + 1
     used = sum(c * d.cut_sil.area for c, d in zip(counts, L.designs))
@@ -90,7 +93,7 @@ def compute_stats(L: Layout) -> dict:
         b = d.cut_sil.bounds
         row = {"index": i, "name": d.name, "letter": L.letter_of(i), "count": c, "net_area_mm2": round(d.cut_sil.area, 1),
                "bbox_mm": [round(b[2] - b[0], 2), round(b[3] - b[1], 2)], "quantity": d.quantity,
-               "grain": d.carton_grain, "rot_mode": d.rot_mode,
+               "grain": d.carton_grain, "rot_mode": d.rot_mode, "rotations_used": rots_d[i],
                "allowed_rotations": allowed_angles(L.opts.sheet_grain, d.carton_grain, L.opts.rot_step, d.rot_mode)}
         if sheet_cost and used > 0 and c:
             row["board_cost_per_1000"] = round(sheet_cost * d.cut_sil.area / used * 1000, 2)
@@ -136,6 +139,24 @@ def _fmt(v):
 
 
 # --------------------------------------------------------------------------- SVG
+def grain_marks(L: Layout):
+    """Grain arrows for the plan: [(cx, cy, dx, dy, kind)] kind 'sheet' | 'carton' (unit direction vectors, after rotation)."""
+    from shapely import affinity
+    from .nesting import rot_geom
+    out = []
+    sg = L.opts.sheet_grain
+    if sg in ("w", "h"):
+        out.append(("sheet", sg))
+    for pl in L.placements:
+        g = L.designs[pl.design].carton_grain
+        if g not in ("x", "y"):
+            continue
+        horiz = (g == "x") == (round(pl.rot) % 180 == 0)
+        cen = affinity.translate(rot_geom(L.designs[pl.design].cut_sil, pl.rot), pl.tx, pl.ty).centroid
+        out.append((cen.x, cen.y, 1 if horiz else 0, 0 if horiz else 1))
+    return out
+
+
 def export_svg(L: Layout) -> bytes:
     s = L.spec
     W, H = s.width, s.height
@@ -162,6 +183,20 @@ def export_svg(L: Layout) -> bytes:
     for role in ("bleed", "groove", "perf", "crease", "cut"):
         if groups[role]:
             out.append(f'<g id="{role.upper()}" stroke="{COLORS[role]}" stroke-width="0.25"{dash[role]}><path d="{" ".join(groups[role])}"/></g>')
+    gm = grain_marks(L)
+    if gm:
+        arr = []
+        for m in gm:
+            if m[0] == "sheet":
+                continue
+            cx, cy, dx, dy = m
+            a = 12.0
+            x0, y0, x1, y1 = cx - dx * a, cy - dy * a, cx + dx * a, cy + dy * a
+            hx, hy = dy * 2.5, dx * 2.5
+            arr.append(f"M{_fmt(x0)},{_fmt(y0)} L{_fmt(x1)},{_fmt(y1)} M{_fmt(x0 + dx*3.5 + hx)},{_fmt(y0 + dy*3.5 + hy)} L{_fmt(x0)},{_fmt(y0)} L{_fmt(x0 + dx*3.5 - hx)},{_fmt(y0 + dy*3.5 - hy)} "
+                       f"M{_fmt(x1 - dx*3.5 + hx)},{_fmt(y1 - dy*3.5 + hy)} L{_fmt(x1)},{_fmt(y1)} L{_fmt(x1 - dx*3.5 - hx)},{_fmt(y1 - dy*3.5 - hy)}")
+        if arr:
+            out.append(f'<g id="GRAIN" stroke="#7c3aed" stroke-width="0.4"><path d="{" ".join(arr)}"/></g>')
     out.append("</g></svg>")
     return "\n".join(out).encode("utf-8")
 
@@ -348,6 +383,28 @@ def export_pdf(L: Layout) -> bytes:
     for i, pl in enumerate(L.placements, 1):
         cen = affinity.translate(rot_geom(L.designs[pl.design].cut_sil, pl.rot), pl.tx, pl.ty).representative_point()
         c.drawCentredString(P(cen.x, cen.y)[0], P(cen.x, cen.y)[1] - 2, L.label(i - 1, sum(1 for q in L.placements[:i] if q.design == pl.design)))
+
+    # grain: carton arrows (purple) + sheet arrow in the gripper-side margin
+    c.saveState(); c.setStrokeColorRGB(0.49, 0.23, 0.93); c.setFillColorRGB(0.49, 0.23, 0.93); c.setLineWidth(0.7)
+    def _arrow(x0, y0, x1, y1):
+        c.line(x0, y0, x1, y1)
+        import math as _m
+        for (ax, ay, bx, by) in ((x0, y0, x1, y1), (x1, y1, x0, y0)):
+            ang = _m.atan2(by - ay, bx - ax); h = 6
+            c.line(ax, ay, ax + h * _m.cos(ang + 0.45), ay + h * _m.sin(ang + 0.45)); c.line(ax, ay, ax + h * _m.cos(ang - 0.45), ay + h * _m.sin(ang - 0.45))
+    for m in grain_marks(L):
+        if m[0] == "sheet":
+            continue
+        cx, cy, dx, dy = m; px, py = P(cx, cy); a = min(14, max(6, 14 * sc)) * mm
+        _arrow(px - dx * a, py - dy * a, px + dx * a, py + dy * a)
+    _sg = L.opts.sheet_grain
+    if _sg in ("w", "h"):
+        c.setFont("Helvetica-Bold", 6.5)
+        if _sg == "w":
+            gx, gy = P(W / 2, 0); _arrow(gx - 60 * mm, gy + 7 * mm, gx - 20 * mm, gy + 7 * mm); c.drawString(gx - 18 * mm, gy + 5.8 * mm, "SHEET GRAIN")
+        else:
+            gx, gy = P(0, H / 2); _arrow(gx + 7 * mm, gy - 20 * mm, gx + 7 * mm, gy + 20 * mm); c.drawString(gx + 9 * mm, gy + 22 * mm, "SHEET GRAIN")
+    c.restoreState()
 
     # margin labels inside the border zones
     c.setFillColorRGB(0.45, 0.45, 0.45)
