@@ -189,3 +189,9 @@ if (localStorage.getItem("nestbox.infohid") === "1") $("h3info").classList.add("
 ["h3info", "p3Slider"].forEach(id => { const e = $(id); if (e) e.addEventListener("wheel", ev => ev.stopPropagation(), { passive: true }); });
 document.querySelector(".h3bot") && document.querySelector(".h3bot").addEventListener("wheel", ev => ev.stopPropagation(), { passive: true });
 if (innerWidth < 940 && localStorage.getItem("nestbox.infohid") === null) $("h3info").classList.add("hid");   // small windows: start with the 3D view clear
+
+/* version badge: lets you confirm which copy of the app the browser is talking to (hover for the folder) */
+fetch("/api/health").then(r => r.json()).then(h => {
+  const tag = document.querySelector("header .tag"); if (!tag || !h.version) return;
+  tag.insertAdjacentHTML("afterend", `<span class="verbadge" title="${esc(h.app_dir || "")}" style="font-size:11px;opacity:.6;margin-left:8px">v${esc(h.version)}</span>`);
+}).catch(() => { });

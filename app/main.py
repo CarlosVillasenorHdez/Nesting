@@ -860,11 +860,14 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
+APP_VERSION = "0.8.7"
+
+
 @app.get("/api/health")
 def health():
     """Quick self-check: can the server read and write its data folder?"""
     import tempfile
-    out = {"data_dir": boxes.DATA, "python": sys.version.split()[0]}
+    out = {"version": APP_VERSION, "app_dir": os.path.dirname(os.path.abspath(__file__)), "data_dir": boxes.DATA, "python": sys.version.split()[0]}
     try:
         os.makedirs(boxes.DATA, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=boxes.DATA); os.close(fd); os.remove(tmp)
