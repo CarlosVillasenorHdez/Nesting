@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from . import exporters as ex
 from .geometry import ROLES, UNIT_MM, build_silhouette
-from . import boxes, fold as fold_mod, remnants, stock, vision, verify as vfy
+from . import boxes, fold as fold_mod, jobplan, remnants, stock, vision, verify as vfy
 from .shapes import make_shape
 from shapely.geometry import Polygon
 from .importers import ImportError_, load_dieline
@@ -346,6 +346,31 @@ def run_nest(req: NestReq):
                        resolution=req.resolution, rot_step=req.rot_step, blocked=blocked, blocked_clear=req.blocked_clear)
     _L, _s, resp = _layout(parts, ldesigns, notes, gen, spec, opts, req.price_per_m2, req.profile, req.sheet_label, blocked)
     return resp
+
+
+class JobPlanReq(NestReq):
+    spoilage_pct: float = Field(0, ge=0, le=100)
+    setup_sheets: int = Field(0, ge=0, le=100000)
+    die_cost: float = Field(0, ge=0, le=1e9)
+    sheet_price: float = Field(0, ge=0, le=1e9)
+
+
+@app.post("/api/jobplan")
+def job_plan(req: JobPlanReq):
+    """Compare every way of grouping the designs on sheets (all together, in groups, one by one)."""
+    if len(req.designs) < 2:
+        raise HTTPException(400, "Add at least two designs to compare groupings.")
+    if len(req.designs) > 4:
+        raise HTTPException(400, "Grouping comparison supports up to 4 designs.")
+    qty = [max(0, d.quantity) for d in req.designs]
+    if not all(qty):
+        raise HTTPException(400, "Enter the quantity of every design first.")
+    spec = SheetSpec(req.sheet_w, req.sheet_h, req.gripper, req.tail, req.left, req.right, req.bar, req.bar_edge)
+    parts, ldesigns, _notes, _gen = _build_parts(req.designs)
+    opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort="quick", center=req.center, resolution=req.resolution, rot_step=req.rot_step)
+    letters = [chr(65 + i) for i in range(len(parts))]
+    rows = jobplan.arrangements(parts, [d.name for d in ldesigns], letters, spec, opts, qty, req.spoilage_pct, req.setup_sheets, req.die_cost, req.sheet_price)
+    return {"rows": rows, "names": [d.name for d in ldesigns], "letters": letters, "qty": qty, "sheet": [req.sheet_w, req.sheet_h]}
 
 
 # --------------------------------------------------------------------------- stock catalogue

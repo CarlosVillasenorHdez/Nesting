@@ -125,3 +125,12 @@ app/main.py        FastAPI (POST /api/upload, /api/nest; GET /api/layouts/{id}/e
 static/             single-page UI: index.html, app.css, app.js, help.js (glossary + illustrations, EN/ES), fold3d.js (three.js, vendored in static/vendor)
 tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui3d_test.py (Playwright)
 ```
+
+## v0.8 — Juegos de piezas (base + tapa + manga)
+
+- Varios diseños distintos pueden acomodarse juntos en el mismo pliego (hasta 6) con cantidades por diseño.
+- Nuevo botón **⚖ Comparar agrupaciones** (aparece con 2–4 diseños con cantidad): evalúa todas las formas de repartir los diseños
+  en pliegos (todos juntos, por grupos, uno por uno), cada grupo con su propio troquel, y compara pliegos, pliegos a comprar
+  (con merma y arranque por troquel), piezas extra, aprovechamiento y, opcionalmente, costo (troquel + pliego).
+- Backend: `POST /api/jobplan` (`app/jobplan.py`). Pruebas: `tests/jobplan_test.py`, `tests/ui_jobplan_test.py`.
+- Ejemplo (1000 base + 1000 tapa + 1000 manga, 720×1020): todo junto 334 pliegos con 674 piezas extra; separados 301 pliegos con 17 extra.

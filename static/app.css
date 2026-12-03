@@ -295,3 +295,5 @@ body.single-module[data-mode=carton] #goPlan{display:none}
 .vactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:6px}
 .vprobe{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:12.5px}.vprobe.st-ok{background:#ecfdf3}.vprobe.st-warn{background:#fffaeb}
 @media(max-width:900px){.vgrid{grid-template-columns:1fr}}
+/* v0.8 grouping comparison */
+.jp-best td{background:#ecfdf3}.jp-tag{display:inline-block;background:#32d583;color:#fff;border-radius:8px;padding:0 7px;font-size:11px;font-weight:600}
