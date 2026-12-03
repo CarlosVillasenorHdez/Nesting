@@ -119,3 +119,38 @@ renderH3 = function () {
   if (d.die && d.die.strays) msgs.unshift(t("sy_warn"));
   if (msgs.length) e.insertAdjacentHTML("beforeend", msgs.map(m => `<div class="warn" style="margin-top:6px">⚠ ${esc(m)}</div>`).join(""));
 };
+
+/* ---- collision help: what the alarm means and how to fix it */
+Object.assign(I18N.en, {
+  ch_sum: "What does this mean and how do I fix it?", ch_what: "The 3D check closes the box and measures how much two panels would occupy the same space. Overlap is compared with the board thickness (Board mm):",
+  ch_green: "Green: no overlap.", ch_amber: "Amber – tight fit: overlap up to ~1 board thickness. The board can flex and it usually closes, but with friction and risk of buckling. Check with a physical sample.",
+  ch_red: "Red – interference: overlap bigger than the board thickness. It will not close without forcing: change the die.",
+  ch_fix: "Suggested fixes", ch_th: "First check that “Board (mm)” matches your real caliper (e.g. 18 pt = 0.457 mm): the overlap scales with it.",
+  ch_tuck: "{0} (tuck flap): narrow it about {1} mm per side ({2} mm in total), mainly near its base, so it enters between the walls and the dust flaps.",
+  ch_dust: "{0} (dust flap): make it about {1} mm shorter in its free width so it does not touch the neighbouring panels.",
+  ch_glue: "{0} (glue flap): reduce its width or move its glue area about {1} mm.", ch_close: "{0} (closing panel): check its length/width against the walls ({1} mm).",
+  ch_how: "How: ✎ Edit lines → Nodes → drag the flap's side nodes inwards (type the exact value by clicking a node), then Send to nesting."
+});
+Object.assign(I18N.es, {
+  ch_sum: "¿Qué significa y cómo se soluciona?", ch_what: "La revisión 3D cierra la caja y mide cuánto dos paneles ocuparían el mismo espacio. El traslape se compara con el grosor del cartón (Cartón mm):",
+  ch_green: "Verde: sin traslape.", ch_amber: "Ámbar – ajuste justo: traslape de hasta ~1 espesor de cartón. El cartón puede flexionarse y normalmente cierra, pero con fricción y riesgo de pandearse. Valídalo con una muestra física.",
+  ch_red: "Rojo – interferencia: traslape mayor que el espesor del cartón. No cierra sin forzarlo: hay que modificar el suaje.",
+  ch_fix: "Soluciones sugeridas", ch_th: "Primero revisa que «Cartón (mm)» sea tu calibre real (p. ej. 18 pt = 0.457 mm): el traslape cambia con él.",
+  ch_tuck: "{0} (lengüeta): estrechala unos {1} mm por lado ({2} mm en total), sobre todo cerca de su base, para que entre entre las paredes y las solapas de polvo.",
+  ch_dust: "{0} (solapa de polvo): hazla unos {1} mm más corta de ancho libre para que no toque los paneles vecinos.",
+  ch_glue: "{0} (solapa de pegado): reduce su ancho o mueve su zona de pegado unos {1} mm.", ch_close: "{0} (tapa): revisa su largo/ancho contra las paredes ({1} mm).",
+  ch_how: "Cómo: ✎ Editar líneas → Nodos → arrastra hacia adentro los nodos laterales de la solapa (clic en un nodo para escribir el valor exacto) y luego Enviar al nesting."
+});
+const _paintCollCH = paintColl;
+paintColl = function (e) {
+  _paintCollCH(e);
+  const L = state.coll3 || []; if (!L.length) return;
+  const d = state.designs[state.dieIdx], P = d && d.fold ? d.fold.panels : [], nm = n => String(n).split(" ")[0], role = n => { const m = /\((\w+)\)/.exec(String(n)); return m ? m[1] : (P.find(p => p.name === nm(n)) || {}).role; };
+  const worst = {};   // per panel: biggest overlap with something it cannot share space with
+  L.forEach(c => { const dep = +c[2] || 0; [[c[0], c[1]], [c[1], c[0]]].forEach(([a, b]) => { const ra = role(a), rb = role(b); const mover = ["tuck", "dust", "glue", "close"].includes(ra) && (ra !== "close" || rb === "body"); if (mover && dep > (worst[a] || 0)) worst[a] = dep; }); });
+  const fix = Object.entries(worst).sort((a, b) => b[1] - a[1]).map(([n, dep]) => { const r = role(n), key = { tuck: "ch_tuck", dust: "ch_dust", glue: "ch_glue", close: "ch_close" }[r]; return key ? "<li>" + esc(t(key).replace("{0}", nm(n)).replace("{1}", dep.toFixed(1)).replace("{2}", (2 * dep).toFixed(1))) + "</li>" : ""; }).join("");
+  e.insertAdjacentHTML("beforeend", `<details class="collhelp" style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">${esc(t("ch_sum"))}</summary>
+    <p>${esc(t("ch_what"))}</p><ul><li>${esc(t("ch_green"))}</li><li>${esc(t("ch_amber"))}</li><li>${esc(t("ch_red"))}</li></ul>
+    <p><b>${esc(t("ch_fix"))}</b></p><ol><li>${esc(t("ch_th"))}</li>${fix}</ol><p>${esc(t("ch_how"))}</p>
+    <table class="res"><tr><th>A</th><th>B</th><th>mm</th></tr>${L.map(c => `<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td><td>${c[2] != null ? c[2] : ""}${c[3] === "tight" ? " ·tight" : ""}</td></tr>`).join("")}</table></details>`);
+};

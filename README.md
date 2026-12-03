@@ -165,3 +165,7 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 
 - Un suaje dibujado a mayor escala (p. ej. un PDF en puntos al que se le pone «mm» en Unidades del archivo, 154×198 mm → 436×562 mm) perdía solapas de cierre y paneles porque las tolerancias del plegado eran absolutas. Ahora escalan con el tamaño del suaje (plegado y detección de trazos sueltos). Pruebas: `tests/fold_shallow_test.py` (escala) y `tests/strays_test.py`.
 - Nota: los PDF vienen en puntos; la unidad correcta es `pt`.
+
+## v0.8.6 — Ayuda para las alarmas de colisión 3D
+
+- El panel 3D incluye «¿Qué significa y cómo se soluciona?»: explica verde / ámbar (ajuste justo, ≤ 1 espesor) / rojo (interferencia), lista todas las colisiones y sugiere el ajuste por panel (p. ej. estrechar la lengüeta X mm por lado). Prueba: `tests/ui_coll_test.py`.
