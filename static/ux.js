@@ -20,7 +20,7 @@ Object.assign(I18N.en, {
   coach_carton: ["Upload your dielines (PDF / SVG / DXF) and check the line roles.", "Set the sheet and press limits (gripper, tail, margins).", "Press “Nest” and export PDF / DXF for the die maker."],
   coach_labels: ["Upload the label art or define the label shape and size.", "Set the roll or sheet and the gap between labels.", "Press “Nest” and export the matrix."],
   coach_parts: ["Pick the board from the catalogue or type its size.", "Add parts (simple shapes or imported) with quantities and kerf.", "Nest, review the production plan and export DXF."],
-  e_nudge: "Nudge",
+  e_nudge: "Nudge", coll_tight: "Tight fit: overlap of at most one board thickness (the board would flex)",
 }, true);
 Object.assign(I18N.es, {
   as_saved: "Guardado automático", as_resume: "Continuar", as_resume_d: "Tu último diseño se guarda automáticamente.",
@@ -40,7 +40,7 @@ Object.assign(I18N.es, {
   coach_carton: ["Sube tus dielines (PDF / SVG / DXF) y revisa el rol de cada línea.", "Define el pliego y los límites de máquina (pinza, cola, márgenes).", "Pulsa «Acomodar» y exporta PDF / DXF para el troquelador."],
   coach_labels: ["Sube el arte de la etiqueta o define su forma y tamaño.", "Define el rollo o pliego y la separación entre etiquetas.", "Pulsa «Acomodar» y exporta la matriz."],
   coach_parts: ["Elige la plancha del catálogo o escribe su tamaño.", "Agrega piezas (formas simples o importadas) con cantidades y kerf.", "Acomoda, revisa el plan de producción y exporta DXF."],
-  e_nudge: "Mover",
+  e_nudge: "Mover", coll_tight: "Ajuste justo: traslape de a lo más un espesor de cartón (el cartón cedería)",
 }, true);
 
 const UXK = { draft: "nestbox.draft", dims: "nestbox.dims", cmp: "nestbox.cmp", coach: m => "nestbox.coach." + m };
@@ -262,3 +262,18 @@ function a11y() {
 }
 let a11yT = 0; new MutationObserver(() => { cancelAnimationFrame(a11yT); a11yT = requestAnimationFrame(a11y); }).observe(document.body, { childList: true, subtree: true });
 a11y();
+
+/* ------------------------------------------------------------------ 8. active modules (static/config.js) */
+const ALL_MODS = ["carton", "design", "labels", "parts"], MODS = ((window.NESTBOX || {}).modules || ALL_MODS).filter(m => ALL_MODS.includes(m));
+const MOD_OF_TILE = { design: "design", boxes: "design", carton: "carton", labels: "labels", parts: "parts", stock: "parts" };
+if (MODS.length && MODS.length < ALL_MODS.length) {
+  TILES.splice(0, TILES.length, ...TILES.filter(([k]) => MODS.includes(MOD_OF_TILE[k])));
+  if (!MODS.includes("design")) document.body.classList.add("no-design");
+  if (MODS.length === 1) {
+    document.body.classList.add("single-module");
+    showHome = function () { /* one module: nothing to choose */ };
+    hideHome(); document.querySelector("header .logo").onclick = null;
+  }
+  if (!MODS.includes(state.mode)) { state.mode = MODS[0]; localStorage.setItem("nestbox2.mode", MODS[0]); }
+  setMode(MODS[0] === state.mode || MODS.length > 1 ? state.mode : MODS[0], false);
+}

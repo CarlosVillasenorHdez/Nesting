@@ -129,17 +129,26 @@ function setModel(model, options, keep) {
   if (!keep) view("iso");
 }
 
+/* Closing sequence. Steps run one after another (body, glue, dust, lid) but the tuck tongue is bent *while the lid is still closing*:
+   it reaches 90° when the lid is ~70% closed and the lid then swings it in behind the front wall, as a hand does it. */
+const TONGUE = { from: 0.1, dur: 0.6, slide: 0.4 };
+const leadOf = pn => (!opt.orient && pn.role === "tuck" && pn.parent !== null && pn.parent !== undefined && M.panels[pn.parent] && M.panels[pn.parent].role === "close") ? 1 : 0;
+function timing() {
+  const S = Math.max(1, M.steps.length), ts = M.steps.findIndex(s => s.key === "tuck"), lead = M.panels.some(p => leadOf(p) > 0) ? 1 : 0;
+  return { S, ts, lead, span: S - lead };
+}
 function apply(p) {
   progress = clamp(p, 0, 1);
   if (!M || !M.panels.length) return;
-  const S = Math.max(1, M.steps.length);
+  const { S, ts, lead, span } = timing(), u = progress * span;
   M.panels.forEach((pn, k) => {
     if (!pn.hinge || pn.step === null || pn.step === undefined) return;
-    const t = clamp(progress * S - pn.step, 0, 1), th = pn.flat ? 0 : ease(t) * Math.PI / 2;
+    const ld = leadOf(pn), tw = ld ? clamp((u - (pn.step - 1 + TONGUE.from)) / TONGUE.dur, 0, 1) : clamp(u - pn.step, 0, 1), th = pn.flat ? 0 : ease(tw) * Math.PI / 2;
     groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), th);
+    if (ld && opt.slide !== false) groups[k].children[0].position.z = -(offs[k] || 0) * opt.thickness * 1.25 * ease(clamp(tw / TONGUE.slide, 0, 1));
   });
   world.rotation.x = opt.orient ? ease(clamp(progress * 1.0, 0, 1)) * Math.PI / 2 : 0;
-  const si = Math.min(S - 1, Math.floor(progress * S - 1e-9));
+  const si = lead && ts >= 0 && u > ts - 1 + TONGUE.from ? ts : Math.min(S - 1, Math.floor(u - 1e-9));
   cb.step(M.steps[Math.max(0, si)] ? M.steps[Math.max(0, si)].key : null, Math.max(0, si), S, progress);
   if (follow) frame(anim ? .35 : 1);
   draw();
@@ -186,8 +195,8 @@ function overlapDepth(A, B) {
   }
   return best;
 }
-function findColl(slabs) {
-  const P = M.panels, out = [], eps = Math.max(0.2 * opt.thickness, 0.05);
+function findColl(slabs, epsK = 0.2) {
+  const P = M.panels, out = [], eps = Math.max(epsK * opt.thickness, 0.05);
   for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) {
     if (P[a].parent === b || P[b].parent === a) continue;
     if (!P[a].hinge && !P[b].hinge) continue;
@@ -196,7 +205,7 @@ function findColl(slabs) {
     const bb = (S, ax) => [Math.min(...S.verts.map(v => v[ax])), Math.max(...S.verts.map(v => v[ax]))];
     let far = false; for (let ax = 0; ax < 3 && !far; ax++) { const x = bb(A, ax), y = bb(B, ax); if (x[1] < y[0] - 0.01 || y[1] < x[0] - 0.01) far = true; }
     if (far) continue;
-    if (overlapDepth(A, B) > eps) out.push([a, b]);
+    const dp = overlapDepth(A, B); if (dp > eps) out.push([a, b, dp]);
   }
   return out;
 }
@@ -226,9 +235,11 @@ function solveLayers() {
   }
   colls = cur;
   groups.forEach(g => g.traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.userData.panel) o.material.emissive.set(0x000000); }));
-  const bad = new Set(); cur.forEach(([a, b]) => { bad.add(a); bad.add(b); });
-  bad.forEach(k => groups[k].traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.userData.panel) { o.material.emissive.set(0xff2222); o.material.emissiveIntensity = .45; } }));
-  cb.coll(cur.map(([a, b]) => [P[a].name + " (" + P[a].role + ")", P[b].name + " (" + P[b].role + ")"]));
+  const sev = d => d > opt.thickness * 1.15, bad = new Set(), tight = new Set();
+  cur.forEach(([a, b, d]) => { (sev(d) ? bad : tight).add(a); (sev(d) ? bad : tight).add(b); });
+  const paint = (set, col) => set.forEach(k => groups[k].traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.userData.panel) { o.material.emissive.set(col); o.material.emissiveIntensity = .45; } }));
+  paint(tight, 0xff9900); paint(bad, 0xff2222);
+  cb.coll(cur.map(([a, b, d]) => [P[a].name + " (" + P[a].role + ")", P[b].name + " (" + P[b].role + ")", +d.toFixed(2), sev(d) ? "bad" : "tight"]));
   apply(keep);
 }
 function measure() {
@@ -260,6 +271,17 @@ function animateTo(target, secs, done) {
 }
 function snapshot() { drawNow(); return renderer.domElement.toDataURL("image/png"); }
 
-window.Fold3D = { collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
+/* Collisions of the tuck tongue (and its flat parts) against the rest, sampled along the motion. */
+function sweep(n = 40) {
+  if (!M || !M.panels.length) return [];
+  const keep = progress, P = M.panels, res = [];
+  for (let i = 0; i <= n; i++) {
+    const p = i / n; apply(p); world.updateMatrixWorld(true);
+    const sl = P.map((_, k) => slab(k)), hit = findColl(sl, 0.6).filter(([a, b]) => leadOf(P[a]) > 0 || leadOf(P[b]) > 0);
+    if (hit.length) res.push({ p: +p.toFixed(3), pairs: hit.map(([a, b, d]) => P[a].name + "/" + P[b].name + ":" + d.toFixed(2)) });
+  }
+  apply(keep); return res;
+}
+window.Fold3D = { model: () => M, offs: () => offs, depths: () => colls.map(([a, b, d]) => [M.panels[a].name, M.panels[b].name, +d.toFixed(3)]), sweep, tune: (a, b, c) => { if (a !== undefined) TONGUE.from = a; if (b !== undefined) TONGUE.dur = b; if (c !== undefined) TONGUE.slide = c; },  collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
   setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim };
 window.dispatchEvent(new Event("fold3d-ready"));

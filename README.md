@@ -83,6 +83,16 @@ Limits: the auto-lock bottom and tray tabs are simplified; check any new structu
 - **First-run guide** per tool (dismissible, reopen with "Guide"), keyboard focus rings, ARIA labels, touch targets and phone layout.
 - Default board is now SBS 18 pt (0.457 mm).
 
+## v0.7 — nesting module for engineering
+
+- **One module on:** `static/config.js` lists the active modules (default `["carton"]`); the app opens straight into the nesting. Bring the others back with `/?modules=all` or by editing that file.
+- **Printability verification** (`app/verify.py`, panel in the results): independent exact-geometry re-check of the stored layout — count integrity, inside the printable area, overlaps, spacing (incl. die-maker minimum), bleed vs margins and neighbours, grain, non-square rotations, press limits. Verdict PRINTABLE / REVIEW / NOT PRINTABLE.
+- **Data for quoting:** ups, sheet and usable area, die extent, utilisation and area upper bound, cut / crease / perforation metres per sheet, good sheets, sheets to buy (spoilage % + make-ready), board m² and cost.
+- **Reports:** PDF (2 pages, EN/ES, with sign-off lines), CSV, JSON. "Look for a better layout" re-nests with other search settings and shows spacing sensitivity.
+- **3D closing order:** the tuck tongue now bends while the lid is closing and slides in behind the front wall, instead of folding after everything is closed. Collisions are also swept along the motion; overlaps up to one board thickness are shown as "tight fit" (amber), larger ones red.
+- Catalogue 500 fixed (tolerant `boxes.json`, resilient save on Windows, server-side seeding, errors show the real cause, `/api/health`).
+- Tests: `tests/verify_test.py` (tampers with layouts to prove failures are caught), `tests/ui_verify_test.py`.
+
 ## How the nesting works
 * **Rectangular** – bounding-box grids and two-block guillotine layouts with 90° rotations.
 * **True shape** – the cut outline is rasterised (0.5 mm, conservative). The engine searches

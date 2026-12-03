@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.add_init_script("localStorage.setItem('nestbox2.seen','1');localStorage.setItem('nestbox2.skiphome','1')")
-    pg.goto(BASE); pg.wait_for_timeout(500)
+    pg.goto(BASE + "/?modules=all"); pg.wait_for_timeout(500)
     pg.evaluate("setMode('parts',true)")
     assert pg.input_value("#sheet_w") == "1220"
     for k in ["rect", "rrect", "circle"]:

@@ -466,6 +466,10 @@ applyFocus = function () {
 };
 
 /* collision report in the 3D info */
-function paintColl(e) { const L = state.coll3 || []; e.className = "h3coll " + (L.length ? "bad" : "ok"); e.innerHTML = L.length ? `${esc(t("coll_bad"))}: ${L.slice(0, 4).map(c => esc(c[0] + " ↔ " + c[1])).join("; ")}${L.length > 4 ? " …" : ""}` : esc(t("coll_ok")); }
+function paintColl(e) {
+  const L = state.coll3 || [], bad = L.filter(c => c[3] !== "tight"), tight = L.filter(c => c[3] === "tight"), list = xs => xs.slice(0, 4).map(c => esc(c[0] + " ↔ " + c[1] + (c[2] != null ? " (" + c[2] + " mm)" : ""))).join("; ") + (xs.length > 4 ? " …" : "");
+  e.className = "h3coll " + (bad.length ? "bad" : tight.length ? "tight" : "ok");
+  e.innerHTML = bad.length ? `${esc(t("coll_bad"))}: ${list(bad)}` : tight.length ? `${esc(t("coll_tight"))} (${tight.length}): ${list(tight)}` : esc(t("coll_ok"));
+}
 const _renderH3 = renderH3;
 renderH3 = function () { _renderH3(); $("h3info").insertAdjacentHTML("beforeend", `<div id="h3coll"></div>`); const e = document.getElementById("h3coll"); if (e) paintColl(e); };

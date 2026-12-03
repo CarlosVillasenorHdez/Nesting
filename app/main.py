@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from . import exporters as ex
 from .geometry import ROLES, UNIT_MM, build_silhouette
-from . import boxes, fold as fold_mod, remnants, stock, vision
+from . import boxes, fold as fold_mod, remnants, stock, vision, verify as vfy
 from .shapes import make_shape
 from shapely.geometry import Polygon
 from .importers import ImportError_, load_dieline
@@ -571,6 +571,64 @@ def export(lid: str, fmt: Literal["pdf", "dxf", "svg", "csv"]):
         body, mt = ex.export_svg(L), "image/svg+xml"
     else:
         body, mt = ex.export_csv(L), "text/csv"
+    return Response(body, media_type=mt, headers={"Content-Disposition": f'attachment; filename="{fn}.{fmt}"'})
+
+
+# --------------------------------------------------------------------------- printability verification
+class VerifyReq(BaseModel):
+    press: dict = {}
+    run: dict = {}
+    job: dict = {}
+
+
+def _vl(lid):
+    L = LAYOUTS.get(lid)
+    if L is None:
+        raise HTTPException(404, "Layout expired. Run the nesting again.")
+    return L
+
+
+@app.post("/api/layouts/{lid}/verify")
+def layout_verify(lid: str, req: VerifyReq):
+    L = _vl(lid)
+    return vfy.build_report(L, {"press": req.press, "run": req.run})
+
+
+@app.post("/api/layouts/{lid}/probe")
+def layout_probe(lid: str):
+    return vfy.probe(_vl(lid), 45.0)
+
+
+@app.post("/api/layouts/{lid}/verify/{fmt}")
+def layout_verify_export(lid: str, fmt: Literal["pdf", "csv", "json"], req: VerifyReq):
+    import csv, io, json
+    L = _vl(lid)
+    rep = vfy.build_report(L, {"press": req.press, "run": req.run})
+    fn = f"{_safe(req.job.get('name') or L.name)}_verification"
+    if fmt == "pdf":
+        body, mt = vfy.report_pdf(L, rep, req.job), "application/pdf"
+    elif fmt == "json":
+        body, mt = json.dumps({"job": req.job, **rep}, indent=2, ensure_ascii=False).encode(), "application/json"
+    else:
+        b = io.StringIO(); w = csv.writer(b)
+        w.writerow(["field", "value"])
+        for k, v in (req.job or {}).items():
+            w.writerow([f"job_{k}", v])
+        w.writerow(["verdict", rep["verdict"]]); w.writerow(["ups_per_sheet", rep["ups"]])
+        w.writerow(["sheet_w_mm", rep["sheet"]["w"]]); w.writerow(["sheet_h_mm", rep["sheet"]["h"]]); w.writerow(["sheet_area_m2", rep["sheet"]["area_m2"]])
+        w.writerow(["utilisation_sheet_pct", rep["efficiency"]["sheet_utilisation_pct"]]); w.writerow(["utilisation_usable_pct", rep["efficiency"]["usable_utilisation_pct"]])
+        w.writerow(["cut_m_per_sheet", rep["die"]["cut_m"]]); w.writerow(["crease_m_per_sheet", rep["die"]["crease_m"]]); w.writerow(["perf_m_per_sheet", rep["die"]["perf_m"]])
+        if rep["die"]["extent_mm"]:
+            w.writerow(["die_extent_w_mm", rep["die"]["extent_mm"][0]]); w.writerow(["die_extent_h_mm", rep["die"]["extent_mm"][1]])
+        for d in rep["per_design"]:
+            w.writerow([f"design_{d['letter']}", d["name"]]); w.writerow([f"ups_{d['letter']}", d["ups"]])
+            w.writerow([f"net_area_mm2_{d['letter']}", d["net_area_mm2"]])
+        for k, v in rep["plan"].items():
+            if not isinstance(v, (list, dict)):
+                w.writerow([f"plan_{k}", v])
+        for c in rep["checks"]:
+            w.writerow([f"check_{c['id']}", c["status"]])
+        body, mt = b.getvalue().encode("utf-8-sig"), "text/csv"
     return Response(body, media_type=mt, headers={"Content-Disposition": f'attachment; filename="{fn}.{fmt}"'})
 
 

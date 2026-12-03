@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.add_init_script("localStorage.clear()")
-    pg.goto(BASE); pg.wait_for_selector("#home .htile")
+    pg.goto(BASE + "/?modules=all"); pg.wait_for_selector("#home .htile")
     pg.screenshot(path=f"{OUT}/0_home.png")
     assert pg.locator(".htile").count() == 6
     pg.click('#home .lang [data-lang="es"]'); assert "Qué quieres trabajar hoy" in pg.inner_text("#home h1")

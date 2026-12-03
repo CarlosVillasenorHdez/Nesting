@@ -5,7 +5,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width":1400,"height":900}); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)))
     import os
-    pg.goto(os.environ.get("URL","http://localhost:8765")); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(800)
+    pg.goto(os.environ.get("URL","http://localhost:8765") + "/?modules=all"); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(800)
     pg.evaluate("pickTile('design')"); pg.wait_for_selector("#dDims"); pg.wait_for_timeout(1500)
     print("coach:", pg.is_visible("#coach"), "hints:", pg.inner_text("#dWarn")[:80].replace("\n"," | "))
     pg.screenshot(path="/tmp/s3d/ux1.png")
