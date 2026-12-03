@@ -196,3 +196,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - Cada diseño tiene su propia regla de giro; con «Obedecer fibra» cada copia puede ir a 0° o 180° de forma independiente.
 - **PDF y SVG del pliego** ahora llevan una flecha de fibra por caja (ya girada según su posición) y la flecha de **fibra del pliego**, para enviarlos al fabricante de suajes. Estadísticas por diseño incluyen `rotations_used`.
 - Pruebas: `tests/rotmode_test.py`, `tests/ui_rotmode_test.py`.
+
+## v0.8.10 — Se adapta a la pantalla y el panel de resultados se redimensiona
+
+- **Panel de resultados** (indicadores, tabla, notas): barra de arrastre sobre él para hacerlo más alto o más bajo; doble clic lo restablece; el tamaño se recuerda.
+- **Tamaño de la interfaz**: automático según el ancho de la pantalla (pantallas grandes/4K se amplían hasta 200 %) y botones **A− / Auto / A+** en el encabezado para ajuste manual por pantalla.
+- Prueba: `tests/ui_fit_test.py`.

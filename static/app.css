@@ -315,3 +315,11 @@ body.lite[data-mode=carton] #goPlan{display:none}
 .gres{font-size:12px;border-radius:6px;padding:5px 8px;margin-top:6px}.gres.ok{background:#ecfdf3;color:#067647}.gres.warn{background:#fffaeb;color:#b54708}.gres.mut{background:#f2f4f7;color:#475467}
 .seg.cgbig button{display:flex !important;flex-direction:column !important;align-items:center;gap:3px;padding:5px 3px;height:auto}
 .seg.cgbig .gth{width:100%;height:64px}
+
+/* v0.8.10 */
+#resGrip{flex:none;height:9px;cursor:ns-resize;background:#eef1f6;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;touch-action:none}
+#resGrip i{width:46px;height:3px;border-radius:2px;background:#b6bfcc}#resGrip:hover{background:#e0e7f5}#resGrip:hover i{background:var(--accent)}
+body.resizing{user-select:none;cursor:ns-resize}
+.results{min-height:0}
+.uisz{display:flex;border:1px solid #344054;border-radius:7px;overflow:hidden}
+.uisz button{background:transparent;border:0;color:#98a2b3;padding:5px 8px;cursor:pointer;font-size:12px}.uisz button:hover{background:#1d2939;color:#fff}.uisz button.on{color:#fff}
