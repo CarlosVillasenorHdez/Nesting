@@ -394,9 +394,9 @@ function renderDesigns() {
     card.querySelector(".dname").onclick = card.querySelector("[data-view]").onclick;
     card.querySelector("[data-unit]").onchange = async e => {
       try { const nd = await api(`/api/dielines/${d.die.id}/units`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unit: e.target.value }) });
-        const keep = Object.fromEntries(d.die.groups.map(g => [g.key, g.role])); nd.groups.forEach(g => { if (keep[g.key]) g.role = keep[g.key]; }); d.die = nd; d.die.unit_guess = false; }
+        const keep = Object.fromEntries(d.die.groups.map(g => [g.key, g.role])); nd.groups.forEach(g => { if (keep[g.key]) g.role = keep[g.key]; }); d.die = nd; d.die.unit_guess = false; d.fold = null; d.foldKey = ""; }
       catch (er) { toast(er.message, true); }
-      state.layout = null; state.stale = false; snapCache.key = ""; state.views.die.init = false; state.views.sheet.init = false; renderDesigns(); renderResults(); renderInfo(); updateGoHint(); setExports(); if (state.tab === "die") fit(); else render();
+      state.layout = null; state.stale = false; snapCache.key = ""; state.views.die.init = false; state.views.sheet.init = false; renderDesigns(); renderResults(); renderInfo(); updateGoHint(); setExports(); if (state.tab === "die") fit(); else render(); ensureFold(i, true);
     };
     card.querySelector("[data-qty]").oninput = e => { d.quantity = parseInt(e.target.value) || 0; inputChanged(); };
     card.querySelector("[data-maxup]").oninput = e => { d.max_up = parseInt(e.target.value) || 0; inputChanged(); };

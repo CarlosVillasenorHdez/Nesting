@@ -1,0 +1,79 @@
+"use strict";
+/* Several boxes in the nesting module: (1) choose "combine on one sheet" or "one sheet per box";
+   (2) edit the dieline straight from the Dieline view (opens the vector editor, removes stray lines). */
+
+Object.assign(I18N.en, {
+  sm_title: "Several boxes", sm_comb: "Combine on one sheet", sm_sep: "One sheet per box", sm_hint_comb: "All boxes share the same sheets.", sm_hint_sep: "Each box gets its own sheet layout (and die).",
+  sm_total: "Total sheets", sm_sheet: "Sheet", ed_die: "✎ Edit lines", ed_die_tip: "Open the vector editor to delete or fix lines of this dieline"
+});
+Object.assign(I18N.es, {
+  sm_title: "Varias cajas", sm_comb: "Combinar en un pliego", sm_sep: "Un pliego por caja", sm_hint_comb: "Todas las cajas comparten los mismos pliegos.", sm_hint_sep: "Cada caja tiene su propio pliego (y su troquel).",
+  sm_total: "Pliegos en total", sm_sheet: "Pliego", ed_die: "✎ Editar líneas", ed_die_tip: "Abre el editor vectorial para borrar o corregir líneas de este suaje"
+});
+
+const SM = { sep: localStorage.getItem("nestbox.sep") === "1", list: null };
+$("go").insertAdjacentHTML("beforebegin", `<div id="smBox" style="display:none;margin-bottom:8px"><div class="seg" id="smSeg"></div><div class="hint" id="smHint"></div></div>`);
+function paintSM() {
+  const box = $("smBox"), many = state.designs.length > 1; box.style.display = many ? "" : "none"; if (!many) return;
+  $("smSeg").innerHTML = `<button data-s="0" class="${SM.sep ? "" : "on"}">${esc(t("sm_comb"))}</button><button data-s="1" class="${SM.sep ? "on" : ""}">${esc(t("sm_sep"))}</button>`;
+  $("smHint").textContent = SM.sep ? t("sm_hint_sep") : t("sm_hint_comb");
+  $("smSeg").querySelectorAll("button").forEach(b => b.onclick = () => { SM.sep = b.dataset.s === "1"; localStorage.setItem("nestbox.sep", SM.sep ? "1" : "0"); paintSM(); });
+}
+const _afterDesignsSM = afterDesigns; afterDesigns = function () { _afterDesignsSM(); paintSM(); };
+paintSM();
+
+function smBody(d) {
+  const body = {
+    designs: [designBody(d)], sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
+    gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: $("effort").value, center: $("center").checked, resolution: 0, price_per_m2: num("price")
+  };
+  return Object.assign(body, window.extraBody ? extraBody() : {});
+}
+const _go = $("go").onclick;
+$("go").onclick = async function () {
+  if (!(SM.sep && state.designs.length > 1)) { SM.list = null; return _go.apply(this, arguments); }
+  if (state.busy) return;
+  for (const d of state.designs) if (!d.die.groups.some(g => g.role === "cut")) { toast("“" + d.die.name + "”: " + t("no_cut"), true); return; }
+  const t0 = Date.now(); state.busy = true; updateGoHint(); $("busy").style.display = "grid";
+  const timer = setInterval(() => { $("busytxt").textContent = t("calculating") + " " + Math.round((Date.now() - t0) / 1000) + " s"; }, 500);
+  try {
+    const out = [];
+    for (let i = 0; i < state.designs.length; i++) {
+      const d = state.designs[i], body = smBody(d); $("busytxt").textContent = t("calculating") + " " + LET[i] + " (" + (i + 1) + "/" + state.designs.length + ")";
+      const res = await api("/api/nest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      res.spec = spec(); res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = [d.die.name]; res.sepIdx = i; out.push(res);
+    }
+    SM.list = out; state.plan = null; if (window.afterNest) afterNest(out[0]);
+    state.layout = out[0]; state.stale = false; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false;
+    $("stale").style.display = "none"; renderResults(); renderInfo(); setExports(); setTab("sheet"); requestAnimationFrame(fit);
+  } catch (e) { toast(e.message, true); }
+  clearInterval(timer); state.busy = false; $("busy").style.display = "none"; updateGoHint();
+};
+
+const _afterResultsSM = afterResults;
+afterResults = function (box) {
+  _afterResultsSM(box);
+  if (!SM.list || !SM.list.includes(state.layout)) return;
+  const tot = SM.list.reduce((a, r) => a + (r.stats.sheets_needed || 0), 0);
+  const bar = `<div class="sepbar"><b>${esc(t("sm_sep"))}</b>` + SM.list.map((r, i) => `<button class="btn sm ${r === state.layout ? "pri" : ""}" data-sep="${i}"><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]} · ${esc(r.names[0])} — ${r.stats.cartons_per_sheet} ${esc(t("k_up"))}${r.stats.sheets_needed ? " · " + r.stats.sheets_needed.toLocaleString() + " " + esc(t("sheets_lbl")) : ""}</button>`).join("") +
+    (tot ? `<span class="hint">${esc(t("sm_total"))}: <b>${tot.toLocaleString()}</b></span>` : "") + `</div>`;
+  box.insertAdjacentHTML("afterbegin", bar);
+  box.querySelectorAll("[data-sep]").forEach(b => b.onclick = () => {
+    state.layout = SM.list[+b.dataset.sep]; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false; renderResults(); renderInfo(); setExports(); render(); requestAnimationFrame(fit);
+  });
+};
+
+/* ---- edit the dieline from the Dieline view */
+$("toolMeas").insertAdjacentHTML("afterend", `<button class="ib" id="tbEditDie" style="display:none"></button>`);
+$("tbEditDie").onclick = async () => {
+  const card = document.querySelector(`.dcard[data-i="${state.dieIdx}"] [data-edit]`); if (!card) return;
+  try { await card.onclick(); setTab("die"); await new Promise(r => setTimeout(r, 300)); if (typeof startEdit === "function") startEdit(); } catch (e) { toast(e.message, true); }
+};
+function paintEdBtn() {
+  const b = $("tbEditDie"); if (!b) return; const d = state.designs[state.dieIdx];
+  b.style.display = state.mode === "carton" && state.tab === "die" && d && !d.shape && MODS_HAS_DESIGN() ? "" : "none";
+  b.textContent = t("ed_die"); b.title = t("ed_die_tip");
+}
+function MODS_HAS_DESIGN() { return ((window.NESTBOX || {}).modules || []).includes("design"); }
+const _renderSM = render; render = function () { _renderSM.apply(this, arguments); paintEdBtn(); };
+const _setTabSM = setTab; setTab = function () { const r = _setTabSM.apply(this, arguments); paintEdBtn(); return r; };

@@ -18,7 +18,7 @@ Object.assign(I18N.en, {
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
   e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove",
   e_hint_move: "Drag a node (corners move together; hold Alt for one only). Click a node to type exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
-  e_hint_del: "Click a line or a node to delete it.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
+  e_hint_del: "Click a line or a node to delete it. Shift+click removes the whole stroke.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
   e_sel: "Node", e_len: "Length", e_open_ed: "✎ Edit in the designer", e_ed_on_nodes: "nodes",
   c_title: "Box catalogue", c_search: "Search…", c_empty: "No boxes yet. Design one and save it, or add the starter set.", c_seed: "Add starter boxes", c_open: "Open in designer", c_use: "Use in nesting", c_dup: "Duplicate", c_del: "Delete", c_confirm: "Delete this box?", c_all: "All",
   c_parametric: "parametric", c_custom: "custom / edited", c_copy: "copy", fam_folding: "Folding carton", fam_sleeve: "Sleeves", fam_tray: "Trays & lids", c_size: "flat",
@@ -40,7 +40,7 @@ Object.assign(I18N.es, {
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
   e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco",
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno). Clic en un nodo para escribir coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
-  e_hint_del: "Clic en una línea o un nodo para borrarlo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
+  e_hint_del: "Clic en una línea o un nodo para borrarlo. Shift+clic borra el trazo completo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_sel: "Nodo", e_len: "Largo", e_open_ed: "✎ Editar en el diseñador", e_ed_on_nodes: "nodos",
   c_title: "Catálogo de cajas", c_search: "Buscar…", c_empty: "Aún no hay cajas. Diseña una y guárdala, o agrega el set inicial.", c_seed: "Agregar cajas de ejemplo", c_open: "Abrir en el diseñador", c_use: "Usar en nesting", c_dup: "Duplicar", c_del: "Eliminar", c_confirm: "¿Eliminar esta caja?", c_all: "Todas",
   c_parametric: "paramétrica", c_custom: "personalizada / editada", c_copy: "copia", fam_folding: "Plegadiza", fam_sleeve: "Fundas", fam_tray: "Bandejas y tapas", c_size: "plano",
@@ -324,7 +324,7 @@ svg.addEventListener("pointerdown", e => {
   }
   e.stopImmediatePropagation();
   if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; syncSoon(); } render(); return; }
-  if (E.tool === "del") { if (hn) { push(); deleteNode(hn.pi, hn.ni); syncSoon(); } else if (hs) { push(); deleteSeg(hs.pi, hs.si); syncSoon(); } render(); return; }
+  if (E.tool === "del") { if (e.shiftKey && (hs || hn)) { const pi = hs ? hs.pi : hn.pi; push(); ST.box.paths.splice(pi, 1); E.sel = null; syncSoon(); } else if (hn) { push(); deleteNode(hn.pi, hn.ni); syncSoon(); } else if (hs) { push(); deleteSeg(hs.pi, hs.si); syncSoon(); } render(); return; }
   if (E.tool === "role" && hs) { push(); setSegRole(hs.pi, hs.si, E.role); syncSoon(); render(); return; }
   if (E.tool === "split" && hs) { const p = ST.box.paths[hs.pi], a = p.pts[hs.si], b = p.pts[hs.sj]; push(); splitSeg(hs.pi, hs.si, [Math.round((a[0] + (b[0] - a[0]) * hs.u) * 100) / 100, Math.round((a[1] + (b[1] - a[1]) * hs.u) * 100) / 100]); syncSoon(); render(); }
 }, true);

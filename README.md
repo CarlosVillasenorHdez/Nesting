@@ -141,3 +141,10 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 - Un archivo sin sangrado muestra en su tarjeta **+ Generar sangrado (mm)**: amplía el contorno de corte con esquinas a inglete y reemplaza el diseño conservando cantidad y fibra.
 - En el editor vectorial del diseñador, botón **＋ Sangrado** con el mismo cálculo (deshacible).
 - Backend: `POST /api/box/bleed` (`boxes.add_bleed`). Pruebas: `tests/bleed_test.py`, `tests/ui_bleed_test.py`.
+
+## v0.8.2 — Varias cajas, edición desde el suaje, unidades
+
+- **Varias cajas:** con 2+ diseños aparece *Combinar en un pliego* / *Un pliego por caja*. En modo separado se calcula un pliego por caja (cada uno con su cantidad), con selector A/B y total de pliegos. *Comparar agrupaciones* ayuda a decidir.
+- **Editar líneas** directo en la vista *Suaje* (abre el editor vectorial). En la herramienta Borrar, **Shift+clic** borra el trazo completo (marcas, reglas, líneas sobrantes).
+- **Unidades:** al cambiar pt/mm/cm… se recalculan los paneles (antes quedaban con la escala vieja y se veían desfasados).
+- Pruebas: `tests/ui_sets_test.py`.
