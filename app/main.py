@@ -620,7 +620,76 @@ def box_generate(req: BoxGenReq):
     except ValueError as e:
         raise HTTPException(400, str(e))
     d = _reg(req.name or boxes.TEMPLATES[req.template]["en"], paths)
-    return {"dieline": _dieline_json(d), "params": params, "paths": paths}
+    return {"dieline": _dieline_json(d), "params": params, "paths": paths, "hints": boxes.validate(req.template, params)}
+
+
+class PdfReq(BaseModel):
+    name: str = "box"
+    paths: list[PathReq] = Field(min_length=1, max_length=3000)
+    dims: str = ""
+    board: str = ""
+    template: str = ""
+
+
+@app.post("/api/box/pdf")
+def box_pdf(req: PdfReq):
+    data = boxes.box_pdf(req.name, [p.model_dump() for p in req.paths], {"dims": req.dims, "board": req.board, "template": req.template})
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{_safe(req.name)}_dieline.pdf"'})
+
+
+class SheetOpt(BaseModel):
+    w: float = Field(gt=10, le=5000)
+    h: float = Field(gt=10, le=5000)
+    price: float = Field(0, ge=0, le=1e7)
+    label: str = ""
+
+
+class CompareReq(BaseModel):
+    paths: list[PathReq] = Field(min_length=1, max_length=3000)
+    sheets: list[SheetOpt] = Field(min_length=1, max_length=8)
+    gap: float = Field(3, ge=0, le=100)
+    gripper: float = Field(0, ge=0, le=500)
+    tail: float = Field(0, ge=0, le=500)
+    side: float = Field(0, ge=0, le=500)
+    qty: int = Field(1000, ge=1, le=100_000_000)
+    grain: Literal["w", "h", "any"] = "any"
+
+
+@app.post("/api/box/compare")
+def box_compare(req: CompareReq):
+    """Quick nesting (fast effort) of one box on several sheet sizes -> boxes per sheet, utilisation, sheets and cost per box."""
+    import math
+    cut = [(np_pts, bool(p.closed)) for p in req.paths if p.g == "cut" for np_pts in [[tuple(q) for q in p.pts]]]
+    if not cut:
+        raise HTTPException(400, "The design has no cut lines.")
+    try:
+        sil, _w = build_silhouette(cut)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    rows = []
+    for sh in req.sheets:
+        spec = SheetSpec(sh.w, sh.h, req.gripper, req.tail, req.side, req.side, 0, "none")
+        ux0, uy0, ux1, uy1 = spec.usable()
+        row = {"label": sh.label or f"{sh.w:g} × {sh.h:g}", "w": sh.w, "h": sh.h, "price": sh.price}
+        if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
+            rows.append(dict(row, n=0, util=0, sheets=None, cost_per_box=None, note="margins")); continue
+        opts = NestOptions(gap=req.gap, sheet_grain=req.grain, mode="auto", effort="fast", center=True)
+        part = Part(sil=sil, name="box", carton_grain="any", quantity=0, max_up=0, net_area=sil.area)
+        res = nest([part], spec, opts)
+        n = len(res.placements)
+        util = n * sil.area / ((ux1 - ux0) * (uy1 - uy0)) * 100 if n else 0
+        sheets = math.ceil(req.qty / n) if n else None
+        rows.append(dict(row, n=n, util=round(util, 1), sheets=sheets,
+                         cost_per_box=round(sh.price / n, 4) if n and sh.price else None,
+                         total=round(sheets * sh.price, 2) if sheets and sh.price else None))
+    best = max((r for r in rows if r["n"]), key=lambda r: (r["cost_per_box"] is None, -(r["cost_per_box"] or 0), r["util"]) if any(r["cost_per_box"] for r in rows) else (r["util"],), default=None)
+    if best is not None and any(r["cost_per_box"] for r in rows):
+        best = min((r for r in rows if r["n"] and r["cost_per_box"]), key=lambda r: r["cost_per_box"])
+    elif best is not None:
+        best = max((r for r in rows if r["n"]), key=lambda r: r["util"])
+    for r in rows:
+        r["best"] = r is best
+    return {"rows": rows, "area": round(sil.area, 1)}
 
 
 @app.post("/api/box/from_paths")

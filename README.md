@@ -70,6 +70,19 @@ Limits: the auto-lock bottom and tray tabs are simplified; check any new structu
 - Designer: board selector with presets (SBS/FBB/kraft/corrugated) and caliper in points (1 pt = 0.001 in = 0.0254 mm), synced with mm. It drives lid depth, clearances and 3D thickness.
 - Limits: closed-pose check only (not during motion), convex-slab approximation, greedy layering; auto-lock bottom is simplified.
 
+## v0.6 — UX layer
+
+- **Autosave + resume:** the designer saves every change to the browser; the home screen offers "Continue: <name>" and the designer reopens the last draft.
+- **Dimensioned 2D view:** per-panel widths, glue flap and height on the dieline, with an inside/outside toggle (outside = +2×board).
+- **Shop PDF** (`POST /api/box/pdf`): 1:1 dieline by line type, overall dimensions, legend and title block (name, size, board, date).
+- **Creep option:** +board thickness on each wrapping panel (simple compensation; validate with your die maker).
+- **Sheet & cost comparison** (`POST /api/box/compare`): fast nesting of the box on several sheets → boxes/sheet, utilisation, sheets for the run, cost per box; "Use this sheet" sends it to nesting.
+- **Checks:** manufacturability hints (narrow glue flap, tongue too long, auto-lock proportions, thick board…) shown under the size.
+- **Catalogue:** sorting plus a closed-box mini preview on each card.
+- **Editor:** arrow-key nudging, alignment guides, `Ctrl+S`, `F` (fit), `?` shortcut sheet.
+- **First-run guide** per tool (dismissible, reopen with "Guide"), keyboard focus rings, ARIA labels, touch targets and phone layout.
+- Default board is now SBS 18 pt (0.457 mm).
+
 ## How the nesting works
 * **Rectangular** – bounding-box grids and two-block guillotine layouts with 90° rotations.
 * **True shape** – the cut outline is rasterised (0.5 mm, conservative). The engine searches

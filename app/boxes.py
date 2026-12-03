@@ -59,9 +59,14 @@ class Net:
 
 
 # --------------------------------------------------------------------------- templates
-def _body(n: Net, L, W, H, glue):
-    """Four panels L,W,L,W of height H plus the glue flap. Returns the x edges."""
-    a0 = glue; a1 = a0 + L; b1 = a1 + W; c1 = b1 + L; d1 = c1 + W
+def _cr(p):
+    return p["t"] if p.get("creep") else 0.0
+
+
+def _body(n: Net, L, W, H, glue, cr=0.0):
+    """Four panels L,W,L,W of height H plus the glue flap. Returns the x edges.
+    cr = simple creep compensation: each panel after the first folds around the board and gets `cr` extra width."""
+    a0 = glue; a1 = a0 + L; b1 = a1 + W + cr; c1 = b1 + L + cr; d1 = c1 + W + cr
     for x0, x1 in ((a0, a1), (a1, b1), (b1, c1), (c1, d1)):
         n.rect(x0, 0, x1, H)
     gc = min(10.0, H / 6.0)
@@ -91,7 +96,7 @@ def _tuck_closure(n, x_lid0, x_lid1, dust_ranges, y, d, W, t, tuck, clr, dust):
 
 def tuck_end(p):
     L, W, H, t = p["L"], p["W"], p["H"], p["t"]
-    n = Net(); a0, a1, b1, c1, d1 = _body(n, L, W, H, p["glue"])
+    n = Net(); a0, a1, b1, c1, d1 = _body(n, L, W, H, p["glue"], _cr(p))
     dust = max(8.0, min(W * 0.45, W - 4))
     dr = [(a1, b1), (c1, d1)]
     _tuck_closure(n, b1, c1, dr, H, 1, W, t, p["tuck"], 1.0, dust)
@@ -101,13 +106,13 @@ def tuck_end(p):
 
 
 def sleeve(p):
-    n = Net(); _body(n, p["L"], p["W"], p["H"], p["glue"]); return n
+    n = Net(); _body(n, p["L"], p["W"], p["H"], p["glue"], _cr(p)); return n
 
 
 def auto_bottom(p):
     """Tuck top + crash-lock (1-2-3) bottom. Simplified lock geometry: verify with your die maker."""
     L, W, H, t = p["L"], p["W"], p["H"], p["t"]
-    n = Net(); a0, a1, b1, c1, d1 = _body(n, L, W, H, p["glue"])
+    n = Net(); a0, a1, b1, c1, d1 = _body(n, L, W, H, p["glue"], _cr(p))
     dust = max(8.0, min(W * 0.45, W - 4))
     _tuck_closure(n, b1, c1, [(a1, b1), (c1, d1)], H, 1, W, t, p["tuck"], 1.0, dust)
     ch = min(10.0, W * 0.25); D = W - t - 0.5
@@ -156,15 +161,16 @@ def _P(k, en, es, d, mn, mx, st=1.0, kind="number"):
 
 
 COMMON = [_P("L", "Length (L)", "Largo (L)", 80, 10, 1500), _P("W", "Width (W)", "Ancho (W)", 50, 10, 1500), _P("H", "Height (H)", "Alto (H)", 120, 5, 1500),
-          _P("t", "Board thickness", "Espesor del cartón", 0.5, 0.1, 6, 0.1)]
+          _P("t", "Board thickness", "Espesor del cartón", 0.457, 0.1, 6, 0.01)]
+CREEP = _P("creep", "Thickness compensation (creep): +t on each wrap panel", "Compensación por espesor (creep): +t en cada panel envolvente", 0, 0, 1, 1, "bool")
 TEMPLATES = {
     "tuck_end": {"en": "Tuck end (straight / reverse)", "es": "Plegadiza tuck-end (recta / invertida)", "fn": tuck_end, "family": "folding",
                  "params": COMMON + [_P("glue", "Glue flap", "Pestaña de pegado", 15, 0, 60), _P("tuck", "Tuck tongue depth", "Profundidad de lengüeta", 15, 6, 50),
-                                     _P("reverse", "Reverse tuck (bottom on the opposite panel)", "Invertida (fondo en el panel opuesto)", 0, 0, 1, 1, "bool")]},
+                                     _P("reverse", "Reverse tuck (bottom on the opposite panel)", "Invertida (fondo en el panel opuesto)", 0, 0, 1, 1, "bool"), CREEP]},
     "auto_bottom": {"en": "Auto-lock bottom (1-2-3, simplified)", "es": "Fondo automático (1-2-3, simplificado)", "fn": auto_bottom, "family": "folding",
-                    "params": COMMON + [_P("glue", "Glue flap", "Pestaña de pegado", 15, 0, 60), _P("tuck", "Tuck tongue depth", "Profundidad de lengüeta", 15, 6, 50)]},
+                    "params": COMMON + [_P("glue", "Glue flap", "Pestaña de pegado", 15, 0, 60), _P("tuck", "Tuck tongue depth", "Profundidad de lengüeta", 15, 6, 50), CREEP]},
     "sleeve": {"en": "Sleeve (open both ends)", "es": "Funda (abierta por ambos lados)", "fn": sleeve, "family": "sleeve",
-               "params": COMMON + [_P("glue", "Glue flap", "Pestaña de pegado", 15, 0, 60)]},
+               "params": COMMON + [_P("glue", "Glue flap", "Pestaña de pegado", 15, 0, 60), CREEP]},
     "tray": {"en": "Tray with glued corner tabs", "es": "Bandeja con pestañas de esquina", "fn": tray, "family": "tray",
              "params": COMMON},
     "tray_lid": {"en": "Lid for a tray (telescoping)", "es": "Tapa para bandeja (telescópica)", "fn": tray_lid, "family": "tray",
@@ -192,6 +198,36 @@ def clean_params(key, raw):
     if out.get("H", 1) and key in ("tuck_end", "auto_bottom", "sleeve") and out["W"] < 12:
         out["W"] = 12
     return out
+
+
+def validate(key, p):
+    """Manufacturability hints as {en, es} messages (heuristics, not a die-maker's approval)."""
+    w = []
+    def add(en, es):
+        w.append({"en": en, "es": es})
+    L, W, H, t = p["L"], p["W"], p["H"], p["t"]
+    fam = TEMPLATES[key]["family"]
+    if fam != "tray" and 0 < p.get("glue", 15) < 10:
+        add("Glue flap under 10 mm: weak bond, aim for 12–20 mm.", "Pestaña de pegado menor a 10 mm: unión débil, usa 12–20 mm.")
+    if key in ("tuck_end", "auto_bottom"):
+        if p["tuck"] > W * 0.9:
+            add("Tuck tongue is almost as deep as the box is wide: it will not seat, reduce it.", "La lengüeta es casi tan larga como el ancho: no encajará, redúcela.")
+        if W < 20:
+            add("Width under 20 mm: the dust flaps become very small.", "Ancho menor a 20 mm: las solapas laterales quedan muy pequeñas.")
+        if H < 15:
+            add("Very low box (H < 15 mm): the closure may not hold.", "Caja muy baja (H < 15 mm): el cierre puede no sostener.")
+    if key == "auto_bottom":
+        if L < W * 1.25:
+            add("Auto-lock needs L noticeably larger than W (≥ 1.25×W) for the lock tab to fit.", "El fondo automático necesita L claramente mayor que W (≥ 1.25×W) para que quepa la pestaña.")
+        if H < W:
+            add("Auto-lock bottoms usually need H ≥ W to lock reliably.", "Los fondos automáticos suelen necesitar H ≥ W para trabar bien.")
+    if fam == "tray" and H > min(L, W) / 2:
+        add("Walls taller than half the base: the corner tabs will be hard to glue.", "Paredes más altas que la mitad de la base: las pestañas de esquina serán difíciles de pegar.")
+    if fam != "tray" and t > 1.2:
+        add("Board thicker than 1.2 mm (≈ 47 pt): use scoring tools and test the crease depth.", "Cartón mayor a 1.2 mm (≈ 47 pt): usa matriz de hendido adecuada y prueba la profundidad.")
+    if t < 0.2:
+        add("Board under 0.2 mm (≈ 8 pt): too thin for a self-supporting carton.", "Cartón menor a 0.2 mm (≈ 8 pt): muy delgado para una caja autoportante.")
+    return w
 
 
 def generate(key, raw):
@@ -300,3 +336,60 @@ def thumb_svg(paths, size=120):
         col = ROLE_STYLE.get(pa["g"], ROLE_STYLE["cut"])
         parts.append(f'<path d="{d}" fill="none" stroke="{col[2]}" stroke-width="1.2"{" stroke-dasharray=\"4 3\"" if col[3] else ""}/>')
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {w * s + 8:.1f} {h * s + 8:.1f}">' + "".join(parts) + "</svg>"
+
+
+# --------------------------------------------------------------------------- shop PDF (dieline with legend and title block)
+def box_pdf(name, paths, meta):
+    """One page, 1:1 scale when it fits (else scaled and said so): lines by role, overall dimensions, legend, title block."""
+    import io
+    import datetime
+    from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas
+
+    xs = [q[0] for pa in paths for q in pa["pts"]]; ys = [q[1] for pa in paths for q in pa["pts"]]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); w, h = x1 - x0, y1 - y0
+    PW, PH = max(297.0, w + 70), max(210.0, h + 90)
+    if PW < PH * 1.2 and PW < 420:
+        PW = max(PW, 297.0)
+    buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=(PW * mm, PH * mm)); c.setTitle(name or "box")
+    # drawing area: leave 22 mm bottom for the title block, 14 mm top margin
+    ax, ay, aw, ah = 25.0, 48.0, PW - 50.0, PH - 48.0 - 22.0
+    sc = min(1.0, aw / w, ah / h); ox = ax + (aw - w * sc) / 2; oy = ay + (ah - h * sc) / 2
+    X = lambda x: (ox + (x - x0) * sc) * mm
+    Y = lambda y: (oy + (y - y0) * sc) * mm
+    for role in ("cut", "crease", "perf", "groove", "bleed"):
+        col = ROLE_STYLE[role]; hx = col[2].lstrip("#"); c.setStrokeColorRGB(*(int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+        c.setLineWidth(0.5 if role == "cut" else 0.35); c.setDash(*( (2, 1.5) if col[3] else (1, 0)) if False else ((2, 1.5) if col[3] else ()))
+        for pa in paths:
+            if pa.get("g", "cut") != role:
+                continue
+            pts = pa["pts"]; pth = c.beginPath(); pth.moveTo(X(pts[0][0]), Y(pts[0][1]))
+            for q in pts[1:]:
+                pth.lineTo(X(q[0]), Y(q[1]))
+            if pa.get("closed"):
+                pth.close()
+            c.drawPath(pth, stroke=1, fill=0)
+    c.setDash(); c.setStrokeColorRGB(.25, .25, .25); c.setFillColorRGB(.25, .25, .25); c.setLineWidth(0.25); c.setFont("Helvetica", 7)
+    # overall dimensions
+    yy = Y(y0) - 7 * mm; c.line(X(x0), yy, X(x1), yy); c.line(X(x0), yy - 1.5 * mm, X(x0), yy + 1.5 * mm); c.line(X(x1), yy - 1.5 * mm, X(x1), yy + 1.5 * mm)
+    c.drawCentredString((X(x0) + X(x1)) / 2, yy + 1.8 * mm, f"{w:.1f} mm")
+    xx = X(x1) + 7 * mm; c.line(xx, Y(y0), xx, Y(y1)); c.line(xx - 1.5 * mm, Y(y0), xx + 1.5 * mm, Y(y0)); c.line(xx - 1.5 * mm, Y(y1), xx + 1.5 * mm, Y(y1))
+    c.saveState(); c.translate(xx + 3 * mm, (Y(y0) + Y(y1)) / 2); c.rotate(90); c.drawCentredString(0, 0, f"{h:.1f} mm"); c.restoreState()
+    # title block
+    c.setLineWidth(0.4); c.rect(10 * mm, 8 * mm, (PW - 20) * mm, 31 * mm)
+    c.setFont("Helvetica-Bold", 12); c.drawString(14 * mm, 33 * mm, (name or "box")[:60])
+    c.setFont("Helvetica", 8)
+    info = [f"Flat size: {w:.1f} x {h:.1f} mm", meta.get("dims", ""), meta.get("board", ""), meta.get("template", ""),
+            datetime.date.today().isoformat() + ("   (scaled %.0f%%)" % (sc * 100) if sc < 0.999 else "   scale 1:1")]
+    for i, line in enumerate([l for l in info if l]):
+        c.drawString(14 * mm, (28 - 4.2 * i) * mm, line)
+    lx = PW * mm * 0.55
+    c.setFont("Helvetica", 8); c.drawString(lx, 33 * mm, "Legend")
+    for i, role in enumerate(("cut", "crease", "perf", "groove")):
+        col = ROLE_STYLE[role]; hx = col[2].lstrip("#"); c.setStrokeColorRGB(*(int(hx[k:k + 2], 16) / 255 for k in (0, 2, 4)))
+        c.setDash((2, 1.5) if col[3] else ()); c.setLineWidth(0.8); yy2 = (28 - 4.2 * i) * mm
+        c.line(lx, yy2 + 1 * mm, lx + 14 * mm, yy2 + 1 * mm); c.setDash(); c.setFillColorRGB(.2, .2, .2); c.drawString(lx + 17 * mm, yy2, col[1])
+    c.setFont("Helvetica-Oblique", 6.5); c.setFillColorRGB(.4, .4, .4)
+    c.drawString(14 * mm, 3.5 * mm, "Generated with NestBox. Verify against your die maker's standards before cutting steel.")
+    c.showPage(); c.save()
+    return buf.getvalue()

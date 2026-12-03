@@ -111,7 +111,7 @@ async function regen(first) {
   const b = ST.box; if (!b || !b.template || b.edited) return; const seq = ++ST.seq;
   try {
     const r = await jpost("/api/box/generate", { template: b.template, params: b.params, name: b.name });
-    if (seq !== ST.seq) return; b.params = r.params; applyDie(r.dieline, r.paths, first);
+    if (seq !== ST.seq) return; b.params = r.params; b.hints = r.hints || []; applyDie(r.dieline, r.paths, first);
   } catch (e) { toast(e.message, true); }
 }
 function applyDie(die, paths, first) {
