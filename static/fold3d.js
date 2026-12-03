@@ -186,6 +186,6 @@ function animateTo(target, secs, done) {
 }
 function snapshot() { drawNow(); return renderer.domElement.toDataURL("image/png"); }
 
-window.Fold3D = { opt, init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
+window.Fold3D = { opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
   setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim };
 window.dispatchEvent(new Event("fold3d-ready"));

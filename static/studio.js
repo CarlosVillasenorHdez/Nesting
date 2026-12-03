@@ -400,7 +400,9 @@ if (!localStorage.getItem("nestbox2.skiphome")) showHome();
 
 /* trays open upwards when folded: tell the 3D view */
 const _load3D = load3D;
-load3D = function () { const fam = state.mode === "design" && ST.box && ST.box.template ? (ST.tpl.find(x => x.key === ST.box.template) || {}).family : ""; Fold3D.opt.orient = fam === "tray"; _load3D(); };
+load3D = function () { const fam = state.mode === "design" && ST.box && ST.box.template ? (ST.tpl.find(x => x.key === ST.box.template) || {}).family : ""; Fold3D.opt.orient = fam === "tray";
+  if (state.mode === "design" && ST.box && ST.box.params && ST.box.params.t) { f3.thick = ST.box.params.t; $("t3Thick").value = f3.thick; }
+  _load3D(); };
 
 /* ------------------------------------------------------------------ each tool is its own workspace (no mode switcher) */
 document.getElementById("modeSeg").style.display = "none";

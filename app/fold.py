@@ -233,7 +233,7 @@ def analyse(cut_sil, crease_paths, glue="auto"):
             if u[0] * nn[1] - u[1] * nn[0] > 0:  # make (u x n).z < 0 -> panel folds towards -z
                 u = -u
             p["hinge"] = {"p": [round(float(pp[0]), 3), round(float(pp[1]), 3)], "u": [round(float(u[0]), 5), round(float(u[1]), 5)], "len": round(h["len"], 2)}
-            off = 1 if role[k] in ("glue", "dust", "tuck") else 0
+            off = {"glue": 1, "dust": 1, "tuck": 3}.get(role[k], 0)
             p["offset"] = off
             # diagonal creases (crash-lock bottoms, gussets) are not simple 90 degree folds: keep that face flat
             ha = h["ang"] % 90.0
