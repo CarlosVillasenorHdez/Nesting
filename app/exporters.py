@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .nesting import NestOptions, Placement, SheetSpec, rot_pts
+from .nesting import allowed_angles, NestOptions, Placement, SheetSpec, rot_pts
 
 COLORS = {"cut": "#e60000", "crease": "#0050ff", "perf": "#00a040", "bleed": "#2f9e44", "groove": "#c026d3"}
 ROLE_LAYER = {"cut": "CUT", "crease": "CREASE", "perf": "PERF", "bleed": "BLEED", "groove": "GLUE_GROOVE"}
@@ -24,6 +24,7 @@ class LayoutDesign:
     carton_grain: str = "any"
     quantity: int = 0
     max_up: int = 0
+    rot_mode: str = "grain"
 
     @property
     def letter(self):
@@ -88,7 +89,9 @@ def compute_stats(L: Layout) -> dict:
     for i, (d, c) in enumerate(zip(L.designs, counts)):
         b = d.cut_sil.bounds
         row = {"index": i, "name": d.name, "letter": L.letter_of(i), "count": c, "net_area_mm2": round(d.cut_sil.area, 1),
-               "bbox_mm": [round(b[2] - b[0], 2), round(b[3] - b[1], 2)], "quantity": d.quantity}
+               "bbox_mm": [round(b[2] - b[0], 2), round(b[3] - b[1], 2)], "quantity": d.quantity,
+               "grain": d.carton_grain, "rot_mode": d.rot_mode,
+               "allowed_rotations": allowed_angles(L.opts.sheet_grain, d.carton_grain, L.opts.rot_step, d.rot_mode)}
         if sheet_cost and used > 0 and c:
             row["board_cost_per_1000"] = round(sheet_cost * d.cut_sil.area / used * 1000, 2)
         if d.quantity and c:
@@ -230,9 +233,10 @@ def export_csv(L: Layout) -> bytes:
         if k != "designs":
             w.writerow([k, v])
     w.writerow([])
-    w.writerow(["design", "name", "cartons_per_sheet", "net_area_mm2", "bbox_w_mm", "bbox_h_mm", "quantity", "overproduction"])
+    w.writerow(["design", "name", "cartons_per_sheet", "net_area_mm2", "bbox_w_mm", "bbox_h_mm", "quantity", "overproduction", "grain_on_drawing", "rotation_policy", "allowed_rotations_deg"])
     for r in L.stats["designs"]:
-        w.writerow([r["letter"], r["name"], r["count"], r["net_area_mm2"], r["bbox_mm"][0], r["bbox_mm"][1], r["quantity"], r.get("overproduction", "")])
+        w.writerow([r["letter"], r["name"], r["count"], r["net_area_mm2"], r["bbox_mm"][0], r["bbox_mm"][1], r["quantity"], r.get("overproduction", ""),
+                    {"x": "horizontal", "y": "vertical", "any": "not set"}.get(r.get("grain"), r.get("grain")), r.get("rot_mode", ""), "/".join(str(a) for a in r.get("allowed_rotations", []))])
     w.writerow([])
     w.writerow(["carton", "design", "rotation_deg", "tx_mm", "ty_mm"])
     for i, p in enumerate(L.placements, 1):
@@ -391,6 +395,12 @@ def export_pdf(L: Layout) -> bytes:
         c.drawString((M + 62) * mm, yy * mm, str(r["count"]))
         c.drawString((M + 76) * mm, yy * mm, f"{r['bbox_mm'][0]:g} x {r['bbox_mm'][1]:g}")
         c.drawString((M + 120) * mm, yy * mm, f"{r['quantity']} / {r.get('overproduction', '-')}" if r["quantity"] else "-")
+    c.setFont("Helvetica", 7.5)
+    _pol = {"grain": "obey grain", "flip": "0/180 only", "fixed": "as drawn", "free": "free rotation"}
+    for r in st["designs"]:
+        yy -= 3.8
+        c.drawString(M * mm, yy * mm, f"{r['letter'] if len(st['designs']) > 1 else ''} grain on drawing: {({'x': 'horizontal', 'y': 'vertical', 'any': 'not set'}).get(r.get('grain'), '-')}  |  rotation: {_pol.get(r.get('rot_mode'), '-')} ({'/'.join(str(a) for a in r.get('allowed_rotations', []))} deg)")
+    c.setFont("Helvetica", 9)
     yy -= 7
     if st.get("sheets_needed"):
         c.drawString(M * mm, yy * mm, f"Sheets needed for the requested quantities: {st['sheets_needed']}")

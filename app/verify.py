@@ -17,7 +17,7 @@ from shapely.geometry import Polygon, box as sbox
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
-from .nesting import NestOptions, Part, nest, rot_geom, rot_pts
+from .nesting import allowed_angles, NestOptions, Part, nest, rot_geom, rot_pts
 
 TOL = 0.02  # mm
 
@@ -163,22 +163,51 @@ def build_report(L, cfg: dict | None = None) -> dict:
         checks.append(_chk("bleed", st, "Bleed / printed area", " ".join(msgs) or "Every bleed outline stays inside the printable area and does not touch a neighbouring carton.", round(over, 2) if over > 0 else 0, 0,
                            es=("Sangrado / área impresa", " ".join(msgs_es) or "Todos los contornos de sangrado quedan dentro del área imprimible y no tocan a un cartón vecino.")))
 
-    # 6 ---- grain direction
-    gr = []
-    for k, p in enumerate(L.placements):
-        cg = L.designs[p.design].carton_grain
-        if o.sheet_grain == "any" or cg == "any":
-            continue
+    # 6 ---- grain direction (per design: the rule drawn on the dieline, the sheet fibre and the rotation policy chosen)
+    def _grain_ok(cg, rot):
         same = (o.sheet_grain == "w" and cg == "x") or (o.sheet_grain == "h" and cg == "y")
-        r = p.rot % 180
-        ok = (min(r, 180 - r) < 0.05) if same else (abs(r - 90) < 0.05)
-        if not ok:
-            gr.append(k + 1)
-    if o.sheet_grain == "any" or all(d.carton_grain == "any" for d in L.designs):
-        checks.append(_chk("grain", "skip", "Grain direction", "No grain constraint was set (sheet or carton grain is 'not important').", es=("Dirección de fibra", "No se definió restricción de fibra (la fibra del pliego o del cartón es «no importa»).")))
+        r = rot % 180
+        return (min(r, 180 - r) < 0.05) if same else (abs(r - 90) < 0.05)
+    against = {}      # design index -> [carton numbers rotated against the grain]
+    for k, p in enumerate(L.placements):
+        dd = L.designs[p.design]
+        if o.sheet_grain == "any" or dd.carton_grain == "any":
+            continue
+        if not _grain_ok(dd.carton_grain, p.rot):
+            against.setdefault(p.design, []).append(k + 1)
+    undefined = [d.name for d in L.designs if d.carton_grain == "any" and d.rot_mode != "fixed"]
+    hard = sum(len(v) for i, v in against.items() if L.designs[i].rot_mode != "free")      # against the grain without the engineer allowing it
+    soft = sum(len(v) for i, v in against.items() if L.designs[i].rot_mode == "free")      # rotated freely on purpose
+    if o.sheet_grain == "any":
+        checks.append(_chk("grain", "skip", "Grain direction", "The sheet grain was set to 'not important', so no grain rule was applied.", es=("Dirección de fibra", "La fibra del pliego está en «no importa», no se aplicó regla de fibra.")))
+    elif hard:
+        ex_ = next(v[0] for i, v in against.items() if L.designs[i].rot_mode != "free")
+        checks.append(_chk("grain", "fail", "Grain direction", f"{hard} carton(s) end up against the grain (rotation policy 'as drawn' or 'flip' conflicts with the grain), e.g. carton {ex_}.", hard, 0,
+                           es=("Dirección de fibra", f"{hard} cartón(es) quedan contra la fibra (la política de rotación «fija» o «0°/180°» contradice la fibra), p. ej. el {ex_}.")))
+    elif soft or undefined:
+        msgs, msgs_es = [], []
+        if soft:
+            names = ", ".join(L.designs[i].name for i in against if L.designs[i].rot_mode == "free")
+            msgs.append(f"{soft} carton(s) of {names} are rotated against the grain because free rotation was chosen on purpose. Confirm this does not hurt the folding performance.")
+            msgs_es.append(f"{soft} cartón(es) de {names} están girados contra la fibra porque se eligió rotación libre. Confirma que no afecta el comportamiento de la caja al doblarse.")
+        if undefined:
+            msgs.append("No grain direction was set on the drawing for: " + ", ".join(undefined) + " — their rotation is not tied to the fibre.")
+            msgs_es.append("No se indicó la dirección de fibra sobre el dibujo de: " + ", ".join(undefined) + " — su rotación no está ligada a la fibra.")
+        checks.append(_chk("grain", "warn", "Grain direction", " ".join(msgs), soft + len(undefined), 0, es=("Dirección de fibra", " ".join(msgs_es))))
     else:
-        checks.append(_chk("grain", "fail", "Grain direction", f"{len(gr)} carton(s) are rotated against the grain, e.g. carton {gr[0]}.", len(gr), 0, es=("Dirección de fibra", f"{len(gr)} cartón(es) están girados contra la fibra, p. ej. el {gr[0]}.")) if gr
-                      else _chk("grain", "ok", "Grain direction", "Every carton keeps its grain along the sheet fibre direction.", 0, 0, es=("Dirección de fibra", "Todos los cartones conservan la fibra en la dirección de la fibra del pliego.")))
+        checks.append(_chk("grain", "ok", "Grain direction", "Every carton keeps its grain along the sheet fibre direction.", 0, 0, es=("Dirección de fibra", "Todos los cartones conservan la fibra en la dirección de la fibra del pliego.")))
+
+    # 6b ---- rotation policy chosen per design must be respected by every placement
+    badpol = []
+    for k, p in enumerate(L.placements):
+        dd = L.designs[p.design]
+        okang = [a % 360 for a in allowed_angles(o.sheet_grain, dd.carton_grain, o.rot_step, dd.rot_mode)]
+        if not any(abs(((p.rot % 360) - a + 180) % 360 - 180) < 0.05 for a in okang):
+            badpol.append(k + 1)
+    pol_txt = {"grain": ("obey grain", "obedecer fibra"), "flip": ("0° / 180° only", "solo 0° / 180°"), "fixed": ("as drawn (no rotation)", "como está dibujada (sin rotar)"), "free": ("free rotation", "rotación libre")}
+    pol = "; ".join(f"{d.name}: {pol_txt[d.rot_mode][0]}" for d in L.designs); pol_es = "; ".join(f"{d.name}: {pol_txt[d.rot_mode][1]}" for d in L.designs)
+    checks.append(_chk("rotpolicy", "fail", "Rotation policy", f"{len(badpol)} carton(s) break the rotation policy ({pol}), e.g. carton {badpol[0]}.", len(badpol), 0, es=("Política de rotación", f"{len(badpol)} cartón(es) no cumplen la política de rotación ({pol_es}), p. ej. el {badpol[0]}.")) if badpol
+                  else _chk("rotpolicy", "ok", "Rotation policy", f"Every carton follows its rotation policy ({pol}).", 0, 0, es=("Política de rotación", f"Todos los cartones cumplen su política de rotación ({pol_es}).")))
 
     # 7 ---- rotations a die maker has to be told about
     odd = sorted({round(p.rot % 360, 1) for p in L.placements if abs((p.rot % 90)) > 0.05 and abs((p.rot % 90) - 90) > 0.05})
@@ -283,7 +312,7 @@ def build_report(L, cfg: dict | None = None) -> dict:
 def probe(L, budget_s: float = 60.0) -> dict:
     """Re-nest the same job with other search settings (same gap, grain and rotation rules) to see whether a better count exists."""
     base = len(L.placements)
-    parts = [Part(sil=d.sil, name=d.name, carton_grain=d.carton_grain, quantity=d.quantity, max_up=d.max_up, net_area=d.cut_sil.area) for d in L.designs]
+    parts = [Part(sil=d.sil, name=d.name, carton_grain=d.carton_grain, quantity=d.quantity, max_up=d.max_up, net_area=d.cut_sil.area, rot_mode=d.rot_mode) for d in L.designs]
     t0 = time.time()
     rows = []
     variants = [("rect", "thorough"), ("shape", "thorough"), ("auto", "thorough")]

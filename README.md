@@ -174,3 +174,18 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 
 - El panel de información del 3D tiene scroll (la rueda sobre él ya no hace zoom), se puede redimensionar y se oculta con el botón **ⓘ Info** (en ventanas pequeñas arranca oculto). La ayuda de colisiones es más corta.
 - Reproducción 4× más lenta por defecto (32 s) con selector de velocidad, y botones **◀ Paso / Paso ▶** para avanzar el cierre paso por paso (cuerpo, pegado, polvo, tapa, lengüeta). Prueba: `tests/ui_3dui_test.py`.
+
+## v0.8.8 — Fibra sobre el dibujo y política de rotación por diseño
+
+Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no siempre es el mejor para el comportamiento de la caja.
+
+- **Dirección de la fibra sobre el dibujo** (por diseño: cualquiera / vertical / horizontal) contra la fibra del pliego.
+- **Rotación en el pliego** (por diseño), campo `rot_mode`:
+  - *Obedecer fibra* (por defecto): solo los giros que respetan la fibra.
+  - *Solo 0° / 180°*: posición dibujada o volteada, nunca de lado.
+  - *Fija (como está)*: sin rotación alguna.
+  - *Libre*: ignora la fibra y usa cualquier giro del paso elegido (suele caber más; la fibra puede quedar contra el doblez).
+- Cada tarjeta muestra los ángulos permitidos y avisa si la política contradice la fibra.
+- **Verificación**: error si una rotación fija contradice la fibra; aviso si la rotación libre va contra la fibra o si la fibra no está definida (nombra el diseño).
+- **PDF de prueba y CSV** incluyen fibra en el dibujo, política y ángulos permitidos por diseño.
+- Pruebas: `tests/rotmode_test.py`, `tests/ui_rotmode_test.py`.

@@ -7,11 +7,17 @@ const fmt2 = v => (Math.round(v * 100) / 100).toString();
 const num = id => parseFloat($(id).value) || 0;
 
 let lang = localStorage.getItem("nestbox.lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
-Object.assign(I18N.en, { x_svg: "SVG", zoom_to: "Zoom to carton", allowed: "Allowed rotations", any_rot: "any (per rotation step)", sug: "Suggested", view_die: "View dieline",
+Object.assign(I18N.en, { rm_title: "Rotation on the sheet", rm_grain: "Obey grain", rm_flip: "0° / 180° only", rm_fixed: "Fixed (as drawn)", rm_free: "Free",
+  rm_grain_tip: "Rotates only as the grain rule allows (sheet fibre vs. the grain you set on the drawing).", rm_flip_tip: "Only the drawn position or turned 180°. Never sideways.", rm_fixed_tip: "Exactly as drawn: no rotation at all.", rm_free_tip: "Ignores the grain: any rotation of the step below. Often fits more cartons but the grain may end up against the fold.",
+  rm_conflict: "This rotation policy puts the carton grain across the sheet fibre.", rm_free_warn: "Free rotation: some cartons may end up against the grain. Check the verification report.",
+  x_svg: "SVG", zoom_to: "Zoom to carton", allowed: "Allowed rotations", any_rot: "any (per rotation step)", sug: "Suggested", view_die: "View dieline",
   cut_size: "Cut size", bleed_size: "With bleed", sheet_lbl: "Sheet", usable_lbl: "Usable area", free_lbl: "free", nn_none: "no close neighbours", over: "over-run", pcs: "pcs",
   gripper_edge: "GRIPPER EDGE", unit_guess: "Unit guessed — check the size", press_lbl: "Gripper", tail_lbl: "Tail", left_lbl: "Left", right_lbl: "Right", bar_lbl: "Colour bar",
   lg_cut: "Cut", lg_crease: "Crease", lg_perf: "Perforation", lg_bleed: "Bleed", added: "Design added", sheets_lbl: "sheets", mm: "mm", max_designs: "Maximum 6 designs", rect_hint: "Rectangular mode: spaces by bounding box." });
-Object.assign(I18N.es, { x_svg: "SVG", zoom_to: "Acercar a la caja", allowed: "Rotaciones permitidas", any_rot: "cualquiera (según el paso de rotación)", sug: "Sugerido", view_die: "Ver suaje",
+Object.assign(I18N.es, { rm_title: "Rotación en el pliego", rm_grain: "Obedecer fibra", rm_flip: "Solo 0° / 180°", rm_fixed: "Fija (como está)", rm_free: "Libre",
+  rm_grain_tip: "Solo gira como lo permite la regla de fibra (fibra del pliego contra la fibra que indicas en el dibujo).", rm_flip_tip: "Solo en la posición dibujada o volteada 180°. Nunca de lado.", rm_fixed_tip: "Exactamente como está dibujada: sin ninguna rotación.", rm_free_tip: "Ignora la fibra: cualquier rotación del paso indicado abajo. Suele caber más, pero la fibra puede quedar contra el doblez.",
+  rm_conflict: "Esta política de rotación deja la fibra de la caja atravesada respecto a la fibra del pliego.", rm_free_warn: "Rotación libre: algunas cajas pueden quedar contra la fibra. Revisa el reporte de verificación.",
+  x_svg: "SVG", zoom_to: "Acercar a la caja", allowed: "Rotaciones permitidas", any_rot: "cualquiera (según el paso de rotación)", sug: "Sugerido", view_die: "Ver suaje",
   cut_size: "Tamaño de corte", bleed_size: "Con sangrado", sheet_lbl: "Pliego", usable_lbl: "Área útil", free_lbl: "libre", nn_none: "sin vecinas cercanas", over: "sobreproducción", pcs: "pzas",
   gripper_edge: "BORDE DE PINZA", unit_guess: "Unidad supuesta — revisa el tamaño", press_lbl: "Pinza", tail_lbl: "Cola", left_lbl: "Izq.", right_lbl: "Der.", bar_lbl: "Franja de color",
   lg_cut: "Corte", lg_crease: "Hendido", lg_perf: "Perforado", lg_bleed: "Sangrado", added: "Diseño agregado", sheets_lbl: "pliegos", mm: "mm", max_designs: "Máximo 6 diseños", rect_hint: "Modo rectangular: separa por caja envolvente." });
@@ -294,7 +300,7 @@ async function addFiles(files) {
   }
   renderDesigns(); renderDSel(); renderResults(); renderInfo(); updateGoHint(); setTab(state.tab); setExports();
 }
-function mkDesign(die) { return { die, carton_grain: "any", quantity: 0, max_up: 0, use_bleed: true, glue_flap: "auto", grooves: false, groove_pitch: 3, groove_angle: 45, groove_margin: 2, fold: null, foldKey: "" }; }
+function mkDesign(die) { return { die, carton_grain: "any", rot_mode: "grain", quantity: 0, max_up: 0, use_bleed: true, glue_flap: "auto", grooves: false, groove_pitch: 3, groove_angle: 45, groove_margin: 2, fold: null, foldKey: "" }; }
 $("drop").onclick = () => $("file").click();
 $("file").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
 ["dragenter", "dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
@@ -306,9 +312,20 @@ function thumb(des, g) {
   const b = dieBBox(des, null) || [0, 0, 1, 1], w = b[2] - b[0] || 1, h = b[3] - b[1] || 1, st = ROLE_STYLE[g.role] || ROLE_STYLE.ignore;
   return `<svg class="th" viewBox="${b[0] - w * .05} ${-(b[3] + h * .05)} ${w * 1.1} ${h * 1.1}" preserveAspectRatio="xMidYMid meet"><g transform="scale(1,-1)"><path d="${g.d}" fill="none" stroke="${g.color || st[0]}" stroke-width="1.2" vector-effect="non-scaling-stroke"/></g></svg>`;
 }
+function allowedAngles(d) {
+  const sg = sheetGrainAxis(), m = d.rot_mode || "grain", st = +($("rot_step") && $("rot_step").value) || 90;
+  if (m === "fixed") return [0]; if (m === "flip") return [0, 180];
+  if (m === "free" || d.carton_grain === "any" || sg === "any") { const a = []; for (let x = 0; x < 360; x += st) a.push(x); return a; }
+  return ((sg === "w") === (d.carton_grain === "x")) ? [0, 180] : [90, 270];
+}
+function grainConflict(d) {   // the chosen rotation policy puts the grain across the sheet fibre
+  const sg = sheetGrainAxis(); if (sg === "any" || d.carton_grain === "any" || (d.rot_mode || "grain") === "free" || (d.rot_mode || "grain") === "grain") return false;
+  const need = ((sg === "w") === (d.carton_grain === "x")) ? [0, 180] : [90, 270]; return !allowedAngles(d).every(a => need.includes(a));
+}
 function allowedText(d) {
-  const sg = sheetGrainAxis(); if (d.carton_grain === "any" || sg === "any") return t("any_rot");
-  return ((sg === "w") === (d.carton_grain === "x")) ? "0° / 180°" : "90° / 270°";
+  const m = d.rot_mode || "grain", sg = sheetGrainAxis(); if (m === "grain" && (d.carton_grain === "any" || sg === "any")) return t("any_rot");
+  if (m === "free") return t("any_rot");
+  return allowedAngles(d).map(a => a + "°").join(" / ");
 }
 function cgIcon(k) {
   const a = k === "any" ? `<text x="9" y="13" text-anchor="middle" font-size="11" fill="#98a2b3">?</text>` : k === "y" ? `<path d="M9,3V15M9,3l-3,3M9,3l3,3M9,15l-3,-3M9,15l3,-3" stroke="#7c3aed" fill="none" stroke-width="1.5"/>` : `<path d="M3,9H15M3,9l3,-3M3,9l3,3M15,9l-3,-3M15,9l-3,3" stroke="#7c3aed" fill="none" stroke-width="1.5"/>`;
@@ -377,7 +394,11 @@ function renderDesigns() {
         <label class="f"><span class="lt">${esc(t("max_up"))}</span><input type="number" data-maxup min="0" step="1" value="${d.max_up || ""}" placeholder="∞"></label></div>
       <div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px">${esc(t("cgrain"))}${qb("grain_carton")}</div>
       <div class="seg h" data-cg>${["any", "y", "x"].map(k => `<button data-k="${k}" class="${d.carton_grain === k ? "on" : ""}">${cgIcon(k)}<span>${esc(t("cg_" + k))}</span></button>`).join("")}</div>
+      <div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);margin:8px 0 4px">${esc(t("rm_title"))}</div>
+      <div class="seg h rmseg" data-rm>${["grain", "flip", "fixed", "free"].map(k => `<button data-k="${k}" class="${(d.rot_mode || "grain") === k ? "on" : ""}" title="${esc(t("rm_" + k + "_tip"))}"><span>${esc(t("rm_" + k))}</span></button>`).join("")}</div>
       <div class="allowed" data-allowed>${esc(t("allowed"))}: <b>${esc(allowedText(d))}</b></div>
+      ${grainConflict(d) ? `<div class="warn">⚠ ${esc(t("rm_conflict"))}</div>` : ""}
+      ${(d.rot_mode || "grain") === "free" && sheetGrainAxis() !== "any" && d.carton_grain !== "any" ? `<div class="warn">⚠ ${esc(t("rm_free_warn"))}</div>` : ""}
       <div class="hint">${esc(t("cg_hint"))}</div>
       <div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted)">${esc(t("layers"))}${qb("cut")}</div>
       <div class="hint">${esc(t("roles_hint"))}</div>
@@ -401,6 +422,7 @@ function renderDesigns() {
     card.querySelector("[data-qty]").oninput = e => { d.quantity = parseInt(e.target.value) || 0; inputChanged(); };
     card.querySelector("[data-maxup]").oninput = e => { d.max_up = parseInt(e.target.value) || 0; inputChanged(); };
     card.querySelectorAll("[data-cg] button").forEach(b => b.onclick = () => { d.carton_grain = b.dataset.k; renderDesigns(); inputChanged(); });
+    card.querySelectorAll("[data-rm] button").forEach(b => b.onclick = () => { d.rot_mode = b.dataset.k; renderDesigns(); inputChanged(); });
     const gf = card.querySelector("[data-gf]"); if (gf) gf.onchange = () => { d.glue_flap = gf.value; d.foldKey = ""; inputChanged(); ensureFold(i); };
     const gg = card.querySelector("[data-gg]"); if (gg) gg.onchange = () => { d.grooves = gg.checked; d.foldKey = ""; renderDesigns(); inputChanged(); ensureFold(i); };
     [["gp", "groove_pitch"], ["ga", "groove_angle"], ["gm", "groove_margin"]].forEach(([a, k]) => { const e = card.querySelector(`[data-${a}]`); if (e) e.onchange = () => { d[k] = parseFloat(e.value) || 0; d.foldKey = ""; inputChanged(); ensureFold(i); }; });
@@ -438,13 +460,13 @@ function updateGoHint() {
   const e = $("gohint"), b = $("go");
   b.disabled = state.busy || !state.designs.length;
   if (!state.designs.length) { e.textContent = t("go_hint"); return; }
-  const warn = sheetGrainAxis() !== "any" && state.designs.some(d => d.carton_grain === "any");
+  const warn = sheetGrainAxis() !== "any" && state.designs.some(d => d.carton_grain === "any" && (d.rot_mode || "grain") !== "fixed");
   e.textContent = warn ? "⚠ " + t("grain_warn") : t("go_ready");
 }
 
 /* ------------------------------------------------------------------ nest */
 function designBody(d) {
-  const base = { carton_grain: d.carton_grain, quantity: d.quantity | 0, max_up: d.max_up | 0, label: d.label || "" };
+  const base = { carton_grain: d.carton_grain, rot_mode: d.rot_mode || "grain", quantity: d.quantity | 0, max_up: d.max_up | 0, label: d.label || "" };
   if (d.shape) return Object.assign(base, { shape: { kind: d.shape.kind, w: +d.shape.w || 1, h: +d.shape.h || 1, r: +d.shape.r || 0, points: d.shape.points || [] } });
   return Object.assign(base, { dieline_id: d.die.id, roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), use_bleed: d.use_bleed, glue_flap: String(d.glue_flap), grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 });
 }

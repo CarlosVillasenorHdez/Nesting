@@ -144,6 +144,7 @@ class DesignReq(BaseModel):
     label: str = ""
     roles: dict[str, str] = {}
     carton_grain: Literal["x", "y", "any"] = "any"
+    rot_mode: Literal["grain", "flip", "fixed", "free"] = "grain"   # grain: obey the grain rule | flip: 0/180 only | fixed: as drawn | free: any rotation, grain ignored
     quantity: int = Field(0, ge=0, le=100_000_000)
     max_up: int = Field(0, ge=0, le=10_000)
     use_bleed: bool = True
@@ -264,10 +265,10 @@ def _build_parts(designs):
                 raise HTTPException(400, f"Shape: {e}")
             b = poly.bounds
             name = dr.label or {"rect": "Rect", "rrect": "Rounded", "circle": "Circle", "ellipse": "Ellipse", "slot": "Slot", "polygon": "Polygon"}[sh.kind] + f" {b[2]-b[0]:.0f}×{b[3]-b[1]:.0f}"
-            parts.append(Part(sil=poly, name=name, carton_grain=dr.carton_grain, quantity=dr.quantity, max_up=dr.max_up, net_area=poly.area))
+            parts.append(Part(sil=poly, name=name, carton_grain=dr.carton_grain, quantity=dr.quantity, max_up=dr.max_up, net_area=poly.area, rot_mode=dr.rot_mode))
             gen_grooves.append("")
             ldesigns.append(ex.LayoutDesign(name=name, sil=poly, cut_sil=poly, paths=[(list(poly.exterior.coords), True, "cut")], carton_grain=dr.carton_grain,
-                                            quantity=dr.quantity, max_up=dr.max_up))
+                                            quantity=dr.quantity, max_up=dr.max_up, rot_mode=dr.rot_mode))
             continue
         d = _get_dieline(dr.dieline_id)
         for k, r in dr.roles.items():
@@ -294,7 +295,7 @@ def _build_parts(designs):
             except ValueError:
                 pass
         parts.append(Part(sil=pack, name=d.name, carton_grain=dr.carton_grain, quantity=dr.quantity, max_up=dr.max_up,
-                          net_area=cut_sil.area))
+                          net_area=cut_sil.area, rot_mode=dr.rot_mode))
         paths = [(p, c, d.groups[k].role) for p, c, k in mp if d.groups[k].role in ("cut", "crease", "perf", "bleed", "groove")]
         gen_grooves.append("")
         if dr.grooves:
@@ -309,7 +310,7 @@ def _build_parts(designs):
             except Exception as e:  # noqa: BLE001
                 notes.append(f"{d.name}: grooves skipped ({e}).")
         ldesigns.append(ex.LayoutDesign(name=d.name, sil=pack, cut_sil=cut_sil, paths=paths, carton_grain=dr.carton_grain,
-                                        quantity=dr.quantity, max_up=dr.max_up))
+                                        quantity=dr.quantity, max_up=dr.max_up, rot_mode=dr.rot_mode))
     return parts, ldesigns, notes, gen_grooves
 
 
@@ -860,7 +861,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.8.7"
+APP_VERSION = "0.8.8"
 
 
 @app.get("/api/health")

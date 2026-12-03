@@ -85,9 +85,15 @@ class NestOptions:
     blocked_clear: float = 0.0  # extra clearance to blocked zones (effective min = max(this, gap/2))
 
 
-def allowed_angles(sheet_grain, carton_grain, step=90):
-    if sheet_grain == "any" or carton_grain == "any":
-        st = int(step) if int(step) > 0 and 90 % int(step) == 0 else 90
+def allowed_angles(sheet_grain, carton_grain, step=90, mode="grain"):
+    """Rotations a design may take on the sheet.
+    mode: "grain" obey the grain rule (default) | "flip" only 0/180 | "fixed" exactly as drawn (0) | "free" any rotation, grain ignored."""
+    st = int(step) if int(step) > 0 and 90 % int(step) == 0 else 90
+    if mode == "fixed":
+        return [0]
+    if mode == "flip":
+        return [0, 180]
+    if mode == "free" or sheet_grain == "any" or carton_grain == "any":
         return list(range(0, 360, st))
     same = (sheet_grain == "w" and carton_grain == "x") or (sheet_grain == "h" and carton_grain == "y")
     return [0, 180] if same else [90, 270]
@@ -101,9 +107,10 @@ class Part:
     quantity: int = 0           # requested run (0 = unknown)
     max_up: int = 0             # max cartons per sheet (0 = no limit)
     net_area: float = 0.0       # area of the cut outline (for utilisation)
+    rot_mode: str = "grain"     # grain | flip | fixed | free  (see allowed_angles)
 
     def rots(self, opts):
-        return allowed_angles(opts.sheet_grain, self.carton_grain, opts.rot_step)
+        return allowed_angles(opts.sheet_grain, self.carton_grain, opts.rot_step, self.rot_mode)
 
 
 @dataclass
