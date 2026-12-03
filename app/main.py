@@ -933,6 +933,15 @@ def index():
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.middleware("http")
+async def _no_stale_assets(request, call_next):
+    """The UI files change often: make browsers revalidate them so a `git pull` shows up without a hard refresh."""
+    resp = await call_next(request)
+    if request.url.path.startswith("/static/") or request.url.path == "/":
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 class RemnantReq(BaseModel):
     x: float
     y: float
