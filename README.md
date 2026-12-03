@@ -202,3 +202,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Panel de resultados** (indicadores, tabla, notas): barra de arrastre sobre él para hacerlo más alto o más bajo; doble clic lo restablece; el tamaño se recuerda.
 - **Tamaño de la interfaz**: automático según el ancho de la pantalla (pantallas grandes/4K se amplían hasta 200 %) y botones **A− / Auto / A+** en el encabezado para ajuste manual por pantalla.
 - Prueba: `tests/ui_fit_test.py`.
+
+## v0.8.11 — Márgenes inválidos
+
+- Si el navegador restaura valores equivocados (p. ej. margen izquierdo = alto del pliego) y el área útil queda imposible, se restablecen a 10 mm al abrir y se avisa; si se escriben a mano, aparece un aviso con botón **Restablecer márgenes**.
+- Los campos del formulario llevan `autocomplete="off"` para que el navegador no los rellene por su cuenta.

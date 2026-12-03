@@ -23,7 +23,7 @@
   <section class="card">
     <h2><span class="n">1</span><span data-t="s_designs"></span></h2>
     <div class="drop" id="drop"><b data-t="drop1"></b><span data-t="drop2"></span>
-      <input type="file" id="file" accept=".svg,.pdf,.dxf" multiple hidden></div>
+      <input autocomplete="off" type="file" id="file" accept=".svg,.pdf,.dxf" multiple hidden></div>
     <div class="shapebar" id="shapeBar"></div>
     <div id="designs"></div>
   </section>
@@ -32,11 +32,11 @@
     <h2><span class="n">2</span><span data-t="s_sheet"></span></h2>
     <div class="row">
       <label class="f"><span class="lt" data-t="preset"></span>
-        <select id="preset"></select></label>
+        <select autocomplete="off" id="preset"></select></label>
     </div>
     <div class="row">
-      <label class="f"><span class="lt" data-t="w"></span><input type="number" id="sheet_w" value="700" min="20" step="1"></label>
-      <label class="f"><span class="lt" data-t="h"></span><input type="number" id="sheet_h" value="1000" min="20" step="1"></label>
+      <label class="f"><span class="lt" data-t="w"></span><input autocomplete="off" type="number" id="sheet_w" value="700" min="20" step="1"></label>
+      <label class="f"><span class="lt" data-t="h"></span><input autocomplete="off" type="number" id="sheet_h" value="1000" min="20" step="1"></label>
     </div>
     <div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px"><span data-t="sgrain"></span><button class="q" data-g="grain_sheet">?</button></div>
     <div class="seg" id="sgrain"></div>
@@ -53,23 +53,23 @@
 
   <section class="card" id="cardMargin">
     <h2><span class="n">3</span><span data-t="s_margin"></span></h2>
-    <div class="row"><label class="f"><span class="lt" data-t="edge_margin"></span><input type="number" id="edge_margin" value="10" min="0" step="1"></label></div>
+    <div class="row"><label class="f"><span class="lt" data-t="edge_margin"></span><input autocomplete="off" type="number" id="edge_margin" value="10" min="0" step="1"></label></div>
     <div class="hint" data-t="margin_hint"></div>
   </section>
 
   <section class="card" id="cardPress">
     <h2><span class="n">3</span><span data-t="s_press"></span><button class="q" data-g="gripper">?</button></h2>
     <div class="row">
-      <label class="f"><span class="lt"><span data-t="gripper"></span><button class="q" data-g="gripper">?</button></span><input type="number" id="gripper" value="10" min="0" step="1"></label>
-      <label class="f"><span class="lt" data-t="tail"></span><input type="number" id="tail" value="10" min="0" step="1"></label>
+      <label class="f"><span class="lt"><span data-t="gripper"></span><button class="q" data-g="gripper">?</button></span><input autocomplete="off" type="number" id="gripper" value="10" min="0" step="1"></label>
+      <label class="f"><span class="lt" data-t="tail"></span><input autocomplete="off" type="number" id="tail" value="10" min="0" step="1"></label>
     </div>
     <div class="row">
-      <label class="f"><span class="lt"><span data-t="left"></span><button class="q" data-g="sides">?</button></span><input type="number" id="left" value="10" min="0" step="1"></label>
-      <label class="f"><span class="lt" data-t="right"></span><input type="number" id="right" value="10" min="0" step="1"></label>
+      <label class="f"><span class="lt"><span data-t="left"></span><button class="q" data-g="sides">?</button></span><input autocomplete="off" type="number" id="left" value="10" min="0" step="1"></label>
+      <label class="f"><span class="lt" data-t="right"></span><input autocomplete="off" type="number" id="right" value="10" min="0" step="1"></label>
     </div>
     <div class="row">
-      <label class="f"><span class="lt"><span data-t="bar"></span><button class="q" data-g="bar">?</button></span><input type="number" id="bar" value="0" min="0" step="1"></label>
-      <label class="f"><span class="lt" data-t="bar_edge"></span><select id="bar_edge"><option value="tail" data-t="tailedge"></option><option value="gripper" data-t="gripedge"></option></select></label>
+      <label class="f"><span class="lt"><span data-t="bar"></span><button class="q" data-g="bar">?</button></span><input autocomplete="off" type="number" id="bar" value="0" min="0" step="1"></label>
+      <label class="f"><span class="lt" data-t="bar_edge"></span><select autocomplete="off" id="bar_edge"><option value="tail" data-t="tailedge"></option><option value="gripper" data-t="gripedge"></option></select></label>
     </div>
     <div class="hint" data-t="press_hint"></div>
   </section>
@@ -77,30 +77,30 @@
   <section class="card">
     <h2><span class="n">4</span><span data-t="s_nest"></span></h2>
     <div class="row">
-      <label class="f"><span class="lt"><span data-t="gap"></span><button class="q" data-g="gap">?</button></span><input type="number" id="gap" value="3" min="0" step="0.5"></label>
+      <label class="f"><span class="lt"><span data-t="gap"></span><button class="q" data-g="gap">?</button></span><input autocomplete="off" type="number" id="gap" value="3" min="0" step="0.5"></label>
     </div>
     <div class="row">
       <label class="f"><span class="lt"><span data-t="rot"></span><button class="q" data-g="rot">?</button></span>
-        <select id="rot_step"><option value="90" data-t="rot_90"></option><option value="45" data-t="rot_45"></option><option value="15" data-t="rot_15"></option><option value="5" data-t="rot_5"></option></select></label>
+        <select autocomplete="off" id="rot_step"><option value="90" data-t="rot_90"></option><option value="45" data-t="rot_45"></option><option value="15" data-t="rot_15"></option><option value="5" data-t="rot_5"></option></select></label>
     </div>
     <div class="hint" data-t="rot_hint"></div>
     <div class="row">
       <label class="f"><span class="lt"><span data-t="mode"></span><button class="q" data-g="method">?</button></span>
-        <select id="mode"><option value="auto" data-t="m_auto"></option><option value="shape" data-t="m_shape"></option><option value="rect" data-t="m_rect"></option></select></label>
+        <select autocomplete="off" id="mode"><option value="auto" data-t="m_auto"></option><option value="shape" data-t="m_shape"></option><option value="rect" data-t="m_rect"></option></select></label>
       <label class="f"><span class="lt" data-t="effort"></span>
-        <select id="effort"><option value="fast" data-t="e_fast"></option><option value="normal" data-t="e_normal" selected></option><option value="thorough" data-t="e_thorough"></option></select></label>
+        <select autocomplete="off" id="effort"><option value="fast" data-t="e_fast"></option><option value="normal" data-t="e_normal" selected></option><option value="thorough" data-t="e_thorough"></option></select></label>
     </div>
     <div class="row">
-      <label class="f"><span class="lt" data-t="price"></span><input type="number" id="price" value="0" min="0" step="0.01"></label>
+      <label class="f"><span class="lt" data-t="price"></span><input autocomplete="off" type="number" id="price" value="0" min="0" step="0.01"></label>
     </div>
-    <label class="chk"><input type="checkbox" id="center" checked><span data-t="center"></span></label>
+    <label class="chk"><input autocomplete="off" type="checkbox" id="center" checked><span data-t="center"></span></label>
   </section>
 
   <details class="card">
     <summary data-t="s_prof"></summary>
     <div class="hint" data-t="prof_hint" style="margin-top:8px"></div>
-    <div class="row"><select id="prof_sel"></select><button class="btn sm" id="prof_load" data-t="load" style="flex:none"></button><button class="btn sm" id="prof_del" data-t="delete" style="flex:none"></button></div>
-    <div class="row"><input type="text" id="prof_name" data-ph="ph_name"><button class="btn sm" id="prof_save" data-t="save" style="flex:none"></button></div>
+    <div class="row"><select autocomplete="off" id="prof_sel"></select><button class="btn sm" id="prof_load" data-t="load" style="flex:none"></button><button class="btn sm" id="prof_del" data-t="delete" style="flex:none"></button></div>
+    <div class="row"><input autocomplete="off" type="text" id="prof_name" data-ph="ph_name"><button class="btn sm" id="prof_save" data-t="save" style="flex:none"></button></div>
   </details>
 
   <div class="stickygo">
@@ -150,7 +150,7 @@
         <div class="seg h" id="views3d"><button data-v="iso" data-t="v_iso"></button><button data-v="front" data-t="v_front"></button><button data-v="back" data-t="v_back"></button><button data-v="top" data-t="v_top"></button></div>
         <span class="tg on" id="t3Colour"><span data-t="t3_colour"></span></span>
         <span class="tg on" id="t3Grooves"><span data-t="t3_grooves"></span></span>
-        <label class="f inl"><span data-t="t3_thick"></span><input type="number" id="t3Thick" value="0.6" min="0.1" max="3" step="0.1"></label>
+        <label class="f inl"><span data-t="t3_thick"></span><input autocomplete="off" type="number" id="t3Thick" value="0.6" min="0.1" max="3" step="0.1"></label>
         <button class="btn sm" id="t3Png" data-t="t3_png"></button>
       </div>
       <div class="h3info" id="h3info"></div>
@@ -158,7 +158,7 @@
         <button class="btn sm" id="p3Flat" data-t="p3_flat"></button>
         <button class="btn pri sm" id="p3Play">▶ <span data-t="p3_play"></span></button>
         <button class="btn sm" id="p3End" data-t="p3_closed"></button>
-        <input type="range" id="p3Slider" min="0" max="1000" value="0">
+        <input autocomplete="off" type="range" id="p3Slider" min="0" max="1000" value="0">
         <span id="p3Step"></span>
       </div>
     </div>
@@ -175,7 +175,7 @@
 
 <div id="pop"></div>
 <div class="modal" id="mGuide"><div class="mbox"><div class="mh"><h3 data-t="guide_h"></h3><button class="btn sm" data-close data-t="close"></button></div><div class="mb" id="guideBody"></div></div></div>
-<div class="modal" id="mGloss"><div class="mbox"><div class="mh"><h3 data-t="glossary"></h3><input type="text" id="gsearch" placeholder="🔍"><button class="btn sm" data-close data-t="close"></button></div><div class="mb" id="glossBody"></div></div></div>
+<div class="modal" id="mGloss"><div class="mbox"><div class="mh"><h3 data-t="glossary"></h3><input autocomplete="off" type="text" id="gsearch" placeholder="🔍"><button class="btn sm" data-close data-t="close"></button></div><div class="mb" id="glossBody"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="/static/config.js"></script>

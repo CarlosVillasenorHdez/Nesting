@@ -36,3 +36,22 @@
   grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
   grip.addEventListener("dblclick", () => { setH(null); window.dispatchEvent(new Event("resize")); });
 })();
+
+/* ---------- margin sanity: an impossible usable area (e.g. margins left at sheet size) is reported and can be reset in one click ---------- */
+(function () {
+  const $ = id => document.getElementById(id), n = id => parseFloat($(id).value) || 0, es = () => ((typeof state !== "undefined" && state.lang) || "es") !== "en";
+  const hint = $("press_hint_chk") || (() => { const h = document.querySelector("#side .hint[data-t='press_hint']"); if (!h) return null; const d = document.createElement("div"); d.id = "marginWarn"; d.className = "warn"; d.style.display = "none"; h.parentNode.insertBefore(d, h); return d; })();
+  const box = $("marginWarn"); if (!box) return;
+  function bad() { const W = n("sheet_w"), H = n("sheet_h"), uw = W - n("left") - n("right"), uh = H - n("gripper") - n("tail"); return (uw < W * 0.3 || uh < H * 0.3) ? [uw, uh] : null; }
+  function reset() { ["gripper", "tail", "left", "right"].forEach(k => $(k).value = 10); $(k0).dispatchEvent(new Event("input", { bubbles: true })); if (typeof inputChanged === "function") inputChanged(); if (typeof sheetChanged === "function") sheetChanged(); check(); }
+  const k0 = "gripper";
+  function check() {
+    const b = bad(); if (!b) { box.style.display = "none"; return; }
+    const lang = ((typeof state !== "undefined" && state.lang) || document.documentElement.lang || "es");
+    box.innerHTML = (lang === "en" ? `Margins leave an impossible usable area (${Math.round(b[0])} × ${Math.round(b[1])} mm). ` : `Los márgenes dejan un área útil imposible (${Math.round(b[0])} × ${Math.round(b[1])} mm). `) + `<button class="btn sm" id="marginFix">${lang === "en" ? "Reset margins to 10 mm" : "Restablecer márgenes a 10 mm"}</button>`;
+    box.style.display = ""; $("marginFix").onclick = reset;
+  }
+  ["sheet_w", "sheet_h", "gripper", "tail", "left", "right"].forEach(k => $(k).addEventListener("input", check));
+  document.addEventListener("click", () => setTimeout(check, 0)); check();
+  const b0 = bad(); if (b0) { ["gripper", "tail", "left", "right"].forEach(k => $(k).value = 10); try { if (typeof toast === "function") toast(es() ? "Los márgenes guardados eran inválidos; se restablecieron a 10 mm." : "Saved margins were invalid; reset to 10 mm."); } catch (e) { } if (typeof inputChanged === "function") inputChanged(); check(); }
+})();
