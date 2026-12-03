@@ -64,6 +64,12 @@ Limits: defect detection is a classic image-processing heuristic (assumes the ph
 
 Limits: the auto-lock bottom and tray tabs are simplified; check any new structure with your die maker before cutting steel. Board thickness only adds lid depth and fit clearances (no per-panel creep compensation yet). Artwork/printing on the box is not included.
 
+## v0.5.1 — collisions and board caliper
+
+- 3D: on the closed pose every pair of panels is tested (oriented-slab SAT). Overlapping flap groups are automatically stacked in layers; any remaining overlap is highlighted in red and listed under the 3D info ("✓ No collisions" otherwise).
+- Designer: board selector with presets (SBS/FBB/kraft/corrugated) and caliper in points (1 pt = 0.001 in = 0.0254 mm), synced with mm. It drives lid depth, clearances and 3D thickness.
+- Limits: closed-pose check only (not during motion), convex-slab approximation, greedy layering; auto-lock bottom is simplified.
+
 ## How the nesting works
 * **Rectangular** – bounding-box grids and two-block guillotine layouts with 90° rotations.
 * **True shape** – the cut outline is rasterised (0.5 mm, conservative). The engine searches

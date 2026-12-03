@@ -236,3 +236,7 @@ body[data-mode=design] .stage .results{display:none!important}
 #toolHead .thn b{font-size:15px;color:#101828}
 body[data-mode=labels] #tab3d,body[data-mode=parts] #tab3d,body[data-mode=labels] #tgPanels,body[data-mode=parts] #tgPanels{display:none!important}
 body[data-mode=labels] #shapeBar{display:flex!important}
+
+.boardrow{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:6px 8px}
+#h3coll{margin-top:6px;font-size:12px;padding:5px 9px;border-radius:8px;background:#fff;border:1px solid var(--line)}
+#h3coll.ok{color:#1b6b3a;border-color:#b7e3c8;background:#f0faf4}#h3coll.bad{color:#b42318;border-color:#fecdca;background:#fef3f2}

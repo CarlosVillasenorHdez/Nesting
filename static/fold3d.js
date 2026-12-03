@@ -11,7 +11,8 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 let renderer, scene, camera, controls, world, el, ro, raf = 0, ready = false;
 let follow = true, tgtC = new THREE.Vector3(), key = null;
 let M = null, opt = { thickness: 0.6, colour: true, grooves: true, glueGlow: true }, groups = [], meshes = [], progress = 0, anim = null, spanned = 1;
-const cb = { step: () => {}, pick: () => {}, size: () => {} };
+const cb = { step: () => {}, pick: () => {}, size: () => {}, coll: () => {} };
+let offs = [], colls = [], unitOf = [], members = {};
 
 function init(container) {
   if (ready && el === container) return;
@@ -82,20 +83,20 @@ function setModel(model, options, keep) {
   Object.assign(opt, options || {});
   M = model; clearWorld();
   if (!M || !M.panels || !M.panels.length) { draw(); return; }
-  const P = M.panels, t = opt.thickness;
+  const P = M.panels, t = opt.thickness; offs = []; colls = [];
   const origin = k => (P[k].hinge ? P[k].hinge.p : P[M.root].centroid);
   const bb = M.bbox, cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
   const segs = parseD(M.file_grooves).concat(M.grooves || []);
   groups = P.map(() => new THREE.Group());
   P.forEach((p, k) => {
     const o = origin(k), g = groups[k], body = new THREE.Group();
-    body.position.z = -(p.offset || 0) * t * 1.25; g.add(body);
+    offs[k] = p.offset || 0; body.position.z = -offs[k] * t * 1.25; g.add(body);
     const shape = new THREE.Shape(p.poly.map(([x, y]) => new THREE.Vector2(x - o[0], y - o[1])));
     (p.holes || []).forEach(h => shape.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x - o[0], y - o[1])))));
     const geo = new THREE.ShapeGeometry(shape);
     const col = opt.colour ? (ROLE_COL[p.role] || ROLE_COL.none) : PLAIN;
-    const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, side: THREE.FrontSide, roughness: .62, metalness: 0, envMapIntensity: .9 }));
-    const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: INSIDE, side: THREE.BackSide, roughness: .9, metalness: 0, envMapIntensity: .7 }));
+    const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, side: THREE.FrontSide, roughness: .62, metalness: 0, envMapIntensity: .9, userData: { panel: 1 } }));
+    const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: INSIDE, side: THREE.BackSide, roughness: .9, metalness: 0, envMapIntensity: .7, userData: { panel: 1 } }));
     back.position.z = -t; front.userData.pid = p.id; meshes.push(front);
     [front, back].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
     body.add(front, back);
@@ -123,6 +124,7 @@ function setModel(model, options, keep) {
   const size = Math.max(bb[2] - bb[0], bb[3] - bb[1]);
   spanned = size;
   apply(progress);
+  solveLayers();
   measure();
   if (!keep) view("iso");
 }
@@ -157,6 +159,78 @@ function frame(k) {
   const sc = key.shadow.camera; sc.left = -L; sc.right = L; sc.top = L; sc.bottom = -L; sc.near = 1; sc.far = L * 4; sc.updateProjectionMatrix();
   controls.update();
 }
+
+/* ---- collision check + automatic layering (closed pose). Panels are thin convex slabs; SAT between pairs. */
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function slab(k) {
+  const body = groups[k].children[0], p = M.panels[k], o = p.hinge ? p.hinge.p : M.panels[M.root].centroid, t = opt.thickness, top = [], bot = [];
+  const v = new THREE.Vector3();
+  const pts = p.poly.slice(0, -1);
+  pts.forEach(([x, y]) => { v.set(x - o[0], y - o[1], 0); body.localToWorld(v); top.push([v.x, v.y, v.z]); v.set(x - o[0], y - o[1], -t); body.localToWorld(v); bot.push([v.x, v.y, v.z]); });
+  const n = top.length, edges = []; for (let i = 0; i < n; i++) edges.push(sub3(top[(i + 1) % n], top[i]));
+  const N = crs(edges[0], edges[Math.floor(n / 3) || 1]); const nl = Math.hypot(...N) || 1;
+  let Nn = N.map(c => c / nl); const bn = sub3(top[0], bot[0]); if (dot3(Nn, bn) < 0) Nn = Nn.map(c => -c);
+  return { verts: top.concat(bot), edges, N: Nn };
+}
+function overlapDepth(A, B) {
+  const axes = [A.N, B.N], EA = A.edges.concat([A.N]), EB = B.edges.concat([B.N]);
+  A.edges.forEach(e => axes.push(crs(e, A.N))); B.edges.forEach(e => axes.push(crs(e, B.N)));
+  EA.forEach(a => EB.forEach(b => axes.push(crs(a, b))));
+  let best = 1e9;
+  for (const ax of axes) {
+    const l = Math.hypot(...ax); if (l < 1e-6) continue; const u = [ax[0] / l, ax[1] / l, ax[2] / l];
+    let a0 = 1e18, a1 = -1e18, b0 = 1e18, b1 = -1e18;
+    for (const v of A.verts) { const d = dot3(u, v); if (d < a0) a0 = d; if (d > a1) a1 = d; }
+    for (const v of B.verts) { const d = dot3(u, v); if (d < b0) b0 = d; if (d > b1) b1 = d; }
+    const ov = Math.min(a1, b1) - Math.max(a0, b0); if (ov <= 0) return 0; if (ov < best) best = ov;
+  }
+  return best;
+}
+function findColl(slabs) {
+  const P = M.panels, out = [], eps = Math.max(0.2 * opt.thickness, 0.05);
+  for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) {
+    if (P[a].parent === b || P[b].parent === a) continue;
+    if (!P[a].hinge && !P[b].hinge) continue;
+    if (unitOf[a] === unitOf[b]) continue;
+    const A = slabs[a], B = slabs[b];
+    const bb = (S, ax) => [Math.min(...S.verts.map(v => v[ax])), Math.max(...S.verts.map(v => v[ax]))];
+    let far = false; for (let ax = 0; ax < 3 && !far; ax++) { const x = bb(A, ax), y = bb(B, ax); if (x[1] < y[0] - 0.01 || y[1] < x[0] - 0.01) far = true; }
+    if (far) continue;
+    if (overlapDepth(A, B) > eps) out.push([a, b]);
+  }
+  return out;
+}
+const RANK = { tuck: 5, dust: 4, glue: 4, close: 2, body: 1, root: 0, none: 1 };
+function poseClosed() { M.panels.forEach((pn, k) => { if (pn.hinge) groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), pn.flat ? 0 : Math.PI / 2); }); world.rotation.x = 0; world.updateMatrixWorld(true); }
+function setOff(k, v) { offs[k] = v; groups[k].children[0].position.z = -v * opt.thickness * 1.25; groups[k].updateMatrixWorld(true); }
+function solveLayers() {
+  if (!M || M.panels.length > 60) return;
+  const P = M.panels, keep = progress; poseClosed();
+  unitOf = []; members = {};
+  P.forEach((p, k) => { let u = k; while (P[u].flat && P[u].parent !== null && P[u].parent !== undefined) u = P[u].parent; unitOf[k] = u; (members[u] = members[u] || []).push(k); });
+  Object.keys(members).forEach(u => { const v = offs[u]; members[u].forEach(m => { if (m !== +u) setOff(m, v); }); });
+  const slabsAll = () => P.map((_, k) => slab(k));
+  let sl = slabsAll(), cur = findColl(sl);
+  for (let it = 0; it < 60 && cur.length; it++) {
+    const [a, b] = cur[0], cand = [];
+    [unitOf[a], unitOf[b]].forEach(k => [1, -1, 2, -2].forEach(d => cand.push([k, offs[k] + d])));
+    let best = null;
+    for (const [k, v] of cand) {
+      const old = offs[k]; members[k].forEach(m => setOff(m, v)); const n = findColl(slabsAll()).length;
+      const score = n * 100 + (RANK[P[k].role] >= RANK[P[k === unitOf[a] ? b : a].role] ? 0 : 3) + Math.abs(v - (P[k].offset || 0));
+      if (!best || score < best.score) best = { k, v, score, n };
+      members[k].forEach(m => setOff(m, old));
+    }
+    if (!best || best.n >= cur.length) break;
+    members[best.k].forEach(m => setOff(m, best.v)); sl = slabsAll(); cur = findColl(sl);
+  }
+  colls = cur;
+  groups.forEach(g => g.traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.userData.panel) o.material.emissive.set(0x000000); }));
+  const bad = new Set(); cur.forEach(([a, b]) => { bad.add(a); bad.add(b); });
+  bad.forEach(k => groups[k].traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.userData.panel) { o.material.emissive.set(0xff2222); o.material.emissiveIntensity = .45; } }));
+  cb.coll(cur.map(([a, b]) => [P[a].name + " (" + P[a].role + ")", P[b].name + " (" + P[b].role + ")"]));
+  apply(keep);
+}
 function measure() {
   if (!M || !M.panels.length) return;
   const keep = progress; const S = M.steps.length;
@@ -186,6 +260,6 @@ function animateTo(target, secs, done) {
 }
 function snapshot() { drawNow(); return renderer.domElement.toDataURL("image/png"); }
 
-window.Fold3D = { opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
+window.Fold3D = { collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
   setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim };
 window.dispatchEvent(new Event("fold3d-ready"));

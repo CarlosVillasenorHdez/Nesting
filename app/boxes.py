@@ -110,14 +110,14 @@ def auto_bottom(p):
     n = Net(); a0, a1, b1, c1, d1 = _body(n, L, W, H, p["glue"])
     dust = max(8.0, min(W * 0.45, W - 4))
     _tuck_closure(n, b1, c1, [(a1, b1), (c1, d1)], H, 1, W, t, p["tuck"], 1.0, dust)
-    ch = min(10.0, W * 0.25); D = W
+    ch = min(10.0, W * 0.25); D = W - t - 0.5
     for (x0, x1, tab) in ((a0, a1, False), (b1, c1, True)):
         pts = [(x0, 0), (x1, 0), (x1, -D + ch), (x1 - ch, -D), (x0 + ch, -D), (x0, -D + ch)]
         n.poly(pts); n.crease((x0, 0), (x1, 0))
         n.crease((x0, 0), (x0 + D / 2, -D / 2)); n.crease((x1, 0), (x1 - D / 2, -D / 2))
         n.crease((x0, -D / 2), (x1, -D / 2))
         if tab:
-            cx = (x0 + x1) / 2; tw = L * 0.2; td = max(6.0, D * 0.2)
+            cx = (x0 + x1) / 2; tw = max(4.0, min(L * 0.2, (L - W) / 2 - 2)); td = max(6.0, D * 0.2)
             n.poly([(cx - tw, -D), (cx + tw, -D), (cx + tw - 4, -D - td), (cx - tw + 4, -D - td)])
             n.crease((cx - tw, -D), (cx + tw, -D))
     for xa, xb in ((a1, b1), (c1, d1)):

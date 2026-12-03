@@ -59,6 +59,10 @@ Object.assign(I18N.es, {
   s_sheet_parts: "Tablero / lámina", sg_hint_parts: "Veta o dirección de la fibra del tablero (veta de la madera, acabado cepillado).", empty1_parts: "Agrega piezas para comenzar", empty2_parts: "Agrega formas o suelta contornos a la izquierda, elige el tablero y presiona Calcular.", x_dxf_parts: "DXF (CNC / láser)",
   tag_carton: "Nesting de suajes para cartón plegadizo", tag_labels: "Etiquetas — impresión y corte", tag_parts: "Corte de piezas — MDF, acrílico y madera", tag_design: "Diseño estructural de cajas", seeding: "Preparando el catálogo con cajas de ejemplo…"
 });
+Object.assign(I18N.en, { d_board: "Board / material", d_caliper: "Caliper (pt)", d_mm: "mm", d_custom: "Custom", d_board_hint: "Caliper is measured in points (1 pt = 0.001 in = 0.0254 mm). It sets lid depth, fit clearances and the 3D thickness.", coll_ok: "✓ No collisions between panels", coll_bad: "⚠ Panels overlap" });
+Object.assign(I18N.es, { d_board: "Cartulina / material", d_caliper: "Calibre (pt)", d_mm: "mm", d_custom: "Personalizado", d_board_hint: "El calibre se mide en puntos (1 pt = 0.001 in = 0.0254 mm). Define la profundidad de tapa, las holguras y el grosor en 3D.", coll_ok: "✓ Sin colisiones entre paneles", coll_bad: "⚠ Hay paneles que se cruzan" });
+const BOARDS = [["SBS 10 pt", 10], ["SBS 12 pt", 12], ["SBS 14 pt", 14], ["SBS 16 pt", 16], ["SBS 18 pt", 18], ["SBS 20 pt", 20], ["SBS 24 pt", 24], ["Microcorrugado F (0.8 mm)", 0.8 / 0.0254], ["Microcorrugado E (1.5 mm)", 1.5 / 0.0254], ["Corrugado B (3 mm)", 3 / 0.0254]];
+const PT = 0.0254, nearBoard = t_ => { const b = BOARDS.find(x => Math.abs(x[1] * PT - t_) < 0.004); return b ? b[0] : ""; };
 const jpost = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /* ------------------------------------------------------------------ state */
@@ -139,7 +143,9 @@ function renderDesigner(keepFocus) {
     <label class="f"><span class="lt">${esc(t("d_template"))}</span><select id="dTpl">${fams.map(f => `<optgroup label="${esc(t(FAM_LBL[f]))}">${ST.tpl.filter(x => x.family === f).map(x => `<option value="${x.key}" ${x.key === b.template ? "selected" : ""}>${esc(x[lang] || x.en)}</option>`).join("")}</optgroup>`).join("")}${b.template ? "" : `<option value="" selected>— ${esc(t("c_custom"))} —</option>`}</select></label>
     <label class="f"><span class="lt">${esc(t("d_name"))}</span><input type="text" id="dName" value="${esc(b.name)}"></label>
     <div class="dchip ${b.edited || !b.template ? "ed" : ""}">${esc(b.edited || !b.template ? t("d_edited_chip") : t("d_param_chip"))}${b.edited && b.template ? `<button class="btn sm" id="dReset">${esc(t("d_reset"))}</button>` : ""}</div>
-    ${info ? `<div class="pgrid">${info.params.map(p => p.kind === "bool"
+    ${info ? `<div class="pgrid">${info.params.map(p => p.k === "t" ? `<div class="boardrow" style="grid-column:1/-1"><label class="f"><span class="lt">${esc(t("d_board"))}</span><select id="dBoard" ${b.edited ? "disabled" : ""}>${BOARDS.map(x => `<option value="${x[0]}" ${nearBoard(b.params.t) === x[0] ? "selected" : ""}>${esc(x[0])}</option>`).join("")}<option value="" ${nearBoard(b.params.t) ? "" : "selected"}>${esc(t("d_custom"))}</option></select></label>
+      <label class="f"><span class="lt">${esc(t("d_caliper"))}</span><input type="number" id="dPt" step="0.5" min="2" value="${(b.params.t / PT).toFixed(1)}" ${b.edited ? "disabled" : ""}></label>
+      <label class="f"><span class="lt">${esc(t("d_mm"))}</span><input type="number" data-p="t" min="${p.min}" max="${p.max}" step="0.01" value="${b.params.t}" ${b.edited ? "disabled" : ""}></label></div><div class="hint" style="grid-column:1/-1">${esc(t("d_board_hint"))}</div>` : p.kind === "bool"
       ? `<label class="chk" style="grid-column:1/-1"><input type="checkbox" data-p="${p.k}" ${b.params[p.k] ? "checked" : ""} ${b.edited ? "disabled" : ""}><span>${esc(p[lang] || p.en)}</span></label>`
       : `<label class="f"><span class="lt">${esc(p[lang] || p.en)}</span><input type="number" data-p="${p.k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${b.params[p.k]}" ${b.edited ? "disabled" : ""}></label>`).join("")}</div>
     <div class="hint">${esc(t("d_inner"))}</div>` : ""}
@@ -154,6 +160,12 @@ function renderDesigner(keepFocus) {
   $("dTpl").onchange = async e => { if (!e.target.value) return; if (b.edited && !confirm(t("d_warn_lock"))) { renderDesigner(); return; } const keep = b.name, was = b.template; await newBox(e.target.value); if (keep && keep !== tplName(was)) { ST.box.name = keep; } renderDesigner(); };
   $("dName").oninput = e => { b.name = e.target.value; const d_ = sdesign(); if (d_) d_.die.name = b.name; };
   box.querySelectorAll("[data-p]").forEach(el => el.oninput = el.onchange = () => { b.params[el.dataset.p] = el.type === "checkbox" ? (el.checked ? 1 : 0) : (parseFloat(el.value) || 0); regenSoon(); });
+  if ($("dBoard")) {
+    const sync = (tv, from) => { b.params.t = Math.min(6, Math.max(0.1, tv)); if (from !== "pt") $("dPt").value = (b.params.t / PT).toFixed(1); if (from !== "mm") box.querySelector("[data-p=t]").value = +b.params.t.toFixed(3); if (from !== "sel") $("dBoard").value = nearBoard(b.params.t); regenSoon(); };
+    $("dBoard").onchange = e => { const x = BOARDS.find(q => q[0] === e.target.value); if (x) sync(x[1] * PT, "sel"); };
+    $("dPt").oninput = e => { const v = parseFloat(e.target.value); if (v > 0) sync(v * PT, "pt"); };
+    box.querySelector("[data-p=t]").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0) { $("dPt").value = (v / PT).toFixed(1); $("dBoard").value = nearBoard(v); } });
+  }
   if ($("dReset")) $("dReset").onclick = () => { b.edited = false; endEdit(); regen(true); renderDesigner(); };
   $("dSave").onclick = () => saveBox(false); if ($("dSaveNew")) $("dSaveNew").onclick = () => saveBox(true);
   $("dCat").onclick = openCatalog; $("dNew").onclick = () => newBox(b.template || "tuck_end").then(() => renderDesigner());
@@ -400,7 +412,8 @@ if (!localStorage.getItem("nestbox2.skiphome")) showHome();
 
 /* trays open upwards when folded: tell the 3D view */
 const _load3D = load3D;
-load3D = function () { const fam = state.mode === "design" && ST.box && ST.box.template ? (ST.tpl.find(x => x.key === ST.box.template) || {}).family : ""; Fold3D.opt.orient = fam === "tray";
+load3D = function () { if (window.Fold3D) Fold3D.cb.coll = list => { state.coll3 = list; const e = document.getElementById("h3coll"); if (e) paintColl(e); };
+  const fam = state.mode === "design" && ST.box && ST.box.template ? (ST.tpl.find(x => x.key === ST.box.template) || {}).family : ""; Fold3D.opt.orient = fam === "tray";
   if (state.mode === "design" && ST.box && ST.box.params && ST.box.params.t) { f3.thick = ST.box.params.t; $("t3Thick").value = f3.thick; }
   _load3D(); };
 
@@ -451,3 +464,8 @@ applyFocus = function () {
   I18N.es.k_up = m === "labels" ? "Etiquetas por pliego" : m === "parts" ? "Piezas por tablero" : KUP0.es;
   _applyFocus();
 };
+
+/* collision report in the 3D info */
+function paintColl(e) { const L = state.coll3 || []; e.className = "h3coll " + (L.length ? "bad" : "ok"); e.innerHTML = L.length ? `${esc(t("coll_bad"))}: ${L.slice(0, 4).map(c => esc(c[0] + " ↔ " + c[1])).join("; ")}${L.length > 4 ? " …" : ""}` : esc(t("coll_ok")); }
+const _renderH3 = renderH3;
+renderH3 = function () { _renderH3(); $("h3info").insertAdjacentHTML("beforeend", `<div id="h3coll"></div>`); const e = document.getElementById("h3coll"); if (e) paintColl(e); };

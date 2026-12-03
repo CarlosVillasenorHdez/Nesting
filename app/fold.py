@@ -260,6 +260,9 @@ def analyse(cut_sil, crease_paths, glue="auto"):
             tree = sub(k)
             if any(panels[j].get("diag") for j in tree[1:]):
                 flat.update(tree[1:])
+                for j in tree[1:]:   # lock tabs (leaf, axis-aligned) still fold up against the opposite wall
+                    if not kids[j] and not panels[j].get("diag") and area[j] < 0.2 * area[k]:
+                        flat.discard(j)
     for k in flat:
         panels[k]["flat"] = True
     if flat:  # crash-lock: the big bottom flaps overlap each other, stack them
