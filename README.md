@@ -155,3 +155,8 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 - El plegado 3D ya ignora esos trazos, de modo que no contaminan los paneles.
 - El panel 3D muestra avisos: paneles de cuerpo no rectangulares (posible hendido faltante) y paneles sin conexión.
 - Pruebas: `tests/strays_test.py`.
+
+## v0.8.4 — Cerrado 3D en cajas bajas y solapa de pegado en el diseñador
+
+- **Corrección:** en cajas con poca altura (H pequeña) el plegado confundía la fila de cuerpo con la columna de tapas y marcaba la tapa/lengüeta como "solapa de pegado" (todo el 3D salía mal). Ahora la fila de cuerpo se elige por número de solapas articuladas a ella (cierres y aletas) además del área. Prueba: `tests/fold_shallow_test.py`.
+- El diseñador tiene selector **Solapa de pegado** (auto / ninguna / Pn) que re-pliega al instante y se conserva al enviar al nesting. Prueba: `tests/ui_glue_test.py`.

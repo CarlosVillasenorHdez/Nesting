@@ -149,8 +149,13 @@ def analyse(cut_sil, crease_paths, glue="auto"):
                     if b not in seen and _adiff(h["ang"], c) < PAR_TOL:
                         seen.add(b); st.append(b)
             comps.append(comp)
-        comp = max(comps, key=lambda cc: (sum(area[k] for k in cc), len(cc)))
-        key = (sum(area[k] for k in comp), len(comp))
+        def _perp(cc, c=c):
+            cs_ = set(cc)
+            return sum(1 for (i, j), h in hinges.items() if (i in cs_) != (j in cs_) and _adiff(h["ang"], c) >= PAR_TOL)
+
+        # the real body row carries the closures: prefer long chains with many flaps hinged across the other direction
+        comp = max(comps, key=lambda cc: (len(cc) >= 3, _perp(cc) if len(cc) >= 3 else 0, sum(area[k] for k in cc), len(cc)))
+        key = (len(comp) >= 3, _perp(comp) if len(comp) >= 3 else 0, sum(area[k] for k in comp), len(comp))
         if best is None or key > best[0]:
             best = (key, c, comp)
     _k, dom, row = best

@@ -150,7 +150,7 @@ function renderDesigner(keepFocus) {
       : `<label class="f"><span class="lt">${esc(p[lang] || p.en)}</span><input type="number" data-p="${p.k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${b.params[p.k]}" ${b.edited ? "disabled" : ""}></label>`).join("")}</div>
     <div class="hint">${esc(t("d_inner"))}</div>` : ""}
     <div class="dflat" id="dFlat"></div>
-    <div id="dWarn"></div>
+    <div id="dWarn"></div><div id="dGlue"></div>
     <div class="row"><button class="btn pri" id="dSave" style="flex:1">${esc(t("d_save"))}</button>${b.id ? `<button class="btn" id="dSaveNew">${esc(t("d_save_new"))}</button>` : ""}</div>
     <div class="row"><button class="btn" id="dCat" style="flex:1">${esc(t("d_open_cat"))}</button><button class="btn" id="dNew">${esc(t("d_new"))}</button></div>
     <div class="row"><a class="btn sm" id="dDxf">${esc(t("d_dxf"))}</a><a class="btn sm" id="dSvg">${esc(t("d_svg"))}</a><button class="btn sm" id="dLoad">${esc(t("d_load"))}</button><input type="file" id="dFile" accept=".svg,.pdf,.dxf" hidden></div>
@@ -179,6 +179,16 @@ function updateDesignerInfo() {
   const d = sdesign(); const f = $("dFlat"); if (!f || !d) return;
   f.innerHTML = `${esc(t("d_flat"))}: <b>${fmt(d.die.size_mm[0])} × ${fmt(d.die.size_mm[1])} mm</b>`;
   $("dWarn").innerHTML = (d.die.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join("");
+  paintDGlue(d); const i = state.designs.indexOf(d); if (i >= 0) ensureFold(i).then(() => paintDGlue(d));
+}
+/* glue flap selector inside the designer: the automatic choice can be wrong for unusual dielines */
+function paintDGlue(d) {
+  const e = $("dGlue"); if (!e || sdesign() !== d) return; const i = state.designs.indexOf(d), f = d.fold, P = f && f.panels ? f.panels : [];
+  if (!P.length) { e.innerHTML = f && f.warnings && f.warnings.length ? `<div class="warn">${esc(t("no_panels"))}</div>` : ""; return; }
+  const opts = [`<option value="auto" ${d.glue_flap === "auto" ? "selected" : ""}>${esc(t("gf_auto"))}${f.glue != null && d.glue_flap === "auto" ? " → " + esc(P[f.glue].name) : ""}</option>`, `<option value="none" ${d.glue_flap === "none" ? "selected" : ""}>${esc(t("gf_none"))}</option>`]
+    .concat(P.map(p => `<option value="${p.id}" ${String(d.glue_flap) === String(p.id) ? "selected" : ""}>${esc(p.name)} (${Math.round(p.area)} mm²)</option>`)).join("");
+  e.innerHTML = `<label class="f" style="margin-top:6px"><span class="lt">${esc(t("glue_flap"))}</span><select id="dGlueSel">${opts}</select></label>`;
+  $("dGlueSel").onchange = ev => { d.glue_flap = ev.target.value; d.foldKey = ""; ensureFold(i, true).then(() => { paintDGlue(d); render(); if (state.tab === "3d") load3D(); }); };
 }
 async function loadIntoDesigner(rec) {
   endEdit(); ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
