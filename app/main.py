@@ -1,6 +1,7 @@
 """NestBox - web API for folding-carton die nesting."""
 from __future__ import annotations
 
+import sys
 import os
 import re
 import uuid
@@ -8,7 +9,7 @@ from collections import OrderedDict
 from typing import Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -732,6 +733,26 @@ def dieline_export(did: str, fmt: Literal["svg", "dxf"]):
     return Response(buf.getvalue(), media_type="application/dxf", headers={"Content-Disposition": f'attachment; filename="{name}.dxf"'})
 
 
+@app.post("/api/boxes/seed")
+def boxes_seed():
+    return {"added": boxes.seed_starter()}
+
+
+@app.get("/api/health")
+def health():
+    """Quick self-check: can the server read and write its data folder?"""
+    import tempfile
+    out = {"data_dir": boxes.DATA, "python": sys.version.split()[0]}
+    try:
+        os.makedirs(boxes.DATA, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=boxes.DATA); os.close(fd); os.remove(tmp)
+        out["writable"] = True
+    except OSError as e:
+        out["writable"] = False; out["error"] = str(e)
+    out["boxes"] = len(boxes.list_boxes())
+    return out
+
+
 @app.get("/api/boxes")
 def boxes_list():
     return boxes.list_boxes()
@@ -772,6 +793,14 @@ def boxes_use(bid: str):
         raise HTTPException(404, "Box not found")
     d = _reg(b["name"], b["paths"])
     return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid}
+
+
+@app.exception_handler(Exception)
+async def unhandled(request, exc):
+    """Return the real cause as JSON (the UI shows it) and keep the traceback in the server console."""
+    import logging
+    logging.getLogger("uvicorn.error").exception("Unhandled error on %s", request.url.path)
+    return JSONResponse(status_code=500, content={"detail": f"{type(exc).__name__}: {exc} ({request.url.path})"})
 
 
 @app.get("/")

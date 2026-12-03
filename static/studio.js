@@ -444,7 +444,7 @@ const STARTER = [
   ["tray", "Bandeja 200×150×40", { L: 200, W: 150, H: 40 }], ["tray", "Bandeja 120×80×30", { L: 120, W: 80, H: 30 }], ["tray_lid", "Tapa para bandeja 200×150×40", { L: 200, W: 150, H: 40 }]];
 async function seedStarter() {
   if (!ST.tpl.length) ST.tpl = await api("/api/box/templates");
-  for (const [tp, name, pr] of STARTER) { const r = await jpost("/api/box/generate", { template: tp, params: pr, name }); await jpost("/api/boxes", { name, template: tp, params: r.params, paths: r.paths }); }
+  await jpost("/api/boxes/seed", {});
   localStorage.setItem("nestbox2.seeded", "1");
 }
 $("cSeed").onclick = async () => { try { $("cSeed").disabled = true; await seedStarter(); } catch (e) { toast(e.message, true); } $("cSeed").disabled = false; renderCatalog(); };

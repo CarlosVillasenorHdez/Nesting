@@ -276,19 +276,35 @@ _lock = threading.Lock()
 
 
 def _load():
+    """Tolerant read: a missing, empty, truncated or oddly-shaped file yields an empty catalogue instead of an error."""
     try:
         with open(FILE, encoding="utf-8") as f:
-            return json.load(f)
+            db = json.load(f)
     except (OSError, ValueError):
         return {"boxes": []}
+    xs = db.get("boxes") if isinstance(db, dict) else db if isinstance(db, list) else None
+    return {"boxes": [x for x in (xs or []) if isinstance(x, dict) and x.get("id") and isinstance(x.get("paths"), list)]}
 
 
 def _save(db):
+    """Write via a temp file and replace it. On Windows the replace can fail while an antivirus or a sync client
+    (OneDrive, Dropbox) holds the file, so it is retried and finally written in place."""
     os.makedirs(DATA, exist_ok=True)
     tmp = FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(db, f, ensure_ascii=False)
-    os.replace(tmp, FILE)
+    for i in range(6):
+        try:
+            os.replace(tmp, FILE)
+            return
+        except OSError:
+            time.sleep(0.15 * (i + 1))
+    with open(FILE, "w", encoding="utf-8") as f:
+        json.dump(db, f, ensure_ascii=False)
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
 
 
 def list_boxes(full=False):
@@ -393,3 +409,27 @@ def box_pdf(name, paths, meta):
     c.drawString(14 * mm, 3.5 * mm, "Generated with NestBox. Verify against your die maker's standards before cutting steel.")
     c.showPage(); c.save()
     return buf.getvalue()
+
+
+# --------------------------------------------------------------------------- starter set (built on the server, one request)
+STARTER = [
+    ("tuck_end", "Tuck-end 50×30×90", {"L": 50, "W": 30, "H": 90}), ("tuck_end", "Tuck-end 60×40×120", {"L": 60, "W": 40, "H": 120}),
+    ("tuck_end", "Tuck-end 80×50×120", {"L": 80, "W": 50, "H": 120}), ("tuck_end", "Tuck-end 100×60×150 (invertida)", {"L": 100, "W": 60, "H": 150, "reverse": 1}),
+    ("tuck_end", "Tuck-end 120×40×180", {"L": 120, "W": 40, "H": 180}), ("auto_bottom", "Fondo automático 80×60×120", {"L": 80, "W": 60, "H": 120}),
+    ("auto_bottom", "Fondo automático 120×80×200", {"L": 120, "W": 80, "H": 200}), ("sleeve", "Funda 90×60×40", {"L": 90, "W": 60, "H": 40}),
+    ("sleeve", "Funda 200×30×120", {"L": 200, "W": 30, "H": 120}), ("tray", "Bandeja 200×150×40", {"L": 200, "W": 150, "H": 40}),
+    ("tray", "Bandeja 120×80×30", {"L": 120, "W": 80, "H": 30}), ("tray_lid", "Tapa para bandeja 200×150×40", {"L": 200, "W": 150, "H": 40}),
+]
+
+
+def seed_starter():
+    """Adds the starter boxes that are not in the catalogue yet (by name). Returns how many were added."""
+    have = {b["name"] for b in list_boxes()}
+    n = 0
+    for key, name, pr in STARTER:
+        if name in have:
+            continue
+        p, paths = generate(key, pr)
+        save_box({"name": name, "template": key, "params": p, "paths": paths, "notes": ""})
+        n += 1
+    return n
