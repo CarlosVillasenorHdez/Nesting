@@ -169,3 +169,8 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 ## v0.8.6 — Ayuda para las alarmas de colisión 3D
 
 - El panel 3D incluye «¿Qué significa y cómo se soluciona?»: explica verde / ámbar (ajuste justo, ≤ 1 espesor) / rojo (interferencia), lista todas las colisiones y sugiere el ajuste por panel (p. ej. estrechar la lengüeta X mm por lado). Prueba: `tests/ui_coll_test.py`.
+
+## v0.8.7 — Panel 3D más usable
+
+- El panel de información del 3D tiene scroll (la rueda sobre él ya no hace zoom), se puede redimensionar y se oculta con el botón **ⓘ Info** (en ventanas pequeñas arranca oculto). La ayuda de colisiones es más corta.
+- Reproducción 4× más lenta por defecto (32 s) con selector de velocidad, y botones **◀ Paso / Paso ▶** para avanzar el cierre paso por paso (cuerpo, pegado, polvo, tapa, lengüeta). Prueba: `tests/ui_3dui_test.py`.

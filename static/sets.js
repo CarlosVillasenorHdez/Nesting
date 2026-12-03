@@ -122,9 +122,9 @@ renderH3 = function () {
 
 /* ---- collision help: what the alarm means and how to fix it */
 Object.assign(I18N.en, {
-  ch_sum: "What does this mean and how do I fix it?", ch_what: "The 3D check closes the box and measures how much two panels would occupy the same space. Overlap is compared with the board thickness (Board mm):",
-  ch_green: "Green: no overlap.", ch_amber: "Amber – tight fit: overlap up to ~1 board thickness. The board can flex and it usually closes, but with friction and risk of buckling. Check with a physical sample.",
-  ch_red: "Red – interference: overlap bigger than the board thickness. It will not close without forcing: change the die.",
+  ch_sum: "What does this mean and how do I fix it?", ch_what: "Overlap between panels in the closed box, compared with the board thickness:",
+  ch_green: "Green: no overlap.", ch_amber: "Amber (tight): up to ~1 thickness. It usually closes, with friction. Test a sample.",
+  ch_red: "Red: more than 1 thickness. It will not close: change the die.",
   ch_fix: "Suggested fixes", ch_th: "First check that “Board (mm)” matches your real caliper (e.g. 18 pt = 0.457 mm): the overlap scales with it.",
   ch_tuck: "{0} (tuck flap): narrow it about {1} mm per side ({2} mm in total), mainly near its base, so it enters between the walls and the dust flaps.",
   ch_dust: "{0} (dust flap): make it about {1} mm shorter in its free width so it does not touch the neighbouring panels.",
@@ -132,9 +132,9 @@ Object.assign(I18N.en, {
   ch_how: "How: ✎ Edit lines → Nodes → drag the flap's side nodes inwards (type the exact value by clicking a node), then Send to nesting."
 });
 Object.assign(I18N.es, {
-  ch_sum: "¿Qué significa y cómo se soluciona?", ch_what: "La revisión 3D cierra la caja y mide cuánto dos paneles ocuparían el mismo espacio. El traslape se compara con el grosor del cartón (Cartón mm):",
-  ch_green: "Verde: sin traslape.", ch_amber: "Ámbar – ajuste justo: traslape de hasta ~1 espesor de cartón. El cartón puede flexionarse y normalmente cierra, pero con fricción y riesgo de pandearse. Valídalo con una muestra física.",
-  ch_red: "Rojo – interferencia: traslape mayor que el espesor del cartón. No cierra sin forzarlo: hay que modificar el suaje.",
+  ch_sum: "¿Qué significa y cómo se soluciona?", ch_what: "Traslape entre paneles en la caja cerrada, comparado con el espesor del cartón:",
+  ch_green: "Verde: sin traslape.", ch_amber: "Ámbar (justo): hasta ~1 espesor. Suele cerrar, con fricción. Prueba una muestra.",
+  ch_red: "Rojo: más de 1 espesor. No cierra: hay que modificar el suaje.",
   ch_fix: "Soluciones sugeridas", ch_th: "Primero revisa que «Cartón (mm)» sea tu calibre real (p. ej. 18 pt = 0.457 mm): el traslape cambia con él.",
   ch_tuck: "{0} (lengüeta): estrechala unos {1} mm por lado ({2} mm en total), sobre todo cerca de su base, para que entre entre las paredes y las solapas de polvo.",
   ch_dust: "{0} (solapa de polvo): hazla unos {1} mm más corta de ancho libre para que no toque los paneles vecinos.",
@@ -154,3 +154,38 @@ paintColl = function (e) {
     <p><b>${esc(t("ch_fix"))}</b></p><ol><li>${esc(t("ch_th"))}</li>${fix}</ol><p>${esc(t("ch_how"))}</p>
     <table class="res"><tr><th>A</th><th>B</th><th>mm</th></tr>${L.map(c => `<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td><td>${c[2] != null ? c[2] : ""}${c[3] === "tight" ? " ·tight" : ""}</td></tr>`).join("")}</table></details>`);
 };
+
+/* ---- 3D usability: scrollable/resizable/collapsible info panel, speed control and step-by-step */
+Object.assign(I18N.en, { sp_slow: "Slow", sp_norm: "Normal", sp_fast: "Fast", sp_lbl: "Speed", st_prev: "◀ Step", st_next: "Step ▶", info_tog: "Info" });
+Object.assign(I18N.es, { sp_slow: "Lento", sp_norm: "Normal", sp_fast: "Rápido", sp_lbl: "Velocidad", st_prev: "◀ Paso", st_next: "Paso ▶", info_tog: "Info" });
+const SPD = { v: +localStorage.getItem("nestbox.speed") || 0.25 };   // 1 = 8 s for the whole closing; default 4x slower (32 s)
+$("p3End").insertAdjacentHTML("afterend", `<button class="btn sm" id="p3Prev"></button><button class="btn sm" id="p3Next"></button><select id="p3Speed" aria-label="speed"></select>`);
+function paintSpeed() {
+  $("p3Prev").textContent = t("st_prev"); $("p3Next").textContent = t("st_next");
+  $("p3Speed").innerHTML = [[0.12, "sp_slow"], [0.25, "sp_norm"], [0.5, "sp_fast"], [1, "sp_fast"]].map(([v, k], i) => `<option value="${v}" ${SPD.v === v ? "selected" : ""}>${esc(t("sp_lbl"))}: ${i === 3 ? "1×" : esc(t(k))}</option>`).join("");
+}
+paintSpeed();
+$("p3Speed").onchange = e => { SPD.v = +e.target.value; localStorage.setItem("nestbox.speed", SPD.v); };
+const _applyLangSP = applyLang; applyLang = function () { _applyLangSP(); paintSpeed(); paintInfoTog(); };
+$("p3Play").onclick = () => {
+  if (Fold3D.isPlaying()) { Fold3D.stop(); Fold3D.setProgress(Fold3D.getProgress()); $("p3Play").innerHTML = "▶ " + esc(t("p3_play")); return; }
+  if (Fold3D.getProgress() >= .999) Fold3D.setProgress(0);
+  Fold3D.animateTo(1, 8 / SPD.v, () => { $("p3Play").innerHTML = "▶ " + esc(t("p3_play")); }); $("p3Play").innerHTML = "⏸ " + esc(t("p3_pause"));
+};
+function stepTo(dir) {
+  const M = Fold3D.model(), S = M && M.steps ? M.steps.length : 0; if (!S) return; Fold3D.stop();
+  const u = Fold3D.getProgress() * S, k = dir > 0 ? Math.floor(u + 1e-6) + 1 : Math.ceil(u - 1e-6) - 1, target = Math.max(0, Math.min(S, k)) / S;
+  $("p3Play").innerHTML = "▶ " + esc(t("p3_play")); Fold3D.animateTo(target, 2.4 / SPD.v / 4 * Math.max(0.25, 1));   // about 2.4 s at the default speed
+}
+$("p3Prev").onclick = () => stepTo(-1); $("p3Next").onclick = () => stepTo(1);
+$("p3Flat").onclick = () => Fold3D.animateTo(0, 1.2 / (SPD.v * 2)); $("p3End").onclick = () => Fold3D.animateTo(1, 1.2 / (SPD.v * 2));
+
+$("t3Png").insertAdjacentHTML("afterend", `<button class="btn sm" id="h3Tog"></button>`);
+function paintInfoTog() { const b = $("h3Tog"); if (b) b.textContent = "ⓘ " + t("info_tog"); }
+paintInfoTog();
+$("h3Tog").onclick = () => { const e = $("h3info"); e.classList.toggle("hid"); localStorage.setItem("nestbox.infohid", e.classList.contains("hid") ? "1" : "0"); };
+if (localStorage.getItem("nestbox.infohid") === "1") $("h3info").classList.add("hid");
+/* the canvas zooms with the wheel: do not let that swallow scrolling over the panels */
+["h3info", "p3Slider"].forEach(id => { const e = $(id); if (e) e.addEventListener("wheel", ev => ev.stopPropagation(), { passive: true }); });
+document.querySelector(".h3bot") && document.querySelector(".h3bot").addEventListener("wheel", ev => ev.stopPropagation(), { passive: true });
+if (innerWidth < 940 && localStorage.getItem("nestbox.infohid") === null) $("h3info").classList.add("hid");   // small windows: start with the 3D view clear

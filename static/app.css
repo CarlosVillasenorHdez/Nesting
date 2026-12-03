@@ -300,3 +300,9 @@ body.lite[data-mode=carton] #goPlan{display:none}
 .blbox{display:inline-flex;gap:4px;align-items:center;margin-top:6px}.blmm{width:52px}
 .sepbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.sepbar .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 #smBox .seg{display:flex}#smBox .seg button{flex:1}
+/* v0.8.7 3D panel: scroll, resize, collapse */
+.h3info{max-height:calc(100% - 150px);overflow:auto;resize:both;min-width:220px;min-height:80px;max-width:min(520px,70%)}
+.h3info.hid{display:none}
+.h3info .collhelp p,.h3info .collhelp li{margin:3px 0}
+.h3info .collhelp table{font-size:11px;margin-top:4px}
+#p3Speed{max-width:128px}
