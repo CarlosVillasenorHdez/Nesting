@@ -272,7 +272,7 @@ kbd{background:#f2f4f7;border:1px solid #d0d5dd;border-bottom-width:2px;border-r
 body.single-module #thBack,body.single-module #hResume{display:none}
 body.single-module header .logo{cursor:default}
 body.no-design .edtools,body.no-design [data-edit],body.no-design #edOn{display:none!important}
-body.single-module[data-mode=carton] #goPlan{display:none}
+body.lite[data-mode=carton] #goPlan{display:none}
 #h3coll.tight{color:#93370d;border-color:#fedf89;background:#fffaeb}
 
 /* verification panel */
@@ -297,3 +297,4 @@ body.single-module[data-mode=carton] #goPlan{display:none}
 @media(max-width:900px){.vgrid{grid-template-columns:1fr}}
 /* v0.8 grouping comparison */
 .jp-best td{background:#ecfdf3}.jp-tag{display:inline-block;background:#32d583;color:#fff;border-radius:8px;padding:0 7px;font-size:11px;font-weight:600}
+.blbox{display:inline-flex;gap:4px;align-items:center;margin-top:6px}.blmm{width:52px}

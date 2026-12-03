@@ -269,6 +269,26 @@ def dieline_to_paths(d):
     return out
 
 
+def add_bleed(paths, mm):
+    """Add (or replace) a bleed outline: the outer cut contour grown by `mm` (mitre joins). Everything is shifted so the bbox starts at (0,0)."""
+    from .geometry import build_silhouette
+    if not 0 < mm <= 20:
+        raise ValueError("Bleed must be between 0 and 20 mm.")
+    keep = [pa for pa in paths if pa.get("g") != "bleed"]
+    cuts = [(np.array(pa["pts"], dtype=float), bool(pa.get("closed"))) for pa in keep if pa.get("g") == "cut" and len(pa["pts"]) >= 2]
+    sil, _w = build_silhouette(cuts)
+    g = sil.buffer(mm, join_style=2, mitre_limit=3.0)
+    if g.geom_type == "MultiPolygon":
+        g = max(g.geoms, key=lambda q: q.area)
+    ring = [[float(x), float(y)] for x, y in list(g.exterior.coords)[:-1]]
+    allp = [pt for pa in keep for pt in pa["pts"]] + ring
+    ox = min(p[0] for p in allp); oy = min(p[1] for p in allp)
+    sh = lambda pts: [[round(x - ox, 3), round(y - oy, 3)] for x, y in pts]
+    out = [{"g": pa.get("g", "cut"), "closed": bool(pa.get("closed")), "pts": sh(pa["pts"])} for pa in keep]
+    out.append({"g": "bleed", "closed": True, "pts": sh(ring)})
+    return out
+
+
 # --------------------------------------------------------------------------- catalogue
 DATA = os.environ.get("NESTBOX_DATA") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 FILE = os.path.join(DATA, "boxes.json")

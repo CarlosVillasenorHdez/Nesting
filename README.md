@@ -134,3 +134,10 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
   (con merma y arranque por troquel), piezas extra, aprovechamiento y, opcionalmente, costo (troquel + pliego).
 - Backend: `POST /api/jobplan` (`app/jobplan.py`). Pruebas: `tests/jobplan_test.py`, `tests/ui_jobplan_test.py`.
 - Ejemplo (1000 base + 1000 tapa + 1000 manga, 720×1020): todo junto 334 pliegos con 674 piezas extra; separados 301 pliegos con 17 extra.
+
+## v0.8.1 — Diseñador activo + generador de sangrado
+
+- Módulos por defecto: `["carton", "design"]` (nesting + diseñador). La app abre directo en el nesting; el logo lleva al inicio.
+- Un archivo sin sangrado muestra en su tarjeta **+ Generar sangrado (mm)**: amplía el contorno de corte con esquinas a inglete y reemplaza el diseño conservando cantidad y fibra.
+- En el editor vectorial del diseñador, botón **＋ Sangrado** con el mismo cálculo (deshacible).
+- Backend: `POST /api/box/bleed` (`boxes.add_bleed`). Pruebas: `tests/bleed_test.py`, `tests/ui_bleed_test.py`.

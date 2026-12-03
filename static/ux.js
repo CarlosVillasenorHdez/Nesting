@@ -267,6 +267,7 @@ a11y();
 const ALL_MODS = ["carton", "design", "labels", "parts"], MODS = ((window.NESTBOX || {}).modules || ALL_MODS).filter(m => ALL_MODS.includes(m));
 const MOD_OF_TILE = { design: "design", boxes: "design", carton: "carton", labels: "labels", parts: "parts", stock: "parts" };
 if (MODS.length && MODS.length < ALL_MODS.length) {
+  document.body.classList.add("lite");
   TILES.splice(0, TILES.length, ...TILES.filter(([k]) => MODS.includes(MOD_OF_TILE[k])));
   if (!MODS.includes("design")) document.body.classList.add("no-design");
   if (MODS.length === 1) {
@@ -276,4 +277,5 @@ if (MODS.length && MODS.length < ALL_MODS.length) {
   }
   if (!MODS.includes(state.mode)) { state.mode = MODS[0]; localStorage.setItem("nestbox2.mode", MODS[0]); }
   setMode(MODS[0] === state.mode || MODS.length > 1 ? state.mode : MODS[0], false);
+  if (MODS.length > 1 && !(window.__homeAsked)) hideHome();   // open straight into the work area; the logo still goes home
 }

@@ -783,6 +783,21 @@ def box_from_paths(req: PathsReq):
     return {"dieline": _dieline_json(d), "paths": paths}
 
 
+class BleedReq(PathsReq):
+    mm: float = Field(3.0, gt=0, le=20)
+
+
+@app.post("/api/box/bleed")
+def box_bleed(req: BleedReq):
+    """Add a bleed outline (cut contour grown by `mm`) to a set of paths, e.g. an uploaded dieline that came without bleed."""
+    try:
+        paths = boxes.add_bleed([p.model_dump() for p in req.paths], req.mm)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    d = _reg(req.name, paths)
+    return {"dieline": _dieline_json(d), "paths": paths}
+
+
 @app.get("/api/dielines/{did}/paths")
 def dieline_paths(did: str):
     return boxes.dieline_to_paths(_get_dieline(did))

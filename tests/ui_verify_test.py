@@ -8,9 +8,8 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1500, "height": 950})
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.goto(BASE); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(600)
-    assert not pg.is_visible("#home"), "home should be skipped with a single module"
+    assert not pg.is_visible("#home"), "should open straight into the work area"
     assert pg.evaluate("document.body.dataset.mode") == "carton", pg.evaluate("document.body.dataset.mode")
-    assert not pg.is_visible("#modeSeg") or pg.locator("#modeSeg button").count() <= 1
     pg.set_input_files("#file", os.path.join(S, "pacdora_like.pdf")); pg.wait_for_selector(".dcard")
     pg.locator(".dcard").nth(0).locator("[data-qty]").fill("5000"); pg.select_option("#effort", "fast")
     pg.click("#go"); pg.wait_for_selector("#vChip", timeout=90000); pg.wait_for_function("document.getElementById('busy').style.display==='none'")

@@ -5,5 +5,5 @@
    or open the app once with  /?modules=all  (or /?modules=carton,design). */
 (function () {
   const ALL = ["carton", "design", "labels", "parts"], q = new URLSearchParams(location.search).get("modules");
-  window.NESTBOX = { modules: q ? (q === "all" ? ALL : q.split(",")) : ["carton"] };
+  window.NESTBOX = { modules: q ? (q === "all" ? ALL : q.split(",")) : ["carton", "design"] };
 })();
