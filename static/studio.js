@@ -1,0 +1,385 @@
+"use strict";
+/* NestBox v0.5: home screen, parametric box designer, box catalogue, vector editor. Loaded after parts.js. */
+
+Object.assign(I18N.en, {
+  home_h: "What do you want to work on today?", home_sub: "From the box design to the die file — one flow.", home_skip: "Don't show this at start",
+  hm_design: "Design a box", hm_design_d: "Pick a template (tuck-end, auto-lock bottom, tray, sleeve), set the size and watch it fold in 3D.",
+  hm_boxes: "Box catalogue", hm_boxes_d: "Your saved structures: open, edit, duplicate or send them to nesting.",
+  hm_carton: "Carton nesting", hm_carton_d: "Upload dielines (PDF/SVG/DXF) and nest them on the sheet with press limits.",
+  hm_labels: "Labels", hm_labels_d: "Print-and-cut: label matrix per sheet or roll.",
+  hm_parts: "Part cutting", hm_parts_d: "MDF, acrylic, wood: simple or imported parts with kerf.",
+  hm_stock: "Plank catalogue", hm_stock_d: "Boards with photo, knots and unusable zones; production plan and remnants.",
+  flow_design: "Design", flow_catalog: "Catalogue", flow_nest: "Nesting", flow_files: "Files", n_boxes: "saved", back_home: "Home",
+  mode_design: "Design box",
+  d_title: "Box designer", d_template: "Template", d_name: "Name", d_param: "Parameter", d_inner: "L × W × H are the inner dimensions. Board thickness only adds lid depth and fit clearances.",
+  d_param_chip: "Parametric — change the numbers", d_edited_chip: "Edited by hand — parameters are locked", d_reset: "Back to parametric (discard edits)",
+  d_save: "💾 Save to catalogue", d_save_new: "Save as new", d_open_cat: "📂 Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "↗ Send to nesting", d_load: "📤 Load a file to edit",
+  d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
+  d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
+  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove",
+  e_hint_move: "Drag a node (corners move together; hold Alt for one only). Click a node to type exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
+  e_hint_del: "Click a line or a node to delete it.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
+  e_sel: "Node", e_len: "Length", e_open_ed: "✎ Edit in the designer", e_ed_on_nodes: "nodes",
+  c_title: "Box catalogue", c_search: "Search…", c_empty: "No boxes yet. Design one and save it, or add the starter set.", c_seed: "Add starter boxes", c_open: "Open in designer", c_use: "Use in nesting", c_dup: "Duplicate", c_del: "Delete", c_confirm: "Delete this box?", c_all: "All",
+  c_parametric: "parametric", c_custom: "custom / edited", c_copy: "copy", fam_folding: "Folding carton", fam_sleeve: "Sleeves", fam_tray: "Trays & lids", c_size: "flat",
+});
+Object.assign(I18N.es, {
+  home_h: "¿Qué quieres trabajar hoy?", home_sub: "Del diseño de la caja al archivo de suaje — un solo flujo.", home_skip: "No mostrar al iniciar",
+  hm_design: "Diseñar una caja", hm_design_d: "Elige una plantilla (tuck-end, fondo automático, bandeja, funda), ajusta medidas y mírala doblarse en 3D.",
+  hm_boxes: "Catálogo de cajas", hm_boxes_d: "Tus estructuras guardadas: ábrelas, edítalas, duplícalas o mándalas a nesting.",
+  hm_carton: "Nesting de cartón", hm_carton_d: "Sube suajes (PDF/SVG/DXF) y acomódalos en el pliego con los límites de prensa.",
+  hm_labels: "Etiquetas", hm_labels_d: "Impresión y corte: matriz de etiquetas por pliego o rollo.",
+  hm_parts: "Corte de piezas", hm_parts_d: "MDF, acrílico, madera: piezas simples o importadas, con kerf.",
+  hm_stock: "Catálogo de planchas", hm_stock_d: "Tablas con foto, nudos y zonas no útiles; plan de producción y sobrantes.",
+  flow_design: "Diseño", flow_catalog: "Catálogo", flow_nest: "Nesting", flow_files: "Archivos", n_boxes: "guardadas", back_home: "Inicio",
+  mode_design: "Diseñar caja",
+  d_title: "Diseñador de cajas", d_template: "Plantilla", d_name: "Nombre", d_param: "Parámetro", d_inner: "L × A × H son medidas interiores. El espesor del cartón solo suma profundidad a tapas y holguras de ajuste.",
+  d_param_chip: "Paramétrica — cambia los números", d_edited_chip: "Editada a mano — parámetros bloqueados", d_reset: "Volver a paramétrica (descartar ediciones)",
+  d_save: "💾 Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "📂 Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "↗ Enviar a nesting", d_load: "📤 Cargar un archivo para editar",
+  d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
+  d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
+  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco",
+  e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno). Clic en un nodo para escribir coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
+  e_hint_del: "Clic en una línea o un nodo para borrarlo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
+  e_sel: "Nodo", e_len: "Largo", e_open_ed: "✎ Editar en el diseñador", e_ed_on_nodes: "nodos",
+  c_title: "Catálogo de cajas", c_search: "Buscar…", c_empty: "Aún no hay cajas. Diseña una y guárdala, o agrega el set inicial.", c_seed: "Agregar cajas de ejemplo", c_open: "Abrir en el diseñador", c_use: "Usar en nesting", c_dup: "Duplicar", c_del: "Eliminar", c_confirm: "¿Eliminar esta caja?", c_all: "Todas",
+  c_parametric: "paramétrica", c_custom: "personalizada / editada", c_copy: "copia", fam_folding: "Plegadiza", fam_sleeve: "Fundas", fam_tray: "Bandejas y tapas", c_size: "plano",
+});
+const jpost = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/* ------------------------------------------------------------------ state */
+const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null } };
+const FAM_LBL = { folding: "fam_folding", sleeve: "fam_sleeve", tray: "fam_tray" };
+const ROLE_COL = { cut: "#e60000", crease: "#0057ff", perf: "#00a0a0", groove: "#9333ea", bleed: "#2f9e44" };
+const tplName = k => { const x = ST.tpl.find(q => q.key === k); return x ? x[lang] || x.en : k; };
+const sdesign = () => state.designs[ST.idx];
+const bboxPaths = P => { let a = [1e18, 1e18, -1e18, -1e18]; P.forEach(p => p.pts.forEach(([x, y]) => { a[0] = Math.min(a[0], x); a[1] = Math.min(a[1], y); a[2] = Math.max(a[2], x); a[3] = Math.max(a[3], y); })); return a; };
+
+/* ------------------------------------------------------------------ modes: add "design" */
+renderModeSeg = function () {
+  $("modeSeg").innerHTML = ["design", "carton", "labels", "parts"].map(m => `<button data-m="${m}" class="${state.mode === m ? "on" : ""}">${esc(t("mode_" + m))}</button>`).join("");
+  $("modeSeg").querySelectorAll("button").forEach(b => b.onclick = () => setMode(b.dataset.m, true));
+};
+const _setMode = setMode;
+setMode = function (m, applyDefaults) {
+  if (state.mode === "design" && m !== "design") { endEdit(); }
+  if (m === "design") {
+    state.mode = "design"; localStorage.setItem("nestbox2.mode", "design"); document.body.dataset.mode = "design";
+    renderModeSeg(); renderDesigner(); enterDesign(); return;
+  }
+  _setMode(m, applyDefaults); $("tabSheet").style.display = "";
+};
+const _applyLang2 = applyLang;
+applyLang = function () { _applyLang2(); renderModeSeg(); renderDesigner(); renderHome(); $("mBoxes").classList.contains("on") && renderCatalog(); if (document.querySelector(".edtools")) renderEdTools(); };
+
+async function enterDesign() {
+  if (!ST.tpl.length) { try { ST.tpl = await api("/api/box/templates"); } catch (e) { toast(e.message, true); return; } }
+  $("tabSheet").style.display = "none";
+  let d = state.designs.find(x => x.studio);
+  if (!d && !ST.box) { await newBox("tuck_end"); return; }
+  if (d) { ST.idx = state.designs.indexOf(d); state.dieIdx = ST.idx; }
+  state.layout = null; renderDesigns(); renderDesigner(); setTab("die"); setExports(); renderResults();
+}
+async function newBox(tpl) {
+  endEdit();
+  const info = ST.tpl.find(x => x.key === tpl) || ST.tpl[0]; const params = {}; info.params.forEach(p => params[p.k] = p.default);
+  ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], id: null, edited: false };
+  const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
+  ST.idx = -1; await regen(true);
+}
+let regenT = 0;
+function regenSoon() { clearTimeout(regenT); regenT = setTimeout(() => regen(false), 220); }
+async function regen(first) {
+  const b = ST.box; if (!b || !b.template || b.edited) return; const seq = ++ST.seq;
+  try {
+    const r = await jpost("/api/box/generate", { template: b.template, params: b.params, name: b.name });
+    if (seq !== ST.seq) return; b.params = r.params; applyDie(r.dieline, r.paths, first);
+  } catch (e) { toast(e.message, true); }
+}
+function applyDie(die, paths, first) {
+  const b = ST.box; if (paths) b.paths = paths;
+  let d = ST.idx >= 0 ? state.designs[ST.idx] : null;
+  if (!d) {
+    if (state.designs.length >= 6) { toast(t("max_designs"), true); return; }
+    d = mkDesign(die); d.studio = true; d.box_id = b.id; state.designs.push(d); ST.idx = state.designs.length - 1; first = true;
+  } else { d.die = die; d.fold = null; d.foldKey = ""; }
+  state.dieIdx = ST.idx; snapCache.key = ""; state.layout = null;
+  renderDesigns(); renderDSel(); renderDesigner(true); ensureFold(ST.idx, true);
+  if (state.tab !== "die" && state.tab !== "3d") setTab("die");
+  else if (first || !V().init || V().fitted) { state.views.die.init = false; fit(); } else render();
+  if (state.tab === "3d") load3D();
+  setExports();
+}
+
+/* ------------------------------------------------------------------ designer card */
+$("modeSeg").insertAdjacentHTML("afterend", `<section class="card" id="cardDesigner"><div id="dsgn"></div></section>`);
+function renderDesigner(keepFocus) {
+  const box = $("dsgn"); if (!box) return;
+  if (document.body.dataset.mode !== "design") { box.innerHTML = ""; return; }
+  const b = ST.box; if (!b) { box.innerHTML = `<div class="hint">…</div>`; return; }
+  if (keepFocus && box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { updateDesignerInfo(); return; }
+  const info = ST.tpl.find(x => x.key === b.template);
+  const d = sdesign(), sz = d ? d.die.size_mm : null;
+  const fams = [...new Set(ST.tpl.map(x => x.family))];
+  box.innerHTML = `<h2><span data-t="d_title">${esc(t("d_title"))}</span></h2>
+    <label class="f"><span class="lt">${esc(t("d_template"))}</span><select id="dTpl">${fams.map(f => `<optgroup label="${esc(t(FAM_LBL[f]))}">${ST.tpl.filter(x => x.family === f).map(x => `<option value="${x.key}" ${x.key === b.template ? "selected" : ""}>${esc(x[lang] || x.en)}</option>`).join("")}</optgroup>`).join("")}${b.template ? "" : `<option value="" selected>— ${esc(t("c_custom"))} —</option>`}</select></label>
+    <label class="f"><span class="lt">${esc(t("d_name"))}</span><input type="text" id="dName" value="${esc(b.name)}"></label>
+    <div class="dchip ${b.edited || !b.template ? "ed" : ""}">${esc(b.edited || !b.template ? t("d_edited_chip") : t("d_param_chip"))}${b.edited && b.template ? `<button class="btn sm" id="dReset">${esc(t("d_reset"))}</button>` : ""}</div>
+    ${info ? `<div class="pgrid">${info.params.map(p => p.kind === "bool"
+      ? `<label class="chk" style="grid-column:1/-1"><input type="checkbox" data-p="${p.k}" ${b.params[p.k] ? "checked" : ""} ${b.edited ? "disabled" : ""}><span>${esc(p[lang] || p.en)}</span></label>`
+      : `<label class="f"><span class="lt">${esc(p[lang] || p.en)}</span><input type="number" data-p="${p.k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${b.params[p.k]}" ${b.edited ? "disabled" : ""}></label>`).join("")}</div>
+    <div class="hint">${esc(t("d_inner"))}</div>` : ""}
+    <div class="dflat" id="dFlat"></div>
+    <div id="dWarn"></div>
+    <div class="row"><button class="btn pri" id="dSave" style="flex:1">${esc(t("d_save"))}</button>${b.id ? `<button class="btn" id="dSaveNew">${esc(t("d_save_new"))}</button>` : ""}</div>
+    <div class="row"><button class="btn" id="dCat" style="flex:1">${esc(t("d_open_cat"))}</button><button class="btn" id="dNew">${esc(t("d_new"))}</button></div>
+    <div class="row"><a class="btn sm" id="dDxf">${esc(t("d_dxf"))}</a><a class="btn sm" id="dSvg">${esc(t("d_svg"))}</a><button class="btn sm" id="dLoad">${esc(t("d_load"))}</button><input type="file" id="dFile" accept=".svg,.pdf,.dxf" hidden></div>
+    <button class="btn pri" id="dSend" style="width:100%;margin-top:6px">${esc(t("d_send"))}</button>
+    <div class="hint" style="margin-top:6px">${esc(t("d_approx"))}</div>`;
+  updateDesignerInfo();
+  $("dTpl").onchange = async e => { if (!e.target.value) return; if (b.edited && !confirm(t("d_warn_lock"))) { renderDesigner(); return; } const keep = b.name, was = b.template; await newBox(e.target.value); if (keep && keep !== tplName(was)) { ST.box.name = keep; } renderDesigner(); };
+  $("dName").oninput = e => { b.name = e.target.value; const d_ = sdesign(); if (d_) d_.die.name = b.name; };
+  box.querySelectorAll("[data-p]").forEach(el => el.oninput = el.onchange = () => { b.params[el.dataset.p] = el.type === "checkbox" ? (el.checked ? 1 : 0) : (parseFloat(el.value) || 0); regenSoon(); });
+  if ($("dReset")) $("dReset").onclick = () => { b.edited = false; endEdit(); regen(true); renderDesigner(); };
+  $("dSave").onclick = () => saveBox(false); if ($("dSaveNew")) $("dSaveNew").onclick = () => saveBox(true);
+  $("dCat").onclick = openCatalog; $("dNew").onclick = () => newBox(b.template || "tuck_end").then(() => renderDesigner());
+  const dl = () => { const d_ = sdesign(); return d_ ? d_.die.id : ""; };
+  $("dDxf").onclick = () => { if (dl()) location.href = `/api/dielines/${dl()}/export/dxf`; }; $("dSvg").onclick = () => { if (dl()) location.href = `/api/dielines/${dl()}/export/svg`; };
+  $("dLoad").onclick = () => $("dFile").click();
+  $("dFile").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const fd = new FormData(); fd.append("file", f); const die = await api("/api/upload", { method: "POST", body: fd }); const paths = await api(`/api/dielines/${die.id}/paths`); loadIntoDesigner({ name: die.name, template: "", params: {}, paths }); } catch (er) { toast(er.message, true); } };
+  $("dSend").onclick = sendToNesting;
+}
+function updateDesignerInfo() {
+  const d = sdesign(); const f = $("dFlat"); if (!f || !d) return;
+  f.innerHTML = `${esc(t("d_flat"))}: <b>${fmt(d.die.size_mm[0])} × ${fmt(d.die.size_mm[1])} mm</b>`;
+  $("dWarn").innerHTML = (d.die.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join("");
+}
+async function loadIntoDesigner(rec) {
+  endEdit(); ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
+  if (document.body.dataset.mode !== "design") { state.mode = "design"; localStorage.setItem("nestbox2.mode", "design"); document.body.dataset.mode = "design"; $("tabSheet").style.display = "none"; renderModeSeg(); }
+  const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1); ST.idx = -1;
+  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, id: rec.id || null, edited: !!(rec.edited) || !rec.template };
+  if (rec.template && rec.params && !rec.edited && rec.paramOnly) { ST.box.edited = false; }
+  const r = await jpost("/api/box/from_paths", { name: rec.name, paths: rec.paths }); applyDie(r.dieline, r.paths, true);
+  renderDesigner();
+}
+async function saveBox(asNew) {
+  const b = ST.box; if (!b) return; endEdit();
+  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths };
+  try {
+    const r = !asNew && b.id ? await api(`/api/boxes/${b.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }) : await jpost("/api/boxes", payload);
+    b.id = r.id; const d = sdesign(); if (d) d.box_id = r.id; toast(t("d_saved")); renderDesigner();
+  } catch (e) { toast(e.message, true); }
+}
+function sendToNesting() {
+  const d = sdesign(); if (!d) return; endEdit(); d.studio = false; if (ST.box) ST.box.id = ST.box.id;
+  ST.idx = -1; ST.box = null;
+  setMode("carton", false); toast(t("d_sent")); state.dieIdx = state.designs.indexOf(d); renderDesigns(); setTab("sheet"); inputChanged(); updateGoHint();
+}
+
+/* ------------------------------------------------------------------ box catalogue */
+document.body.insertAdjacentHTML("beforeend", `<div class="modal" id="mBoxes"><div class="mbox wide" style="height:90vh"><div class="mh"><h3 id="cTitle"></h3><input type="text" id="cSearch"><button class="btn sm" id="cSeed"></button><button class="btn sm" data-close id="cClose"></button></div><div class="cbar" id="cFam"></div><div class="cgrid" id="cGrid"></div></div></div>`);
+let catFam = "";
+async function openCatalog() { $("mBoxes").classList.add("on"); await renderCatalog(true); }
+$("cClose").onclick = () => { $("mBoxes").classList.remove("on"); refreshHomeCount(); };
+$("cSearch").oninput = () => renderCatalog();
+$("cSeed").onclick = async () => {
+  if (!ST.tpl.length) ST.tpl = await api("/api/box/templates");
+  const seeds = [["tuck_end", "Tuck-end 60×40×120", { L: 60, W: 40, H: 120 }], ["tuck_end", "Tuck-end 100×60×150 (invertida)", { L: 100, W: 60, H: 150, reverse: 1 }], ["tuck_end", "Tuck-end 50×30×90", { L: 50, W: 30, H: 90 }],
+    ["auto_bottom", "Fondo automático 120×80×200", { L: 120, W: 80, H: 200 }], ["sleeve", "Funda 90×60×40", { L: 90, W: 60, H: 40 }], ["tray", "Bandeja 200×150×40", { L: 200, W: 150, H: 40 }], ["tray_lid", "Tapa para bandeja 200×150×40", { L: 200, W: 150, H: 40 }]];
+  for (const [tp, name, pr] of seeds) { const r = await jpost("/api/box/generate", { template: tp, params: pr, name }); await jpost("/api/boxes", { name, template: tp, params: r.params, paths: r.paths }); }
+  renderCatalog();
+};
+async function renderCatalog(reset) {
+  $("cTitle").textContent = t("c_title"); $("cSearch").placeholder = t("c_search"); $("cSeed").textContent = t("c_seed"); $("cClose").textContent = t("close");
+  let list = []; try { list = await api("/api/boxes"); } catch (e) { toast(e.message, true); }
+  const q = ($("cSearch").value || "").toLowerCase(), famOf = b => (ST.tpl.find(x => x.key === b.template) || {}).family || "custom";
+  const fams = ["", "folding", "sleeve", "tray", "custom"];
+  $("cFam").innerHTML = fams.map(f => `<button class="ib ${catFam === f ? "on" : ""}" data-f="${f}">${esc(f === "" ? t("c_all") : f === "custom" ? t("c_custom") : t(FAM_LBL[f]))}</button>`).join("");
+  $("cFam").querySelectorAll("button").forEach(b => b.onclick = () => { catFam = b.dataset.f; renderCatalog(); });
+  list = list.filter(b => (!q || b.name.toLowerCase().includes(q)) && (!catFam || famOf(b) === catFam));
+  $("cGrid").innerHTML = list.length ? list.map(b => `<div class="ccard" data-id="${b.id}"><img src="/api/boxes/${b.id}/thumb?v=${Math.round(b.updated || 0)}" alt=""><b>${esc(b.name)}</b>
+      <small>${b.template ? esc(tplName(b.template)) + " · " + esc(t("c_parametric")) : esc(t("c_custom"))}</small>${b.size ? `<small>${esc(t("c_size"))}: ${fmt(b.size[0])} × ${fmt(b.size[1])} mm</small>` : ""}
+      <div class="crow"><button class="btn sm pri" data-a="open">${esc(t("c_open"))}</button><button class="btn sm" data-a="use">${esc(t("c_use"))}</button><button class="btn sm" data-a="dup">${esc(t("c_dup"))}</button><button class="btn sm" data-a="del" style="color:var(--bad)">${esc(t("c_del"))}</button></div></div>`).join("")
+    : `<div class="hint" style="padding:20px">${esc(t("c_empty"))}</div>`;
+  $("cGrid").querySelectorAll(".ccard").forEach(card => card.querySelectorAll("[data-a]").forEach(btn => btn.onclick = async () => {
+    const id = card.dataset.id, a = btn.dataset.a;
+    try {
+      if (a === "del") { if (!confirm(t("c_confirm"))) return; await api(`/api/boxes/${id}`, { method: "DELETE" }); renderCatalog(); return; }
+      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths }); renderCatalog(); return; }
+      const full = await api(`/api/boxes/${id}/use`, { method: "POST" }), src = (await api("/api/boxes")).find(x => x.id === id);
+      if (a === "open") { $("mBoxes").classList.remove("on"); hideHome(); await loadIntoDesigner({ id, name: src.name, template: src.template, params: src.params, paths: full.paths, edited: false }); if (src.template) { ST.box.edited = false; await regen(true); renderDesigner(); } }
+      if (a === "use") {
+        if (state.designs.length >= 6) { toast(t("max_designs"), true); return; }
+        const d = mkDesign(full.dieline); d.box_id = id; state.designs.push(d); $("mBoxes").classList.remove("on"); hideHome();
+        if (state.mode === "design") setMode("carton", true); state.dieIdx = state.designs.length - 1; state.layout = null; renderDesigns(); renderDSel(); setTab("sheet"); inputChanged(); updateGoHint(); toast(t("d_sent"));
+      }
+    } catch (e) { toast(e.message, true); }
+  }));
+}
+$("cGrid").addEventListener("dblclick", () => {});
+
+/* ------------------------------------------------------------------ "edit in designer" button on loaded designs */
+const _afterDesigns = afterDesigns;
+afterDesigns = function () {
+  _afterDesigns();
+  document.querySelectorAll(".dcard[data-i]:not([data-shape])").forEach(card => {
+    if (card.querySelector("[data-edit]")) return; const i = +card.dataset.i, v = card.querySelector("[data-view]"); if (!v) return;
+    v.insertAdjacentHTML("afterend", ` <button class="btn sm" data-edit style="margin-top:6px">${esc(t("e_open_ed"))}</button>`);
+    card.querySelector("[data-edit]").onclick = async () => {
+      const d = state.designs[i]; try {
+        const paths = await api(`/api/dielines/${d.die.id}/paths`); state.designs.splice(i, 1); state.layout = null; ST.idx = -1;
+        const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
+        await loadIntoDesigner({ name: d.die.name, template: "", params: {}, paths, id: d.box_id });
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+};
+
+/* ------------------------------------------------------------------ vector editor */
+const E = ST.ed;
+const EL = document.createElement("div"); EL.className = "edtools"; EL.style.display = "none";
+$("toolMeas").insertAdjacentElement("afterend", EL);
+function renderEdTools() {
+  if (!EL) return;
+  if (!E.on) { EL.innerHTML = `<button class="ib" id="edOn">${esc(t("e_edit"))}</button>`; $("edOn").onclick = startEdit; return; }
+  const tools = [["move", "e_move"], ["line", "e_line"], ["del", "e_del"], ["role", "e_role"], ["split", "e_split"]];
+  EL.innerHTML = `<button class="ib on" id="edOff">${esc(t("e_done"))}</button>` + tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}" data-tool="${k}">${esc(t(l))}</button>`).join("") +
+    `<select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
+     <button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button>`;
+  $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; renderEdTools(); hintEd(); render(); });
+  $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
+}
+function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) : ""; }
+function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
+function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
+function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.pend = null; E.drag = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
+let syncT = 0;
+function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
+const snap_ = () => JSON.stringify(ST.box.paths);
+function push() { E.hist.push(snap_()); if (E.hist.length > 80) E.hist.shift(); E.fut = []; renderEdTools(); }
+function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); ST.box.paths = JSON.parse(E.hist.pop()); E.sel = null; renderEdTools(); render(); syncSoon(); }
+function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); ST.box.paths = JSON.parse(E.fut.pop()); E.sel = null; renderEdTools(); render(); syncSoon(); }
+document.body.insertAdjacentHTML("beforeend", "");
+$("cw").insertAdjacentHTML("beforeend", `<div class="ov" id="edPanel" style="display:none"></div>`);
+
+const segsOf = p => { const n = p.pts.length, c = p.closed ? n : n - 1, o = []; for (let i = 0; i < c; i++) o.push([i, (i + 1) % n]); return o; };
+function dSeg(px, py, a, b) { const ax = sx(a[0]), ay = sy(a[1]), bx = sx(b[0]), by = sy(b[1]), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy; let u = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0; u = Math.max(0, Math.min(1, u)); return [Math.hypot(px - (ax + u * dx), py - (ay + u * dy)), u]; }
+function hitNode(px, py) { let best = null, bd = 9; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = { pi, ni }; } })); return best; }
+function hitSeg(px, py) { let best = null, bd = 7; ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => { const [d, u] = dSeg(px, py, p.pts[i], p.pts[j]); if (d < bd) { bd = d; best = { pi, si: i, sj: j, u }; } })); return best; }
+function snapEd(px, py, ortho, from, skip) {
+  let x = wx(px), y = wy(py), best = null, bd = 10;
+  ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = q; } }));
+  if (best) return [best[0], best[1], true];
+  let gx = null, gy = null;
+  ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; if (Math.abs(sx(q[0]) - px) < 6) gx = q[0]; if (Math.abs(sy(q[1]) - py) < 6) gy = q[1]; }));
+  if (gx !== null) x = gx; if (gy !== null) y = gy;
+  if (ortho && from) { if (Math.abs(x - from[0]) > Math.abs(y - from[1])) y = from[1]; else x = from[0]; }
+  return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, false];
+}
+function deleteSeg(pi, si) {
+  const P = ST.box.paths, p = P[pi], n = p.pts.length;
+  if (p.closed) { const pts = []; for (let k = 1; k <= n; k++) pts.push(p.pts[(si + k) % n]); P[pi] = { g: p.g, closed: false, pts }; }
+  else { const A = p.pts.slice(0, si + 1), B = p.pts.slice(si + 1), out = []; if (A.length > 1) out.push({ g: p.g, closed: false, pts: A }); if (B.length > 1) out.push({ g: p.g, closed: false, pts: B }); P.splice(pi, 1, ...out); }
+}
+function deleteNode(pi, ni) { const P = ST.box.paths, p = P[pi]; p.pts.splice(ni, 1); if (p.pts.length < (p.closed ? 3 : 2)) P.splice(pi, 1); }
+function setSegRole(pi, si, role) { const p = ST.box.paths[pi]; if (p.g === role) return; const j = (si + 1) % p.pts.length, a = p.pts[si].slice(), b = p.pts[j].slice(); deleteSeg(pi, si); ST.box.paths.push({ g: role, closed: false, pts: [a, b] }); }
+function splitSeg(pi, si, pt) { ST.box.paths[pi].pts.splice(si + 1, 0, pt); }
+function linked(pi, ni) { const q = ST.box.paths[pi].pts[ni], out = []; ST.box.paths.forEach((p, a) => p.pts.forEach((r, b) => { if (Math.hypot(r[0] - q[0], r[1] - q[1]) < 0.06) out.push({ pi: a, ni: b }); })); return out; }
+
+svg.addEventListener("pointerdown", e => {
+  if (!E.on || state.tab !== "die" || e.button !== 0) return;
+  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (e.target.closest && e.target.closest("#edPanel")) return;
+  const hn = hitNode(px, py), hs = hitSeg(px, py);
+  if (E.tool === "move") {
+    if (hn) { e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return; }
+    E.sel = null; showNodePanel(); return;
+  }
+  e.stopImmediatePropagation();
+  if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; syncSoon(); } render(); return; }
+  if (E.tool === "del") { if (hn) { push(); deleteNode(hn.pi, hn.ni); syncSoon(); } else if (hs) { push(); deleteSeg(hs.pi, hs.si); syncSoon(); } render(); return; }
+  if (E.tool === "role" && hs) { push(); setSegRole(hs.pi, hs.si, E.role); syncSoon(); render(); return; }
+  if (E.tool === "split" && hs) { const p = ST.box.paths[hs.pi], a = p.pts[hs.si], b = p.pts[hs.sj]; push(); splitSeg(hs.pi, hs.si, [Math.round((a[0] + (b[0] - a[0]) * hs.u) * 100) / 100, Math.round((a[1] + (b[1] - a[1]) * hs.u) * 100) / 100]); syncSoon(); render(); }
+}, true);
+svg.addEventListener("pointermove", e => {
+  if (!E.on || state.tab !== "die") return;
+  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (E.drag) {
+    const d = E.drag, skip = d.grp, p = snapEd(px, py, e.shiftKey, d.start, skip);
+    if (!d.moved) { push(); d.moved = true; }
+    d.grp.forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [p[0], p[1]]; }); e.stopImmediatePropagation(); showNodePanel(); render(); return;
+  }
+  E.cur = snapEd(px, py, e.shiftKey, E.pend); E.hov = E.tool === "move" ? hitNode(px, py) : (hitSeg(px, py) || null); if (E.tool === "move" && !E.hov) E.hov = null; scheduleRender();
+}, true);
+svg.addEventListener("pointerup", e => { if (E.drag) { E.drag = null; syncSoon(); } }, true);
+document.addEventListener("keydown", e => {
+  if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
+  else if (e.key === "Escape") { E.pend = null; E.sel = null; showNodePanel(); render(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
+  else { const k = { v: "move", l: "line", x: "del", r: "role", s: "split" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; renderEdTools(); hintEd(); render(); } }
+});
+function showNodePanel() {
+  const p = $("edPanel"); if (!E.on || !E.sel || !ST.box.paths[E.sel.pi] || !ST.box.paths[E.sel.pi].pts[E.sel.ni]) { p.style.display = "none"; return; }
+  const q = ST.box.paths[E.sel.pi].pts[E.sel.ni];
+  if (p.style.display !== "none" && p.contains(document.activeElement)) return;
+  p.style.display = "flex";
+  p.innerHTML = `<b>${esc(t("e_sel"))}</b> x <input type="number" step="0.1" id="enx" value="${q[0]}"> y <input type="number" step="0.1" id="eny" value="${q[1]}"> mm <button class="btn sm" id="enDel">✕</button>`;
+  const apply = () => { const x = parseFloat($("enx").value), y = parseFloat($("eny").value); if (!isFinite(x) || !isFinite(y)) return; push(); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); syncSoon(); render(); };
+  $("enx").onchange = apply; $("eny").onchange = apply; $("enDel").onclick = () => { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); };
+}
+function editorSvg() {
+  let o = ""; const P = ST.box.paths, v = V();
+  const bb = bboxPaths(P);
+  if (isFinite(bb[0])) {
+    o += `<rect x="${sx(bb[0])}" y="${sy(bb[3])}" width="${(bb[2] - bb[0]) * v.s}" height="${(bb[3] - bb[1]) * v.s}" fill="none" stroke="#98a2b3" stroke-dasharray="3 4"/>`;
+    o += TX(sx((bb[0] + bb[2]) / 2), sy(bb[1]) + 22, `${fmt(bb[2] - bb[0])} mm`, { s: 12, c: "#475467", w: 700 }) + TX(sx(bb[2]) + 12, sy((bb[1] + bb[3]) / 2), `${fmt(bb[3] - bb[1])} mm`, { s: 12, c: "#475467", w: 700, a: "start" });
+  }
+  P.forEach((p, pi) => {
+    const pts = p.pts.map(q => `${sx(q[0])},${sy(q[1])}`).join(" "), col = ROLE_COL[p.g] || "#e60000", dash = p.g === "crease" || p.g === "perf";
+    o += `<${p.closed ? "polygon" : "polyline"} points="${pts}" fill="none" stroke="${col}" stroke-width="${p.g === "cut" ? 2 : 1.6}" ${dash ? 'stroke-dasharray="7 4"' : ""} stroke-linejoin="round"/>`;
+  });
+  if (E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi], a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) { o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#f59f00" stroke-width="4" stroke-opacity=".7"/>` + TX((sx(a[0]) + sx(b[0])) / 2, (sy(a[1]) + sy(b[1])) / 2 - 8, `${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} mm`, { s: 12, c: "#b54708", w: 700 }); } }
+  if (E.tool === "move" || E.tool === "del") P.forEach((p, pi) => p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; }));
+  if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += `<circle cx="${sx(E.cur[0])}" cy="${sy(E.cur[1])}" r="${E.cur[2] ? 7 : 4}" fill="none" stroke="#f59f00" stroke-width="2"/>`; }
+  return o;
+}
+const _render2 = render;
+render = function () {
+  _render2();
+  const ed = E.on && state.tab === "die" && ST.box;
+  EL.style.display = edAvailable() ? "inline-flex" : "none"; if (edAvailable() && !EL.innerHTML) renderEdTools();
+  if (ed) { gWorld.innerHTML = ""; gOv.innerHTML = editorSvg(); hintEd(); }
+};
+const _setTab = setTab;
+setTab = function (tab) { if (E.on && tab !== "die") endEdit(); _setTab(tab); EL.style.display = edAvailable() ? "inline-flex" : "none"; if (edAvailable()) renderEdTools(); };
+
+/* ------------------------------------------------------------------ home */
+document.body.insertAdjacentHTML("beforeend", `<div id="home" style="display:none"></div>`);
+const TILES = [["design", "🎨", "hm_design"], ["boxes", "📦", "hm_boxes"], ["carton", "🧩", "hm_carton"], ["labels", "🏷️", "hm_labels"], ["parts", "🪚", "hm_parts"], ["stock", "🪵", "hm_stock"]];
+function renderHome() {
+  const h = $("home"); if (!h) return;
+  h.innerHTML = `<div class="hwrap"><div class="hlogo"><i></i>NestBox</div><h1>${esc(t("home_h"))}</h1><p>${esc(t("home_sub"))}</p>
+    <div class="hflow">${["flow_design", "flow_catalog", "flow_nest", "flow_files"].map((k, i) => `${i ? "<em>→</em>" : ""}<span>${esc(t(k))}</span>`).join("")}</div>
+    <div class="htiles">${TILES.map(([k, ic, tx]) => `<button class="htile" data-k="${k}"><span class="hic">${ic}</span><b>${esc(t(tx))}</b><small>${esc(t(tx + "_d"))}</small>${k === "boxes" ? `<i class="hcnt" id="hCount"></i>` : ""}</button>`).join("")}</div>
+    <div class="hfoot"><label class="chk"><input type="checkbox" id="hSkip" ${localStorage.getItem("nestbox2.skiphome") ? "checked" : ""}><span>${esc(t("home_skip"))}</span></label><div class="lang"><button data-lang="es" class="${lang === "es" ? "on" : ""}">ES</button><button data-lang="en" class="${lang === "en" ? "on" : ""}">EN</button></div></div></div>`;
+  h.querySelectorAll(".htile").forEach(b => b.onclick = () => pickTile(b.dataset.k));
+  $("hSkip").onchange = e => { e.target.checked ? localStorage.setItem("nestbox2.skiphome", "1") : localStorage.removeItem("nestbox2.skiphome"); };
+  h.querySelectorAll(".lang button").forEach(b => b.onclick = () => { lang = b.dataset.lang; localStorage.setItem("nestbox.lang", lang); applyLang(); });
+  refreshHomeCount();
+}
+async function refreshHomeCount() { try { const n = (await api("/api/boxes")).length, e = $("hCount"); if (e) e.textContent = n ? `${n} ${t("n_boxes")}` : ""; } catch (e) { /* ignore */ } }
+function showHome() { renderHome(); $("home").style.display = "flex"; }
+function hideHome() { $("home").style.display = "none"; }
+async function pickTile(k) {
+  hideHome();
+  if (k === "design") { setMode("design", true); }
+  else if (k === "boxes") { setMode("design", true); setTimeout(openCatalog, 50); }
+  else if (k === "stock") { setMode("parts", true); setTimeout(() => $("btnStock").click(), 50); }
+  else setMode(k, true);
+}
+document.querySelector("header .logo").style.cursor = "pointer"; document.querySelector("header .logo").onclick = showHome;
+ST.tpl.length || api("/api/box/templates").then(x => { ST.tpl = x; renderDesigner(); }).catch(() => {});
+if (!localStorage.getItem("nestbox2.skiphome")) showHome();

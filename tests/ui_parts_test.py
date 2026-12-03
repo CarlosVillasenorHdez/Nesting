@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1500, "height": 900})
     pg.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-    pg.add_init_script("localStorage.setItem('nestbox2.seen','1')")
+    pg.add_init_script("localStorage.setItem('nestbox2.seen','1');localStorage.setItem('nestbox2.skiphome','1')")
     pg.goto(BASE); pg.wait_for_timeout(500)
     pg.click('#modeSeg button[data-m="parts"]')
     assert pg.input_value("#sheet_w") == "1220"

@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1500, "height": 900})
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-    pg.add_init_script("localStorage.setItem('nestbox2.seen','1')")
+    pg.add_init_script("localStorage.setItem('nestbox2.seen','1');localStorage.setItem('nestbox2.skiphome','1')")
     pg.goto(BASE)
     pg.set_input_files("#file", [os.path.join(S, "pacdora_like.pdf"), os.path.join(S, "mid_rte.svg")])
     pg.wait_for_selector(".dcard:nth-child(2)")

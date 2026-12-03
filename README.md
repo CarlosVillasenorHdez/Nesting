@@ -54,6 +54,16 @@ Pick the work mode at the top of the left panel:
 
 Limits: defect detection is a classic image-processing heuristic (assumes the photo shows the whole board, cropped to its edges, with even lighting) — always review it. No G-code/CNC output yet; DXF is the exchange format.
 
+## v0.5 — design the box, too
+
+- **Home screen** ("What do you want to work on today?"): design a box, box catalogue, carton nesting, labels, part cutting, plank catalogue. Tick "Don't show at start" to skip it; the NestBox logo brings it back.
+- **Box designer** (mode *Design box*): templates with L × W × H, board thickness, glue flap, tongue depth — *tuck end* (straight / reverse), *auto-lock bottom (1-2-3, simplified)*, *sleeve*, *tray with corner tabs*, *telescoping lid*. Live 2D dieline with dimensions and the 3D folding simulation; DXF / SVG download of the die.
+- **Vector editor** (✎ Edit lines, also for uploaded files via "Edit in the designer"): move nodes (shared corners move together, snapping to nodes and alignments, exact coordinates by typing), add lines, delete lines/nodes, split a line, change a line's type (cut / crease / perf / groove), undo/redo (Ctrl+Z / Ctrl+Y). Keys: V L X R S.
+- **Box catalogue**: save parametric or edited boxes, open them again, duplicate, delete, or send them to the nesting job; "Add starter boxes" seeds common sizes. Stored in `data/boxes.json`.
+- Whole flow: select/design → catalogue → nesting → PDF/DXF/SVG/CSV.
+
+Limits: the auto-lock bottom and tray tabs are simplified; check any new structure with your die maker before cutting steel. Board thickness only adds lid depth and fit clearances (no per-panel creep compensation yet). Artwork/printing on the box is not included.
+
 ## How the nesting works
 * **Rectangular** – bounding-box grids and two-block guillotine layouts with 90° rotations.
 * **True shape** – the cut outline is rasterised (0.5 mm, conservative). The engine searches

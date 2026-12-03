@@ -770,4 +770,4 @@ document.addEventListener("keydown", e => { if (state.tab === "3d" && e.code ===
 /* ------------------------------------------------------------------ init */
 try { const last = JSON.parse(localStorage.getItem("nestbox2.last") || "null"); if (last) { FIELDS.forEach(k => { if (last[k] !== undefined) $(k).value = last[k]; }); if (last.center !== undefined) $("center").checked = last.center; if (last.sgrain) state.sgrain = last.sgrain; } } catch (e) { /* ignore */ }
 applyLang(); setExports();
-if (!localStorage.getItem("nestbox2.seen")) { $("mGuide").classList.add("on"); localStorage.setItem("nestbox2.seen", "1"); }
+/* the quick guide opens from the header; the home screen replaces the old auto-popup */

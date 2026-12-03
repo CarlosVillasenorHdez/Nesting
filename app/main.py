@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import exporters as ex
 from .geometry import ROLES, UNIT_MM, build_silhouette
-from . import fold as fold_mod, remnants, stock, vision
+from . import boxes, fold as fold_mod, remnants, stock, vision
 from .shapes import make_shape
 from shapely.geometry import Polygon
 from .importers import ImportError_, load_dieline
@@ -571,6 +571,138 @@ def export(lid: str, fmt: Literal["pdf", "dxf", "svg", "csv"]):
     else:
         body, mt = ex.export_csv(L), "text/csv"
     return Response(body, media_type=mt, headers={"Content-Disposition": f'attachment; filename="{fn}.{fmt}"'})
+
+
+# --------------------------------------------------------------------------- box designer / catalogue
+class PathReq(BaseModel):
+    g: Literal["cut", "crease", "perf", "groove", "bleed"] = "cut"
+    closed: bool = False
+    pts: list[list[float]] = Field(min_length=2, max_length=5000)
+
+
+class BoxGenReq(BaseModel):
+    template: str
+    params: dict = {}
+    name: str = ""
+
+
+class PathsReq(BaseModel):
+    name: str = "box"
+    paths: list[PathReq] = Field(min_length=1, max_length=3000)
+
+
+class BoxSaveReq(BaseModel):
+    name: str = Field("box", max_length=80)
+    template: str = ""          # "" = custom / edited / imported
+    params: dict = {}
+    paths: list[PathReq] = Field(min_length=1, max_length=3000)
+    notes: str = Field("", max_length=500)
+
+
+def _reg(name, paths):
+    try:
+        d = boxes.paths_to_dieline(name, paths)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    DIELINES.put(d.id, d)
+    return d
+
+
+@app.get("/api/box/templates")
+def box_templates():
+    return boxes.template_info()
+
+
+@app.post("/api/box/generate")
+def box_generate(req: BoxGenReq):
+    try:
+        params, paths = boxes.generate(req.template, req.params)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    d = _reg(req.name or boxes.TEMPLATES[req.template]["en"], paths)
+    return {"dieline": _dieline_json(d), "params": params, "paths": paths}
+
+
+@app.post("/api/box/from_paths")
+def box_from_paths(req: PathsReq):
+    paths = [p.model_dump() for p in req.paths]
+    d = _reg(req.name, paths)
+    return {"dieline": _dieline_json(d), "paths": paths}
+
+
+@app.get("/api/dielines/{did}/paths")
+def dieline_paths(did: str):
+    return boxes.dieline_to_paths(_get_dieline(did))
+
+
+@app.get("/api/dielines/{did}/export/{fmt}")
+def dieline_export(did: str, fmt: Literal["svg", "dxf"]):
+    d = _get_dieline(did)
+    paths = boxes.dieline_to_paths(d)
+    name = re.sub(r"[^\w.-]+", "_", d.name)[:60] or "box"
+    if fmt == "svg":
+        xs = [p[0] for pa in paths for p in pa["pts"]]; ys = [p[1] for pa in paths for p in pa["pts"]]
+        w, h = max(xs), max(ys); body = []
+        for role in ("cut", "crease", "perf", "groove", "bleed"):
+            col = boxes.ROLE_STYLE[role]
+            items = [pa for pa in paths if pa["g"] == role]
+            if not items:
+                continue
+            ds = "".join("M" + " L".join(f"{x:.3f},{h - y:.3f}" for x, y in pa["pts"]) + (" Z" if pa["closed"] else "") for pa in items)
+            body.append(f'<g id="{col[0]}"><path d="{ds}" fill="none" stroke="{col[2]}" stroke-width="0.25"{" stroke-dasharray=\"2 1.5\"" if col[3] else ""}/></g>')
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.2f}mm" height="{h:.2f}mm" viewBox="0 0 {w:.3f} {h:.3f}">' + "".join(body) + "</svg>"
+        return Response(svg, media_type="image/svg+xml", headers={"Content-Disposition": f'attachment; filename="{name}.svg"'})
+    import ezdxf, io
+    doc = ezdxf.new("R2010", setup=True); doc.units = 4; msp = doc.modelspace()
+    cols = {"cut": 1, "crease": 5, "perf": 4, "groove": 6, "bleed": 3}
+    for role in cols:
+        doc.layers.add(boxes.ROLE_STYLE[role][0], color=cols[role])
+    for pa in paths:
+        msp.add_lwpolyline([tuple(p) for p in pa["pts"]], close=pa["closed"], dxfattribs={"layer": boxes.ROLE_STYLE[pa["g"]][0]})
+    buf = io.StringIO(); doc.write(buf)
+    return Response(buf.getvalue(), media_type="application/dxf", headers={"Content-Disposition": f'attachment; filename="{name}.dxf"'})
+
+
+@app.get("/api/boxes")
+def boxes_list():
+    return boxes.list_boxes()
+
+
+@app.post("/api/boxes")
+def boxes_create(req: BoxSaveReq):
+    return {k: v for k, v in boxes.save_box(req.model_dump()).items() if k != "paths"}
+
+
+@app.put("/api/boxes/{bid}")
+def boxes_update(bid: str, req: BoxSaveReq):
+    r = boxes.save_box(req.model_dump(), bid)
+    if not r:
+        raise HTTPException(404, "Box not found")
+    return {k: v for k, v in r.items() if k != "paths"}
+
+
+@app.delete("/api/boxes/{bid}")
+def boxes_delete(bid: str):
+    if not boxes.delete_box(bid):
+        raise HTTPException(404, "Box not found")
+    return {"ok": True}
+
+
+@app.get("/api/boxes/{bid}/thumb")
+def boxes_thumb(bid: str):
+    b = boxes.get_box(bid)
+    if not b:
+        raise HTTPException(404, "Box not found")
+    return Response(boxes.thumb_svg(b["paths"]), media_type="image/svg+xml", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/boxes/{bid}/use")
+def boxes_use(bid: str):
+    b = boxes.get_box(bid)
+    if not b:
+        raise HTTPException(404, "Box not found")
+    d = _reg(b["name"], b["paths"])
+    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid}
 
 
 @app.get("/")
