@@ -14,6 +14,9 @@ with sync_playwright() as p:
     assert pg.locator(".htile").count() == 6
     pg.click('#home .lang [data-lang="es"]'); assert "Qué quieres trabajar hoy" in pg.inner_text("#home h1")
     pg.screenshot(path=f"{OUT}/0_home_es.png")
+    pg.click('.htile[data-k="boxes"]'); pg.wait_for_selector(".ccard", timeout=30000); pg.wait_for_timeout(500)
+    n0 = pg.locator(".ccard").count(); print("auto-seeded", n0); assert n0 >= 12
+    pg.click("#cClose"); pg.click('#thBack'); pg.wait_for_selector("#home .htile", state="visible")
     pg.click('.htile[data-k="design"]'); pg.wait_for_selector("#dsgn [data-p=L]")
     pg.wait_for_function("state.designs.length===1 && state.tab==='die'")
     pg.fill("[data-p=L]", "100"); pg.fill("[data-p=H]", "150"); pg.wait_for_timeout(900)
@@ -44,8 +47,8 @@ with sync_playwright() as p:
     # save to catalogue
     pg.fill("#dName", "Caja de prueba"); pg.click("#dSave"); pg.wait_for_timeout(600)
     pg.click("#dCat"); pg.wait_for_selector("#mBoxes.on"); pg.wait_for_selector(".ccard")
-    pg.click("#cSeed"); pg.wait_for_timeout(6000)
-    n = pg.locator(".ccard").count(); print("catalogue", n); assert n >= 8
+    pg.click("#cSeed"); pg.wait_for_timeout(9000)
+    n = pg.locator(".ccard").count(); print("catalogue", n); assert n >= 13
     pg.screenshot(path=f"{OUT}/4_catalog.png")
     # use in nesting
     pg.locator(".ccard").nth(1).locator('[data-a="use"]').click(); pg.wait_for_timeout(800)
@@ -53,4 +56,7 @@ with sync_playwright() as p:
     pg.locator(".dcard").last.locator("[data-qty]").fill("2000"); pg.select_option("#effort", "fast"); pg.click("#go")
     pg.wait_for_selector("#results .kpis", timeout=90000)
     print("kpis", pg.inner_text("#results .kpis").replace("\n", " ")); pg.screenshot(path=f"{OUT}/5_nest.png")
+    pg.click("#thBack"); pg.wait_for_selector("#home .htile", state="visible"); assert not pg.locator("#modeSeg").is_visible()
+    pg.click('.htile[data-k="parts"]'); pg.wait_for_timeout(500); assert ("PIEZAS" in pg.inner_text("#side").upper() or "PARTS" in pg.inner_text("#side").upper()); assert not pg.locator("#tab3d").is_visible()
+    pg.screenshot(path=f"{OUT}/6_parts.png")
     print("ERRORS:", errs); sys.exit(1 if errs else 0)

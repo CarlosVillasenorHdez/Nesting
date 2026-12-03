@@ -149,8 +149,8 @@ def analyse(cut_sil, crease_paths, glue="auto"):
                     if b not in seen and _adiff(h["ang"], c) < PAR_TOL:
                         seen.add(b); st.append(b)
             comps.append(comp)
-        comp = max(comps, key=lambda cc: (len(cc), sum(area[k] for k in cc)))
-        key = (len(comp), sum(area[k] for k in comp))
+        comp = max(comps, key=lambda cc: (sum(area[k] for k in cc), len(cc)))
+        key = (sum(area[k] for k in comp), len(comp))
         if best is None or key > best[0]:
             best = (key, c, comp)
     _k, dom, row = best
@@ -233,11 +233,38 @@ def analyse(cut_sil, crease_paths, glue="auto"):
             if u[0] * nn[1] - u[1] * nn[0] > 0:  # make (u x n).z < 0 -> panel folds towards -z
                 u = -u
             p["hinge"] = {"p": [round(float(pp[0]), 3), round(float(pp[1]), 3)], "u": [round(float(u[0]), 5), round(float(u[1]), 5)], "len": round(h["len"], 2)}
-            off = 0
-            if role[k] == "glue" or role[k] in ("dust", "tuck"):
-                off = 1
+            off = 1 if role[k] in ("glue", "dust", "tuck") else 0
             p["offset"] = off
+            # diagonal creases (crash-lock bottoms, gussets) are not simple 90 degree folds: keep that face flat
+            ha = h["ang"] % 90.0
+            p["diag"] = bool(min(ha, 90.0 - ha) > 8.0)
         panels.append(p)
+    flat = set()
+    for k in sorted(range(n), key=lambda i: depth.get(i, 99)):
+        pk = parent.get(k)
+        if pk is not None and (panels[k].get("diag") or pk in flat):
+            flat.add(k)
+    # a flap with diagonal creases (crash-lock bottom): only the face on the main hinge folds, the rest stays in its plane
+    kids = {k: [] for k in range(n)}
+    for k, pk in parent.items():
+        if pk is not None:
+            kids[pk].append(k)
+
+    def sub(k):
+        out = [k]
+        for c in kids[k]:
+            out += sub(c)
+        return out
+    for k in range(n):
+        if k in parent and parent[k] is not None and k not in rowset and depth.get(k) == 1:
+            tree = sub(k)
+            if any(panels[j].get("diag") for j in tree[1:]):
+                flat.update(tree[1:])
+    for k in flat:
+        panels[k]["flat"] = True
+    if flat:  # crash-lock: the big bottom flaps overlap each other, stack them
+        for i, k in enumerate(sorted(k for k in range(n) if role.get(k) == "close")):
+            panels[k]["offset"] = 1 + 2 * (i % 2)
     return {"panels": panels, "steps": steps, "root": root, "glue": glue_id, "glue_candidates": cands, "body_angle": round(dom, 1),
             "warnings": warnings, "bbox": [round(v, 3) for v in cut_sil.bounds]}
 

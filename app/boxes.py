@@ -115,7 +115,7 @@ def auto_bottom(p):
         pts = [(x0, 0), (x1, 0), (x1, -D + ch), (x1 - ch, -D), (x0 + ch, -D), (x0, -D + ch)]
         n.poly(pts); n.crease((x0, 0), (x1, 0))
         n.crease((x0, 0), (x0 + D / 2, -D / 2)); n.crease((x1, 0), (x1 - D / 2, -D / 2))
-        n.crease((x0 + D / 2, -D / 2), (x1 - D / 2, -D / 2))
+        n.crease((x0, -D / 2), (x1, -D / 2))
         if tab:
             cx = (x0 + x1) / 2; tw = L * 0.2; td = max(6.0, D * 0.2)
             n.poly([(cx - tw, -D), (cx + tw, -D), (cx + tw - 4, -D - td), (cx - tw + 4, -D - td)])

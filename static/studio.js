@@ -45,6 +45,20 @@ Object.assign(I18N.es, {
   c_title: "Catálogo de cajas", c_search: "Buscar…", c_empty: "Aún no hay cajas. Diseña una y guárdala, o agrega el set inicial.", c_seed: "Agregar cajas de ejemplo", c_open: "Abrir en el diseñador", c_use: "Usar en nesting", c_dup: "Duplicar", c_del: "Eliminar", c_confirm: "¿Eliminar esta caja?", c_all: "Todas",
   c_parametric: "paramétrica", c_custom: "personalizada / editada", c_copy: "copia", fam_folding: "Plegadiza", fam_sleeve: "Fundas", fam_tray: "Bandejas y tapas", c_size: "plano",
 });
+Object.assign(I18N.en, {
+  s_designs_labels: "Labels", drop1_labels: "Drop the label die here", drop2_labels: "SVG, PDF or DXF — or add a shape below",
+  s_designs_parts: "Parts to cut", drop1_parts: "Drop the part outlines here", drop2_parts: "DXF, SVG or PDF — or add a shape below",
+  s_sheet_labels: "Sheet or roll", sg_hint_labels: "Grain of the stock the labels are printed on.", empty1_labels: "Add a label die or a shape to begin", empty2_labels: "Drop a die file or add a rectangle / circle on the left, set the sheet size and press Calculate.", x_dxf_labels: "DXF (die cutter)",
+  s_sheet_parts: "Board / sheet", sg_hint_parts: "Grain or fibre direction of the board (wood grain, brushed finish).", empty1_parts: "Add parts to begin", empty2_parts: "Add shapes or drop outlines on the left, choose the board and press Calculate.", x_dxf_parts: "DXF (CNC / laser)",
+  tag_carton: "Folding carton die nesting", tag_labels: "Labels — print and cut", tag_parts: "Part cutting — MDF, acrylic, wood", tag_design: "Structural box design", seeding: "Preparing the catalogue with starter boxes…"
+});
+Object.assign(I18N.es, {
+  s_designs_labels: "Etiquetas", drop1_labels: "Suelta aquí el troquel de la etiqueta", drop2_labels: "SVG, PDF o DXF — o agrega una forma abajo",
+  s_designs_parts: "Piezas a cortar", drop1_parts: "Suelta aquí los contornos de las piezas", drop2_parts: "DXF, SVG o PDF — o agrega una forma abajo",
+  s_sheet_labels: "Pliego o rollo", sg_hint_labels: "Fibra del material en el que se imprimen las etiquetas.", empty1_labels: "Agrega un troquel de etiqueta o una forma para comenzar", empty2_labels: "Suelta un archivo de troquel o agrega un rectángulo / círculo a la izquierda, define el tamaño del pliego y presiona Calcular.", x_dxf_labels: "DXF (troquel)",
+  s_sheet_parts: "Tablero / lámina", sg_hint_parts: "Veta o dirección de la fibra del tablero (veta de la madera, acabado cepillado).", empty1_parts: "Agrega piezas para comenzar", empty2_parts: "Agrega formas o suelta contornos a la izquierda, elige el tablero y presiona Calcular.", x_dxf_parts: "DXF (CNC / láser)",
+  tag_carton: "Nesting de suajes para cartón plegadizo", tag_labels: "Etiquetas — impresión y corte", tag_parts: "Corte de piezas — MDF, acrílico y madera", tag_design: "Diseño estructural de cajas", seeding: "Preparando el catálogo con cajas de ejemplo…"
+});
 const jpost = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /* ------------------------------------------------------------------ state */
@@ -383,3 +397,55 @@ async function pickTile(k) {
 document.querySelector("header .logo").style.cursor = "pointer"; document.querySelector("header .logo").onclick = showHome;
 ST.tpl.length || api("/api/box/templates").then(x => { ST.tpl = x; renderDesigner(); }).catch(() => {});
 if (!localStorage.getItem("nestbox2.skiphome")) showHome();
+
+/* trays open upwards when folded: tell the 3D view */
+const _load3D = load3D;
+load3D = function () { const fam = state.mode === "design" && ST.box && ST.box.template ? (ST.tpl.find(x => x.key === ST.box.template) || {}).family : ""; Fold3D.opt.orient = fam === "tray"; _load3D(); };
+
+/* ------------------------------------------------------------------ each tool is its own workspace (no mode switcher) */
+document.getElementById("modeSeg").style.display = "none";
+$("modeSeg").insertAdjacentHTML("afterend", `<div id="toolHead"><button class="btn sm" id="thBack">← <span id="thBackT"></span></button><div class="thn"><b id="thName"></b></div></div>`);
+$("thBack").onclick = showHome;
+const HM_KEY = { design: "hm_design", carton: "hm_carton", labels: "hm_labels", parts: "hm_parts" };
+function applyFocus() {
+  const m = state.mode, sfx = m === "labels" || m === "parts" ? "_" + m : "";
+  ["s_designs", "drop1", "drop2", "s_sheet", "sg_hint", "empty1", "empty2", "x_dxf"].forEach(base => { const e = document.querySelector(`[data-fk="${base}"]`) || document.querySelector(`[data-t="${base}"],[data-t^="${base}_"]`); if (!e) return; const k = I18N[lang][base + sfx] ? base + sfx : base; e.dataset.fk = base; e.dataset.t = k; e.textContent = t(k); });
+  document.querySelector("header .tag").dataset.t = "tag_" + m; document.querySelector("header .tag").textContent = t("tag_" + m);
+  $("thName").textContent = t(HM_KEY[m] || "hm_carton"); $("thBackT").textContent = t("back_home");
+  document.title = "NestBox — " + t(HM_KEY[m] || "hm_carton");
+}
+const _setMode2 = setMode;
+setMode = function (m, a) { _setMode2(m, a); applyFocus(); };
+const _applyLang3 = applyLang;
+applyLang = function () { _applyLang3(); applyFocus(); };
+applyFocus();
+
+/* ------------------------------------------------------------------ catalogue ships with boxes */
+const STARTER = [
+  ["tuck_end", "Tuck-end 50×30×90", { L: 50, W: 30, H: 90 }], ["tuck_end", "Tuck-end 60×40×120", { L: 60, W: 40, H: 120 }], ["tuck_end", "Tuck-end 80×50×120", { L: 80, W: 50, H: 120 }],
+  ["tuck_end", "Tuck-end 100×60×150 (invertida)", { L: 100, W: 60, H: 150, reverse: 1 }], ["tuck_end", "Tuck-end 120×40×180", { L: 120, W: 40, H: 180 }],
+  ["auto_bottom", "Fondo automático 80×60×120", { L: 80, W: 60, H: 120 }], ["auto_bottom", "Fondo automático 120×80×200", { L: 120, W: 80, H: 200 }],
+  ["sleeve", "Funda 90×60×40", { L: 90, W: 60, H: 40 }], ["sleeve", "Funda 200×30×120", { L: 200, W: 30, H: 120 }],
+  ["tray", "Bandeja 200×150×40", { L: 200, W: 150, H: 40 }], ["tray", "Bandeja 120×80×30", { L: 120, W: 80, H: 30 }], ["tray_lid", "Tapa para bandeja 200×150×40", { L: 200, W: 150, H: 40 }]];
+async function seedStarter() {
+  if (!ST.tpl.length) ST.tpl = await api("/api/box/templates");
+  for (const [tp, name, pr] of STARTER) { const r = await jpost("/api/box/generate", { template: tp, params: pr, name }); await jpost("/api/boxes", { name, template: tp, params: r.params, paths: r.paths }); }
+  localStorage.setItem("nestbox2.seeded", "1");
+}
+$("cSeed").onclick = async () => { try { $("cSeed").disabled = true; await seedStarter(); } catch (e) { toast(e.message, true); } $("cSeed").disabled = false; renderCatalog(); };
+const _openCatalog = openCatalog;
+openCatalog = async function () {
+  $("mBoxes").classList.add("on");
+  try { const n = (await api("/api/boxes")).length; if (!n && !localStorage.getItem("nestbox2.seeded")) { $("cGrid").innerHTML = `<div class="hint" style="padding:20px">${esc(t("seeding"))}</div>`; await seedStarter(); } } catch (e) { toast(e.message, true); }
+  await renderCatalog(true);
+};
+
+/* wording of the result per tool */
+const KUP0 = { en: I18N.en.k_up, es: I18N.es.k_up };
+const _applyFocus = applyFocus;
+applyFocus = function () {
+  const m = state.mode;
+  I18N.en.k_up = m === "labels" ? "Labels per sheet" : m === "parts" ? "Parts per board" : KUP0.en;
+  I18N.es.k_up = m === "labels" ? "Etiquetas por pliego" : m === "parts" ? "Piezas por tablero" : KUP0.es;
+  _applyFocus();
+};

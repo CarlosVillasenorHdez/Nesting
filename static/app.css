@@ -193,7 +193,7 @@ body[data-mode=carton] #shapeBar{display:none}
 .plantbl{margin-top:8px}
 
 /* ---- v0.5 home / designer / catalogue / editor */
-body[data-mode=design] #side>:not(#modeSeg):not(#cardDesigner){display:none!important}
+body[data-mode=design] #side>:not(#modeSeg):not(#toolHead):not(#cardDesigner){display:none!important}
 body:not([data-mode=design]) #cardDesigner{display:none}
 body[data-mode=design] #dsel,body[data-mode=design] #exports,body[data-mode=design] #tabSheet{display:none!important}
 body[data-mode=design] .stage .results{display:none!important}
@@ -230,3 +230,9 @@ body[data-mode=design] .stage .results{display:none!important}
 .hfoot .lang{display:flex}
 @media(max-width:820px){.htiles{grid-template-columns:1fr 1fr}#home h1{font-size:26px}}
 @media(max-width:520px){.htiles{grid-template-columns:1fr}}
+
+#modeSeg{display:none!important}
+#toolHead{display:flex;align-items:center;gap:10px;padding:2px 2px 8px}
+#toolHead .thn b{font-size:15px;color:#101828}
+body[data-mode=labels] #tab3d,body[data-mode=parts] #tab3d,body[data-mode=labels] #tgPanels,body[data-mode=parts] #tgPanels{display:none!important}
+body[data-mode=labels] #shapeBar{display:flex!important}

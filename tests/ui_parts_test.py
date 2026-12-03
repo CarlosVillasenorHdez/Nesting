@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     pg.add_init_script("localStorage.setItem('nestbox2.seen','1');localStorage.setItem('nestbox2.skiphome','1')")
     pg.goto(BASE); pg.wait_for_timeout(500)
-    pg.click('#modeSeg button[data-m="parts"]')
+    pg.evaluate("setMode('parts',true)")
     assert pg.input_value("#sheet_w") == "1220"
     for k in ["rect", "rrect", "circle"]:
         pg.click(f'#shapeBar button[data-k="{k}"]')
@@ -45,6 +45,6 @@ with sync_playwright() as p:
     print("plan:", pg.inner_text(".plantbl").replace("\n", " ")[:250])
     pg.screenshot(path=f"{OUT}/3_plan.png")
     # labels mode
-    pg.click('#modeSeg button[data-m="labels"]'); assert pg.input_value("#sheet_w") == "320"
-    pg.click('#modeSeg button[data-m="carton"]')
+    pg.evaluate("setMode('labels',true)"); assert pg.input_value("#sheet_w") == "320"
+    pg.evaluate("setMode('carton',true)")
     print("ERRORS:", errs); sys.exit(1 if errs else 0)

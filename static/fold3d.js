@@ -1,33 +1,38 @@
 import * as THREE from "three";
 import { OrbitControls } from "/static/vendor/three/OrbitControls.js";
+import { RoomEnvironment } from "/static/vendor/three/RoomEnvironment.js";
 
 /* 3D folding view. Input: model from /api/dielines/{id}/fold (panels, hinges, steps, glue, grooves). */
-const ROLE_COL = { root: "#7aa7ff", body: "#8ab4f8", glue: "#ffb454", dust: "#b6e08a", close: "#6bc5d6", tuck: "#d6a8f0", none: "#cfd6e0" };
-const INSIDE = "#efe7d6";
+const ROLE_COL = { root: "#8fb4ff", body: "#a9c4f7", glue: "#ffc078", dust: "#c3e6a1", close: "#8fd3df", tuck: "#dcbbf2", none: "#e3e8ef" };
+const PLAIN = "#f6f7f9", INSIDE = "#e6d8b8", EDGE = "#cbb88f";
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const ease = t => t * t * (3 - 2 * t);
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 let renderer, scene, camera, controls, world, el, ro, raf = 0, ready = false;
+let follow = true, tgtC = new THREE.Vector3(), key = null;
 let M = null, opt = { thickness: 0.6, colour: true, grooves: true, glueGlow: true }, groups = [], meshes = [], progress = 0, anim = null, spanned = 1;
 const cb = { step: () => {}, pick: () => {}, size: () => {} };
 
 function init(container) {
   if (ready && el === container) return;
   el = container;
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: true });
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.92; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;outline:none";
   el.appendChild(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
   camera.up.set(0, 1, 0);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c0cc, 0.9));
-  const d1 = new THREE.DirectionalLight(0xffffff, 1.0); d1.position.set(300, -400, 600); scene.add(d1);
-  const d2 = new THREE.DirectionalLight(0xffffff, 0.45); d2.position.set(-400, 300, -500); scene.add(d2);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd7dce6, 0.35));
+  key = new THREE.DirectionalLight(0xffffff, 1.1); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.6; key.shadow.radius = 4;
+  scene.add(key, key.target);
   world = new THREE.Group(); scene.add(world);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
   controls.addEventListener("change", draw);
+  controls.addEventListener("start", () => { follow = false; });
   let down = null;
   renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener("pointerup", e => {
@@ -88,21 +93,22 @@ function setModel(model, options, keep) {
     const shape = new THREE.Shape(p.poly.map(([x, y]) => new THREE.Vector2(x - o[0], y - o[1])));
     (p.holes || []).forEach(h => shape.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x - o[0], y - o[1])))));
     const geo = new THREE.ShapeGeometry(shape);
-    const col = opt.colour ? (p.role === "glue" ? ROLE_COL.glue : ROLE_COL[p.role] || ROLE_COL.none) : "#f1f3f7";
-    const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, side: THREE.FrontSide, roughness: .85, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-    const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: INSIDE, side: THREE.BackSide, roughness: .95, metalness: 0 }));
+    const col = opt.colour ? (ROLE_COL[p.role] || ROLE_COL.none) : PLAIN;
+    const front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, side: THREE.FrontSide, roughness: .62, metalness: 0, envMapIntensity: .9 }));
+    const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: INSIDE, side: THREE.BackSide, roughness: .9, metalness: 0, envMapIntensity: .7 }));
     back.position.z = -t; front.userData.pid = p.id; meshes.push(front);
+    [front, back].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
     body.add(front, back);
     const pts = p.poly.map(([x, y]) => new THREE.Vector3(x - o[0], y - o[1], 0.03));
-    body.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x1c2430 })));
+    body.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3b4658, transparent: true, opacity: .75 })));
     // side wall (thin) to give thickness
     const wall = [];
     for (let i = 0; i < p.poly.length - 1; i++) { const [x1, y1] = p.poly[i], [x2, y2] = p.poly[i + 1]; wall.push(x1 - o[0], y1 - o[1], 0, x2 - o[0], y2 - o[1], 0, x2 - o[0], y2 - o[1], -t, x1 - o[0], y1 - o[1], 0, x2 - o[0], y2 - o[1], -t, x1 - o[0], y1 - o[1], -t); }
     const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(wall, 3)); wg.computeVertexNormals();
-    body.add(new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: "#d8cbb0", side: THREE.DoubleSide, roughness: 1 })));
+    body.add(new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: EDGE, side: THREE.DoubleSide, roughness: 1 })));
     if (p.role === "glue" && opt.glueGlow) {
-      const gl = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: .55, side: THREE.FrontSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-      gl.position.z = 0.04; body.add(gl);
+      const gl = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: .55, side: THREE.FrontSide, depthWrite: false }));
+      gl.position.z = 0.05; body.add(gl);
     }
     if (opt.grooves) {
       const lp = [];
@@ -127,18 +133,35 @@ function apply(p) {
   const S = Math.max(1, M.steps.length);
   M.panels.forEach((pn, k) => {
     if (!pn.hinge || pn.step === null || pn.step === undefined) return;
-    const t = clamp(progress * S - pn.step, 0, 1), th = ease(t) * Math.PI / 2;
+    const t = clamp(progress * S - pn.step, 0, 1), th = pn.flat ? 0 : ease(t) * Math.PI / 2;
     groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), th);
   });
+  world.rotation.x = opt.orient ? ease(clamp(progress * 1.0, 0, 1)) * Math.PI / 2 : 0;
   const si = Math.min(S - 1, Math.floor(progress * S - 1e-9));
   cb.step(M.steps[Math.max(0, si)] ? M.steps[Math.max(0, si)].key : null, Math.max(0, si), S, progress);
+  if (follow) frame(anim ? .35 : 1);
   draw();
+}
+function frame(k) {
+  if (!ready || !M || !M.panels.length) return;
+  world.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(world); if (bb.isEmpty()) return;
+  const c = bb.getCenter(new THREE.Vector3()), sph = bb.getBoundingSphere(new THREE.Sphere());
+  const fov = camera.fov * Math.PI / 180, fh = Math.min(fov, 2 * Math.atan(Math.tan(fov / 2) * camera.aspect));
+  const dist = sph.radius / Math.sin(fh / 2) * 1.4;
+  const dir = camera.position.clone().sub(controls.target); if (dir.lengthSq() < 1e-6) dir.set(.6, .55, .9); dir.normalize();
+  const tg = controls.target.clone().lerp(c, k), d0 = camera.position.distanceTo(controls.target), d1 = d0 + (dist - d0) * k;
+  controls.target.copy(tg); camera.position.copy(tg).addScaledVector(dir, d1); camera.near = Math.max(1, d1 * 0.02); camera.far = d1 * 20 + 5000; camera.updateProjectionMatrix();
+  const L = Math.max(150, sph.radius * 2.4);
+  key.position.copy(c).add(new THREE.Vector3(.5, .9, 1.1).normalize().multiplyScalar(L * 1.5)); key.target.position.copy(c);
+  const sc = key.shadow.camera; sc.left = -L; sc.right = L; sc.top = L; sc.bottom = -L; sc.near = 1; sc.far = L * 4; sc.updateProjectionMatrix();
+  controls.update();
 }
 function measure() {
   if (!M || !M.panels.length) return;
   const keep = progress; const S = M.steps.length;
   // full fold, bbox of body (without flaps hanging out is fine: tucked)
-  M.panels.forEach((pn, k) => { if (pn.hinge) groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), Math.PI / 2); });
+  M.panels.forEach((pn, k) => { if (pn.hinge) groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), pn.flat ? 0 : Math.PI / 2); });
   world.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(world), s = new THREE.Vector3(); b.getSize(s);
   cb.size([s.x, s.y, s.z]);
@@ -146,12 +169,10 @@ function measure() {
 }
 function view(name) {
   if (!ready) return;
-  const d = spanned * 2.1, tz = -spanned * 0.22;
-  controls.target.set(0, 0, tz);
-  const v = { iso: [0.62, -0.72, 0.85], front: [0, 0, 1], back: [0, 0, -1], top: [0, 0.01, 1.0], side: [1, 0, 0.0001] }[name] || [0.62, -0.72, 0.85];
-  if (name === "top") { camera.position.set(0, spanned * 1.4, tz + 0.01); }
-  else camera.position.set(v[0] * d, v[1] * d, tz + v[2] * d);
-  controls.update(); drawNow();
+  follow = true;
+  const v = { iso: [0.6, 0.55, 0.9], front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0.001], side: [1, 0, 0.0001], under: [0.5, -0.8, 0.9] }[name] || [0.6, 0.55, 0.9];
+  camera.position.copy(controls.target).add(new THREE.Vector3(...v).normalize().multiplyScalar(spanned * 2.2));
+  frame(1); drawNow();
 }
 function setProgress(p) { stop(); apply(p); }
 function stop() { if (anim) { cancelAnimationFrame(anim.id); anim = null; } }
@@ -165,6 +186,6 @@ function animateTo(target, secs, done) {
 }
 function snapshot() { drawNow(); return renderer.domElement.toDataURL("image/png"); }
 
-window.Fold3D = { init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
+window.Fold3D = { opt, init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
   setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim };
 window.dispatchEvent(new Event("fold3d-ready"));
