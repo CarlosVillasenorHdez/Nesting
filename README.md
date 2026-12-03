@@ -160,3 +160,8 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 
 - **Corrección:** en cajas con poca altura (H pequeña) el plegado confundía la fila de cuerpo con la columna de tapas y marcaba la tapa/lengüeta como "solapa de pegado" (todo el 3D salía mal). Ahora la fila de cuerpo se elige por número de solapas articuladas a ella (cierres y aletas) además del área. Prueba: `tests/fold_shallow_test.py`.
 - El diseñador tiene selector **Solapa de pegado** (auto / ninguna / Pn) que re-pliega al instante y se conserva al enviar al nesting. Prueba: `tests/ui_glue_test.py`.
+
+## v0.8.5 — Tolerancias según la escala del suaje
+
+- Un suaje dibujado a mayor escala (p. ej. un PDF en puntos al que se le pone «mm» en Unidades del archivo, 154×198 mm → 436×562 mm) perdía solapas de cierre y paneles porque las tolerancias del plegado eran absolutas. Ahora escalan con el tamaño del suaje (plegado y detección de trazos sueltos). Pruebas: `tests/fold_shallow_test.py` (escala) y `tests/strays_test.py`.
+- Nota: los PDF vienen en puntos; la unidad correcta es `pt`.

@@ -37,8 +37,15 @@ def _lines_of(g):
     return [x for x in getattr(g, "geoms", []) if x.geom_type == "LineString"]
 
 
+def _scale(cut_sil):
+    """Tolerances are tuned for ~250 mm dies; a die drawn at a bigger scale (units guessed wrong, large cartons) needs proportionally looser ones."""
+    x0, y0, x1, y1 = cut_sil.bounds
+    return max(1.0, math.hypot(x1 - x0, y1 - y0) / 250.0)
+
+
 def build_panels(cut_sil, crease_paths, ext=0.7):
     """Faces of (outer contour + crease lines). Returns (faces, crease_union)."""
+    K = _scale(cut_sil); ext = ext * K
     lines = []
     for pg in _polys(cut_sil):
         lines.append(pg.exterior)
@@ -65,13 +72,13 @@ def build_panels(cut_sil, crease_paths, ext=0.7):
                     continue
                 ux, uy = (P[0] - Q[0]) / L, (P[1] - Q[1]) / L
                 e = ext
-                if others.distance(Point(P)) > 0.8:  # free end (e.g. tuck crease ending at a notch): reach the contour
-                    ray = LineString([P, (P[0] + ux * 8.0, P[1] + uy * 8.0)])
+                if others.distance(Point(P)) > 0.8 * K:  # free end (e.g. tuck crease ending at a notch): reach the contour
+                    ray = LineString([P, (P[0] + ux * 8.0 * K, P[1] + uy * 8.0 * K)])
                     hit = ray.intersection(bound)
                     if not hit.is_empty:
                         pts_h = [h for h in (list(hit.geoms) if hasattr(hit, "geoms") else [hit]) if h.geom_type == "Point"]
                         if pts_h:
-                            e = min(h.distance(Point(P)) for h in pts_h) + 0.3
+                            e = min(h.distance(Point(P)) for h in pts_h) + 0.3 * K
                 nx, ny = P[0] + ux * e, P[1] + uy * e
                 if end == 0:
                     pts[0] = (nx, ny)
@@ -82,9 +89,9 @@ def build_panels(cut_sil, crease_paths, ext=0.7):
     net = unary_union(lines + cl)
     faces = []
     for f in polygonize(net):
-        if f.area < 3.0:
+        if f.area < 3.0 * K * K:
             continue
-        if cut_sil.buffer(0.3).contains(f.representative_point()):
+        if cut_sil.buffer(0.3 * K).contains(f.representative_point()):
             faces.append(f.buffer(0))
     return faces, crease_union
 
@@ -100,7 +107,8 @@ def analyse(cut_sil, crease_paths, glue="auto"):
     faces.sort(key=lambda f: (round(-f.centroid.y / bh), f.centroid.x))
     n = len(faces)
     tree = STRtree(faces)
-    cbuf = cu.buffer(0.8) if not cu.is_empty else None
+    K = _scale(cut_sil)
+    cbuf = cu.buffer(0.8 * K) if not cu.is_empty else None
     hinges = {}  # (i,j) -> dict
     for i, fi in enumerate(faces):
         for j in tree.query(fi.buffer(0.2)):
@@ -108,10 +116,10 @@ def analyse(cut_sil, crease_paths, glue="auto"):
             if j <= i:
                 continue
             sh = fi.boundary.intersection(faces[j].boundary)
-            if sh.is_empty or sh.length < 1.0 or cbuf is None:
+            if sh.is_empty or sh.length < 1.0 * K or cbuf is None:
                 continue
             ln = sh.intersection(cbuf).length
-            if ln < 0.6 * sh.length or ln < 1.0:
+            if ln < 0.6 * sh.length or ln < 1.0 * K:
                 continue
             segs = _lines_of(sh)
             pts = np.array([c for s in segs for c in s.coords]) if segs else None

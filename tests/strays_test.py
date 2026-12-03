@@ -25,3 +25,9 @@ assert abs(cl["dieline"]["size_mm"][0] - base["dieline"]["size_mm"][0]) < 1 and 
 # a clean die and a die with a window stay untouched
 assert c.post(f"/api/dielines/{base['dieline']['id']}/clean").json()["removed"] == 0
 print("STRAYS OK")
+# same die at a bigger scale (units set wrong) must not be flagged
+import os
+r = c.post("/api/upload", files={"file": ("Test_Nesting.pdf", open(os.path.join(os.path.dirname(__file__), "samples", "Test_Nesting.pdf"), "rb"))}).json()
+assert r["strays"] == 0
+assert c.post(f"/api/dielines/{r['id']}/units", json={"unit": "mm"}).json()["strays"] == 0
+print("STRAYS SCALE OK")

@@ -300,6 +300,8 @@ def find_strays(d, tol: float = 0.6):
     lines and tick marks drawn in the cut colour) and islands away from the main die (rulers, colour bars, legends).
     Conservative: if the pruning would remove a large share of the cut length (outline with gaps), nothing is flagged."""
     mp = d.mm_paths()
+    allp = np.vstack([m[0] for m in mp]) if mp else np.zeros((1, 2))
+    tol = tol * max(1.0, float(np.hypot(*(allp.max(axis=0) - allp.min(axis=0)))) / 250.0)   # drawn at a bigger scale -> looser tolerance
     act = [i for i, (_p, _c, k) in enumerate(mp) if d.groups[k].role in ("cut", "crease", "perf", "groove")]
     cut = [i for i in act if d.groups[mp[i][2]].role == "cut"]
     if len(cut) < 2:
