@@ -411,6 +411,39 @@ def box_pdf(name, paths, meta):
     c.drawCentredString((X(x0) + X(x1)) / 2, yy + 1.8 * mm, f"{w:.1f} mm")
     xx = X(x1) + 7 * mm; c.line(xx, Y(y0), xx, Y(y1)); c.line(xx - 1.5 * mm, Y(y0), xx + 1.5 * mm, Y(y0)); c.line(xx - 1.5 * mm, Y(y1), xx + 1.5 * mm, Y(y1))
     c.saveState(); c.translate(xx + 3 * mm, (Y(y0) + Y(y1)) / 2); c.rotate(90); c.drawCentredString(0, 0, f"{h:.1f} mm"); c.restoreState()
+    # panel / flap dimension chains (automatic): vertical creases -> widths across the top, horizontal creases / straight perforations -> heights on the left
+    def _axis(role, vertical, minfrac):
+        vals = []
+        for pa in paths:
+            if pa.get("g") != role or pa.get("closed"):
+                continue
+            q = pa["pts"]
+            for a, b in zip(q[:-1], q[1:]):
+                if vertical and abs(a[0] - b[0]) < 0.01 and abs(a[1] - b[1]) >= minfrac * h:
+                    vals.append(round(a[0], 2))
+                if not vertical and abs(a[1] - b[1]) < 0.01 and abs(a[0] - b[0]) >= minfrac * w:
+                    vals.append(round(a[1], 2))
+        return vals
+    def _uniq(v):
+        out = []
+        for x in sorted(v):
+            if not out or x - out[-1] > 0.05:
+                out.append(x)
+        return out
+    c.setFont("Helvetica", 6.5)
+    xsd = _uniq([x0, x1] + _axis("crease", True, 0.2))
+    ty = Y(y1) + 6 * mm
+    for a, b in zip(xsd[:-1], xsd[1:]):
+        c.line(X(a), ty, X(b), ty); c.line(X(a), ty - 1.3 * mm, X(a), ty + 1.3 * mm); c.line(X(b), ty - 1.3 * mm, X(b), ty + 1.3 * mm)
+        if (b - a) * sc >= 8:
+            c.drawCentredString((X(a) + X(b)) / 2, ty + 1.5 * mm, f"{b - a:.1f}")
+    ysd = _uniq([y0, y1] + _axis("crease", False, 0.2) + _axis("perf", False, 0.2))
+    lx0 = X(x0) - 6 * mm
+    for a, b in zip(ysd[:-1], ysd[1:]):
+        c.line(lx0, Y(a), lx0, Y(b)); c.line(lx0 - 1.3 * mm, Y(a), lx0 + 1.3 * mm, Y(a)); c.line(lx0 - 1.3 * mm, Y(b), lx0 + 1.3 * mm, Y(b))
+        if (b - a) * sc >= 8:
+            c.saveState(); c.translate(lx0 - 1.8 * mm, (Y(a) + Y(b)) / 2); c.rotate(90); c.drawCentredString(0, 0, f"{b - a:.1f}"); c.restoreState()
+    c.setFont("Helvetica", 7)
     # title block
     c.setLineWidth(0.4); c.rect(10 * mm, 8 * mm, (PW - 20) * mm, 31 * mm)
     c.setFont("Helvetica-Bold", 12); c.drawString(14 * mm, 33 * mm, (name or "box")[:60])

@@ -207,3 +207,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 - Si el navegador restaura valores equivocados (p. ej. margen izquierdo = alto del pliego) y el área útil queda imposible, se restablecen a 10 mm al abrir y se avisa; si se escriben a mano, aparece un aviso con botón **Restablecer márgenes**.
 - Los campos del formulario llevan `autocomplete="off"` para que el navegador no los rellene por su cuenta.
+
+## v0.8.12 — Cotas automáticas en el PDF del diseñador
+- El PDF de la caja ahora incluye cotas de cada panel y solapa (cadena superior) y de las alturas de pliegues y perforados rectos (cadena izquierda), además de las medidas totales.
