@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import exporters as ex
-from .geometry import ROLES, UNIT_MM, build_silhouette
+import numpy as np
+from .geometry import ROLES, UNIT_MM, build_silhouette, find_strays
 from . import boxes, fold as fold_mod, jobplan, remnants, stock, vision, verify as vfy
 from .shapes import make_shape
 from shapely.geometry import Polygon
@@ -52,6 +53,10 @@ def _path_d(pts, closed):
 
 def _dieline_json(d):
     mp = d.mm_paths()
+    try:
+        stray = set(find_strays(d))
+    except Exception:
+        stray = set()
     by_group = {k: [] for k in d.groups}
     for pts, closed, k in mp:
         by_group[k].append(_path_d(pts, closed))
@@ -64,6 +69,8 @@ def _dieline_json(d):
         "unit_guess": d.unit_guess,
         "size_mm": [round(w, 2), round(h, 2)],
         "warnings": d.warnings,
+        "strays": len(stray),
+        "stray_d": " ".join(_path_d(mp[i][0], mp[i][1]) for i in sorted(stray)),
         "groups": [
             {"key": g.key, "label": g.label, "color": g.color, "dashed": g.dashed, "role": g.role,
              "count": g.count, "length_mm": round(g.length * d.unit_mm, 1), "kind": g.kind, "locked": g.locked,
@@ -98,6 +105,22 @@ async def upload(file: UploadFile = File(...)):
 
 class UnitReq(BaseModel):
     unit: Literal["mm", "cm", "m", "in", "pt", "px"]
+
+
+@app.post("/api/dielines/{did}/clean")
+def clean_dieline(did: str):
+    """Remove stray elements (rulers, marks, dimension lines drawn in cut colour) so size, nesting and the 3D fold use only the carton."""
+    d = _get_dieline(did)
+    drop = set(find_strays(d))
+    if not drop:
+        return {"removed": 0, "dieline": _dieline_json(d)}
+    d.paths = [p for i, p in enumerate(d.paths) if i not in drop]
+    for g in d.groups.values():
+        ps = [p for p in d.paths if p.group == g.key]
+        g.count = len(ps)
+        g.length = float(sum(np.hypot(*np.diff(np.vstack([p.pts, p.pts[:1]]) if p.closed else p.pts, axis=0).T).sum() for p in ps))
+    d.groups = {k: g for k, g in d.groups.items() if g.count > 0}
+    return {"removed": len(drop), "dieline": _dieline_json(d)}
 
 
 @app.post("/api/dielines/{did}/units")
@@ -154,7 +177,8 @@ def _fold_model(d, roles, glue, grooves=None):
     for k, r in roles.items():
         if k in d.groups and r in ROLES:
             d.groups[k].role = r
-    mp = d.mm_paths()
+    stray = set(find_strays(d))
+    mp = [m for i, m in enumerate(d.mm_paths()) if i not in stray]
     cut = [(p, c) for p, c, k in mp if d.groups[k].role == "cut"]
     if not cut:
         raise HTTPException(400, "no cut group")

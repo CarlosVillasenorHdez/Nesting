@@ -77,3 +77,45 @@ function paintEdBtn() {
 function MODS_HAS_DESIGN() { return ((window.NESTBOX || {}).modules || []).includes("design"); }
 const _renderSM = render; render = function () { _renderSM.apply(this, arguments); paintEdBtn(); };
 const _setTabSM = setTab; setTab = function () { const r = _setTabSM.apply(this, arguments); paintEdBtn(); return r; };
+
+/* ---- stray elements (rulers, tick marks, dimension lines in cut colour) */
+Object.assign(I18N.en, { sy_warn: "stray lines found outside the carton (marks, rulers, dimension lines). They distort the size, the nesting and the 3D fold. They are dashed orange in the Dieline view.", sy_btn: "Remove stray lines", sy_done: "Stray lines removed" });
+Object.assign(I18N.es, { sy_warn: "trazos sueltos fuera de la caja (marcas, reglas, líneas de cota). Distorsionan el tamaño, el nesting y el 3D. Se ven en naranja punteado en la vista Suaje.", sy_btn: "Quitar trazos sueltos", sy_done: "Trazos sueltos eliminados" });
+const _afterDesignsSY = afterDesigns;
+afterDesigns = function () {
+  _afterDesignsSY();
+  document.querySelectorAll(".dcard[data-i]:not([data-shape])").forEach(card => {
+    const i = +card.dataset.i, d = state.designs[i]; if (!d || !d.die || !d.die.strays || card.querySelector("[data-clean]")) return;
+    const anchor = card.querySelector("[data-view]"); if (!anchor) return;
+    card.insertAdjacentHTML("afterbegin", `<div class="warn" data-clean-box>⚠ <b>${d.die.strays}</b> ${esc(t("sy_warn"))} <button class="btn sm" data-clean style="margin-left:6px">${esc(t("sy_btn"))}</button></div>`);
+    card.querySelector("[data-clean]").onclick = async () => {
+      try {
+        const keep = Object.fromEntries(d.die.groups.map(g => [g.key, g.role]));
+        const r = await api(`/api/dielines/${d.die.id}/clean`, { method: "POST" }); const nd = r.dieline;
+        nd.groups.forEach(g => { if (keep[g.key]) g.role = keep[g.key]; }); nd.unit_guess = false; d.die = nd; d.fold = null; d.foldKey = "";
+        state.layout = null; state.stale = false; snapCache.key = ""; state.views.die.init = false; state.views.sheet.init = false;
+        renderDesigns(); renderDSel(); renderResults(); renderInfo(); updateGoHint(); setExports(); if (state.tab === "die") { fit(); } else render(); ensureFold(i, true); toast(t("sy_done") + " (" + r.removed + ")");
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+};
+
+/* ---- 3D closing diagnostics: tell the engineer WHY a die may not close */
+Object.assign(I18N.en, {
+  fw_irregular: "Body panel(s) {0} are not rectangular: a crease may be missing (a flap fused with the panel) or a stray line is part of the cut.",
+  fw_unreached: "Panel(s) {0} are not connected to the rest through any crease, so they stay flat in 3D. Check the crease lines.",
+  fw_no_hinges: "No crease lines found between panels. Check that the crease group is set to Crease.", fw_no_panels: "Could not find panels. Check the cut and crease groups."
+});
+Object.assign(I18N.es, {
+  fw_irregular: "El/los panel(es) de cuerpo {0} no son rectangulares: puede faltar un hendido (una solapa fusionada con el panel) o una línea suelta forma parte del corte.",
+  fw_unreached: "El/los panel(es) {0} no están conectados al resto por ningún hendido, por eso quedan planos en 3D. Revisa las líneas de hendido.",
+  fw_no_hinges: "No se encontraron hendidos entre paneles. Revisa que el grupo de hendido esté como Hendido.", fw_no_panels: "No se pudieron encontrar paneles. Revisa los grupos de corte y hendido."
+});
+const _renderH3SY = renderH3;
+renderH3 = function () {
+  _renderH3SY();
+  const d = state.designs[state.dieIdx], f = d && d.fold, e = $("h3info"); if (!f || !f.warnings || !e) return;
+  const msgs = f.warnings.map(w => { const [k, a] = String(w).split(":"); const m = I18N[lang] && I18N[lang]["fw_" + k]; return m ? m.replace("{0}", a || "") : null; }).filter(Boolean);
+  if (d.die && d.die.strays) msgs.unshift(t("sy_warn"));
+  if (msgs.length) e.insertAdjacentHTML("beforeend", msgs.map(m => `<div class="warn" style="margin-top:6px">⚠ ${esc(m)}</div>`).join(""));
+};

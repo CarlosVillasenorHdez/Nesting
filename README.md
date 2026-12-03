@@ -148,3 +148,10 @@ tests/             sample dielines, engine_test.py, fold_test.py, ui_test.py, ui
 - **Editar líneas** directo en la vista *Suaje* (abre el editor vectorial). En la herramienta Borrar, **Shift+clic** borra el trazo completo (marcas, reglas, líneas sobrantes).
 - **Unidades:** al cambiar pt/mm/cm… se recalculan los paneles (antes quedaban con la escala vieja y se veían desfasados).
 - Pruebas: `tests/ui_sets_test.py`.
+
+## v0.8.3 — Trazos sueltos y diagnóstico del cerrado 3D
+
+- Detecta trazos que no son de la caja (reglas, barras de color, líneas de cota y marcas dibujadas en color de corte): líneas de corte abiertas con un extremo libre e islas lejos del suaje. Se marcan en naranja punteado en la vista Suaje, la tarjeta muestra el aviso con **Quitar trazos sueltos** (`POST /api/dielines/{id}/clean`).
+- El plegado 3D ya ignora esos trazos, de modo que no contaminan los paneles.
+- El panel 3D muestra avisos: paneles de cuerpo no rectangulares (posible hendido faltante) y paneles sin conexión.
+- Pruebas: `tests/strays_test.py`.

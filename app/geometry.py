@@ -292,3 +292,78 @@ def infer_roles(d):
             g.kind = "mixed"
             if nested and not g.locked and g.role == "cut" and outside < 0.1:
                 g.role = "crease"
+
+
+# --------------------------------------------------------------------------- stray elements (rulers, marks, dimension lines)
+def find_strays(d, tol: float = 0.6):
+    """Indices of paths that are not part of the carton: dangling cut lines (open chains with a free end, e.g. dimension
+    lines and tick marks drawn in the cut colour) and islands away from the main die (rulers, colour bars, legends).
+    Conservative: if the pruning would remove a large share of the cut length (outline with gaps), nothing is flagged."""
+    mp = d.mm_paths()
+    act = [i for i, (_p, _c, k) in enumerate(mp) if d.groups[k].role in ("cut", "crease", "perf", "groove")]
+    cut = [i for i in act if d.groups[mp[i][2]].role == "cut"]
+    if len(cut) < 2:
+        return []
+    line = {i: LineString(mp[i][0]) for i in act if len(mp[i][0]) >= 2}
+    ln = {i: line[i].length for i in line}
+    alive = set(i for i in cut if i in line)
+    total = sum(ln[i] for i in alive) or 1.0
+
+    def touches(pt, i):
+        P = shapely.Point(pt)
+        return any(j != i and line[j].distance(P) <= tol for j in act if j in line and (j in alive or j not in cut))
+    pruned = []
+    for _ in range(30):
+        drop = []
+        for i in sorted(alive):
+            pts, closed, _k = mp[i]
+            if closed or len(pts) < 2:
+                continue
+            e0, e1 = tuple(pts[0]), tuple(pts[-1])
+            if not touches(e0, i) or not touches(e1, i):
+                drop.append(i)
+        if not drop:
+            break
+        alive -= set(drop); pruned += drop
+    if sum(ln[i] for i in pruned) > 0.4 * total:
+        return []
+    out = set(pruned)
+    keep = [i for i in alive]
+    if len(keep) < 2:
+        return sorted(out)
+    # islands: connected components of the surviving cut lines; the biggest one is the die
+    comps, seen = [], set()
+    for s0 in keep:
+        if s0 in seen:
+            continue
+        comp, st = [], [s0]; seen.add(s0)
+        while st:
+            a = st.pop(); comp.append(a)
+            for b in keep:
+                if b not in seen and line[a].distance(line[b]) <= tol:
+                    seen.add(b); st.append(b)
+        comps.append(comp)
+    if len(comps) > 1:
+        def bb(c):
+            g = unary_union([line[i] for i in c]); x0, y0, x1, y1 = g.bounds
+            return (x1 - x0) * (y1 - y0)
+        main = max(comps, key=bb)
+        try:
+            msil, _w = build_silhouette([(mp[i][0], mp[i][1]) for i in main])
+            region = msil.buffer(0.5)
+        except Exception:
+            region = unary_union([line[i] for i in main]).convex_hull.buffer(0.5)
+        for c in comps:
+            if c is main:
+                continue
+            if not unary_union([line[i] for i in c]).within(region):
+                out.update(c)
+    # creases/perfs that belong to a stray island (touch it and are far from the main die)
+    if out:
+        main_region = region if len(comps) > 1 else None
+        for i in act:
+            if i in out or i in cut:
+                continue
+            if any(line[i].distance(line[j]) <= tol for j in out if j in line) and (main_region is None or not line[i].within(main_region)):
+                out.add(i)
+    return sorted(out)

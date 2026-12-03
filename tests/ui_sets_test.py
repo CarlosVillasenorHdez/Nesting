@@ -32,4 +32,16 @@ with sync_playwright() as p:
     box = pg.evaluate("(()=>{const p=ST.box.paths[0].pts[0];return [sx(p[0]),sy(p[1])]})()"); r = pg.evaluate("document.querySelector('#cw svg').getBoundingClientRect().toJSON()")
     pg.keyboard.down("Shift"); pg.mouse.click(r["x"] + box[0] + 0.0, r["y"] + box[1]); pg.keyboard.up("Shift"); pg.wait_for_timeout(500)
     n1 = pg.evaluate("ST.box.paths.length"); print("paths", n0, "->", n1); assert n1 == n0 - 1, (n0, n1)
-    pg.screenshot(path=f"{OUT}/sets2.png"); assert not errs, errs; print("UI SETS OK")
+    pg.screenshot(path=f"{OUT}/sets2.png"); print("UI SETS OK")
+    # stray lines: register a die with junk through the API and load it as a design
+    pg.evaluate("endEdit(); setMode(\"carton\", true)"); pg.wait_for_timeout(400)
+    pg.evaluate("""(async()=>{
+      const paths=await (await fetch('/api/dielines/'+state.designs[0].die.id+'/paths')).json();
+      paths.push({g:'cut',closed:true,pts:[[0,500],[300,500],[300,515],[0,515]]},{g:'cut',closed:false,pts:[[-20,0],[-20,200]]},{g:'cut',closed:false,pts:[[-20,0],[0,0]]},{g:'cut',closed:false,pts:[[-20,200],[0,200]]});
+      const r=await (await fetch('/api/box/from_paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'junk',paths})})).json();
+      state.designs.push(mkDesign(r.dieline)); state.layout=null; renderDesigns(); renderDSel();
+    })()""")
+    pg.wait_for_selector("[data-clean]", timeout=8000); print("stray warning:", pg.inner_text("[data-clean-box]")[:60])
+    h0 = pg.evaluate("state.designs.at(-1).die.size_mm"); pg.click("[data-clean]"); pg.wait_for_function("!document.querySelector('[data-clean]')", timeout=8000)
+    h1 = pg.evaluate("state.designs.at(-1).die.size_mm"); print("size", h0, "->", h1); assert h1[1] < h0[1]
+    assert not errs, errs; print("UI STRAYS OK")

@@ -556,6 +556,7 @@ function defsFor(i, des, layout) {
       s += `<path d="${g.d}" fill="none" stroke="${c}" stroke-width="${w}" ${st[1] ? `stroke-dasharray="${st[1]}"` : ""} ${dim ? 'opacity=".18"' : ""} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
     });
   }
+  if (des.die.stray_d && state.tab === "die") s += `<path d="${des.die.stray_d}" fill="none" stroke="#f59f00" stroke-width="2.4" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
   const gen = layout ? (layout.grooves && layout.grooves[i]) : groovesD(des);
   if (gen) s += `<path d="${gen}" fill="none" stroke="${ROLE_STYLE.groove[0]}" stroke-width="1.1" vector-effect="non-scaling-stroke"/>`;
   return s + "</g>";

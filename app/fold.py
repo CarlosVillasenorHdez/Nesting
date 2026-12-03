@@ -268,6 +268,12 @@ def analyse(cut_sil, crease_paths, glue="auto"):
     if flat:  # crash-lock: the big bottom flaps overlap each other, stack them
         for i, k in enumerate(sorted(k for k in range(n) if role.get(k) == "close")):
             panels[k]["offset"] = 1 + 2 * (i % 2)
+    odd = [f"P{k + 1}" for k in range(n) if role.get(k) in ("root", "body") and faces[k].minimum_rotated_rectangle.area > 0 and faces[k].area / faces[k].minimum_rotated_rectangle.area < 0.93]
+    if odd:
+        warnings.append("irregular:" + ",".join(odd))
+    lost = [f"P{k + 1}" for k in range(n) if k not in parent]
+    if lost:
+        warnings = [w for w in warnings if w != "unreached"] + ["unreached:" + ",".join(lost)]
     return {"panels": panels, "steps": steps, "root": root, "glue": glue_id, "glue_candidates": cands, "body_angle": round(dom, 1),
             "warnings": warnings, "bbox": [round(v, 3) for v in cut_sil.bounds]}
 
