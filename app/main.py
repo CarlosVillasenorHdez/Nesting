@@ -438,6 +438,36 @@ def grain_compare(req: NestReq):
     return {"rows": rows, "best": None if tie else best["key"], "tie": tie, "grain_set": grain_set, "sheet": [req.sheet_w, req.sheet_h]}
 
 
+class PlanInfo(BaseModel):
+    client: str = Field("", max_length=120)
+    product: str = Field("", max_length=160)
+    job: str = Field("", max_length=60)
+    die_no: str = Field("", max_length=60)
+    maker: str = Field("", max_length=120)
+    material: str = Field("", max_length=160)
+    tol: str = Field("± 0.2 mm", max_length=40)
+    drawn: str = Field("", max_length=40)
+    checked: str = Field("", max_length=40)
+    approved: str = Field("", max_length=40)
+    rev: str = Field("A", max_length=10)
+    date: str = Field("", max_length=20)
+    dims: str = Field("", max_length=160)
+    notes: str = Field("", max_length=1200)
+    lang: Literal["es", "en"] = "es"
+
+
+@app.post("/api/layouts/{lid}/plan")
+def layout_plan(lid: str, info: PlanInfo):
+    """Die-maker drawing: sheet layout, positions table and carton details with true dimensions + filled title block."""
+    from . import plan as plan_mod
+    L = LAYOUTS.get(lid)
+    if L is None:
+        raise HTTPException(404, "Layout not found (the server may have restarted). Calculate the nesting again.")
+    data = plan_mod.die_plan_pdf(L, info.model_dump(), info.lang)
+    name = _safe((info.product or L.name or "plano") + "_plano_suaje")
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
+
+
 class JobPlanReq(NestReq):
     spoilage_pct: float = Field(0, ge=0, le=100)
     setup_sheets: int = Field(0, ge=0, le=100000)
@@ -926,7 +956,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.8.16"
+APP_VERSION = "0.9.0"
 
 
 @app.get("/api/health")

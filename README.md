@@ -223,3 +223,12 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.8.16 — Autorreparación de «Dieline not found»
 - La página conserva el archivo original de cada suaje cargado; si el servidor lo olvidó (reinicio, otro proceso), lo vuelve a subir sola y repite la operación una vez, sin mostrar el error. Prueba: `tests/ui_heal_test.py`.
+
+## v0.9.0 — Plano para el fabricante de suajes
+- Botón **Plano p/ suajero** (barra de exportación, tras calcular): pide los datos del cliente (cliente y producto obligatorios; OT, no. de suaje, fabricante, material y calibre, medidas del producto, tolerancia, dibujó/revisó/aprobó, revisión, notas) y genera un **PDF A3** con cuadro de información formal:
+  1. Disposición en el pliego (cotas del pliego, márgenes, fibra del pliego y de cada caja, simbología, notas y datos).
+  2. Tabla de posiciones de cada caja (X, Y, tamaño y giro).
+  3. Una hoja de detalle por caja a escala estándar (1:1, 1:2…) con **cotas reales**: ancho de cada panel y de la pestaña de pegado, alturas de solapas, lengüetas y línea de rasgado, y medidas totales.
+- Los datos se recuerdan para el siguiente plano. Idioma español o inglés.
+- La vista **Suaje** de la pantalla ahora también muestra esas cotas reales (paneles, pestaña de pegado, solapas).
+- Endpoint `POST /api/layouts/{id}/plan`. Pruebas: `tests/ui_plan_test.py`.

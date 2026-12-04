@@ -720,6 +720,32 @@ function renderSheet() {
   if (window.remnantsSvg) o += remnantsSvg();
   gOv.innerHTML = o;
 }
+function dieLevels(d, roles, vertical, minLen) {   // axis-aligned segment coordinates (x for vertical, y for horizontal) from the SVG path strings
+  const out = [];
+  d.die.groups.forEach(g => {
+    if (!roles.includes(g.role)) return;
+    (g.d.match(/M[^M]*/g) || []).forEach(sp => {
+      const n = (sp.match(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi) || []).map(Number), q = []; for (let i = 0; i + 1 < n.length; i += 2) q.push([n[i], n[i + 1]]);
+      if (/Z/i.test(sp) && q.length) q.push(q[0]);
+      for (let i = 0; i + 1 < q.length; i++) { const a = q[i], b = q[i + 1];
+        if (vertical && Math.abs(a[0] - b[0]) < .01 && Math.abs(a[1] - b[1]) >= minLen) out.push(a[0]);
+        if (!vertical && Math.abs(a[1] - b[1]) < .01 && Math.abs(a[0] - b[0]) >= minLen) out.push(a[1]); }
+    });
+  });
+  return out;
+}
+function levelsU(v) { const o = []; [...v].sort((a, b) => a - b).forEach(x => { if (!o.length || x - o[o.length - 1] > .15) o.push(x); }); return o; }
+function trueDims(d, cut, v) {   // real carton dimensions: panels / glue flap across the top and bottom, flap and tear-line heights on both sides
+  const w = cut[2] - cut[0], h = cut[3] - cut[1], c = "#344054";
+  const xt = levelsU([cut[0], cut[2], ...dieLevels(d, ["crease"], true, .2 * h)]), xb = levelsU([cut[0], cut[2], ...dieLevels(d, ["cut", "crease"], true, 4)]);
+  const yl = levelsU([cut[1], cut[3], ...dieLevels(d, ["crease", "perf"], false, .2 * w)]), yr = levelsU([cut[1], cut[3], ...dieLevels(d, ["cut"], false, 4)]);
+  let o = "";
+  const H_ = (lv, y, ext, off) => { for (let i = 0; i + 1 < lv.length; i++) { const a = lv[i], b = lv[i + 1], lab = (b - a) * v.s >= 11 ? fmt(b - a) : ""; o += dimH(sx(a), sx(b), y, lab, c, off, ext); } };
+  const V_ = (lv, x, ext, off, anc) => { for (let i = 0; i + 1 < lv.length; i++) { const a = lv[i], b = lv[i + 1], lab = (b - a) * v.s >= 16 ? fmt(b - a) : ""; o += dimV(sy(b), sy(a), x, lab, c, off, ext, anc); } };
+  H_(xt, sy(cut[3]) - 12, sy(cut[3]), -4); H_(xb, sy(cut[1]) + 12, sy(cut[1]), 12);
+  V_(yl, sx(cut[0]) - 12, sx(cut[0]), -5, "end"); V_(yr, sx(cut[2]) + 12, sx(cut[2]), 6, "start");
+  return o;
+}
 function renderDie() {
   const i = state.dieIdx, d = state.designs[i]; if (!d) return;
   const v = V(); let bg = `<defs><pattern id="gr" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#dfe5ee" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="#f7f9fc"/><rect width="100%" height="100%" fill="url(#gr)"/>`;
@@ -728,10 +754,11 @@ function renderDie() {
   let o = ""; const cut = dieBBox(d, ["cut"]), all = dieBBox(d, ["cut", "bleed"]);
   if (state.tog.dims && cut) {
     o += `<rect x="${sx(cut[0])}" y="${sy(cut[3])}" width="${(cut[2] - cut[0]) * v.s}" height="${(cut[3] - cut[1]) * v.s}" fill="none" stroke="#e60000" stroke-opacity=".35" stroke-dasharray="4 3"/>`;
-    o += dimH(sx(cut[0]), sx(cut[2]), sy(cut[1]) + 26, `${t("cut_size")} ${fmt(cut[2] - cut[0])} mm`, "#b42318", -5, sy(cut[1]));
-    o += dimV(sy(cut[3]), sy(cut[1]), sx(cut[2]) + 28, `${fmt(cut[3] - cut[1])} mm`, "#b42318", 6, sx(cut[2]), "start");
+    try { o += trueDims(d, cut, v); } catch (e) { /* dimensions are an aid, never block the view */ }
+    o += dimH(sx(cut[0]), sx(cut[2]), sy(cut[1]) + 40, `${t("cut_size")} ${fmt(cut[2] - cut[0])} mm`, "#b42318", -5, sy(cut[1]));
+    o += dimV(sy(cut[3]), sy(cut[1]), sx(cut[2]) + 44, `${fmt(cut[3] - cut[1])} mm`, "#b42318", 6, sx(cut[2]), "start");
     if (all && (Math.abs(all[2] - all[0] - (cut[2] - cut[0])) > .3 || Math.abs(all[3] - all[1] - (cut[3] - cut[1])) > .3)) {
-      o += dimH(sx(all[0]), sx(all[2]), sy(all[3]) - 26, `${t("bleed_size")} ${fmt(all[2] - all[0])} mm`, "#2f9e44", -5, sy(all[3]));
+      o += dimH(sx(all[0]), sx(all[2]), sy(all[3]) - 28, `${t("bleed_size")} ${fmt(all[2] - all[0])} mm`, "#2f9e44", -5, sy(all[3]));
       o += dimV(sy(all[3]), sy(all[1]), sx(all[0]) - 28, `${fmt(all[3] - all[1])} mm`, "#2f9e44", -6, sx(all[0]));
     }
   }
