@@ -217,3 +217,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 ## v0.8.14 — ¿Qué fibra de pliego conviene comprar?
 - Botón **Comparar fibra del pliego** (bajo «Fibra del pliego»): con la fibra que debe tener cada caja, calcula el mismo trabajo con pliego de **fibra larga**, **fibra corta** y, como referencia, **sin regla de fibra**. Muestra cajas por pliego, aprovechamiento, pliegos y cartón por 1000, recomienda el sentido a comprar y permite «Usar este pliego» (recalcula).
 - Endpoint `POST /api/grain_compare`. Prueba: `tests/ui_grainsel_test.py`.
+
+## v0.8.15 — Comparar fibra: explica cómo decide y pide la fibra de la caja
+- Si aún no se indicó la fibra de la caja, la ventana ya no muestra una tabla con tres columnas iguales: pide elegir **Vertical ↕ / Horizontal ↔** y recalcula. Añade la explicación de cómo se decide el mejor sentido.

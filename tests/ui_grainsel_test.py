@@ -10,10 +10,9 @@ with sync_playwright() as p:
     pg.set_input_files("#file", F); pg.wait_for_selector(".dcard")
     pg.fill("#sheet_w", "750"); pg.fill("#sheet_h", "530"); pg.fill("#left", "5"); pg.fill("#right", "5")
     pg.select_option("#effort", "fast")
-    pg.click("#gsBtn"); pg.wait_for_selector("#gsTable", timeout=90000)
-    print("no-grain msg:", pg.locator("#gsBody .warn").count() > 0)
-    pg.click("#gsClose")
-    pg.click(".cgbig button[data-k='y']"); pg.click("#gsBtn"); pg.wait_for_selector("#gsTable tr:nth-child(2) td", timeout=90000)
+    pg.click("#gsBtn")
+    pg.wait_for_selector("#gsBody [data-gspick]", timeout=90000); assert pg.locator("#gsTable").count() == 0
+    pg.click("#gsBody [data-gspick='y']"); pg.wait_for_selector("#gsTable tr:nth-child(2) td", timeout=90000); assert pg.evaluate("state.designs[0].carton_grain") == "y"
     print(pg.locator("#gsBody").inner_text()[:600]); pg.screenshot(path=f"{OUT}/gs.png")
     if pg.locator("[data-gsuse].pri").count():
         pg.click("[data-gsuse].pri"); pg.wait_for_selector("#results .kpi", timeout=90000); print("applied sgrain", pg.evaluate("state.sgrain"), "up", pg.evaluate("state.layout.stats.cartons_per_sheet"))
