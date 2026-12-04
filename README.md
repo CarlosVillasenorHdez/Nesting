@@ -213,3 +213,7 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.8.13 — Los suajes cargados sobreviven a un reinicio del servidor
 - Cada suaje cargado o generado se guarda también en `data/cache/dielines` (últimos 300) y se recupera solo si el servidor se reinició con la página abierta; ya no sale «Dieline not found» en ese caso. Los resultados de nesting ya calculados sí se pierden al reiniciar: basta con pulsar *Calcular nesting* otra vez.
+
+## v0.8.14 — ¿Qué fibra de pliego conviene comprar?
+- Botón **Comparar fibra del pliego** (bajo «Fibra del pliego»): con la fibra que debe tener cada caja, calcula el mismo trabajo con pliego de **fibra larga**, **fibra corta** y, como referencia, **sin regla de fibra**. Muestra cajas por pliego, aprovechamiento, pliegos y cartón por 1000, recomienda el sentido a comprar y permite «Usar este pliego» (recalcula).
+- Endpoint `POST /api/grain_compare`. Prueba: `tests/ui_grainsel_test.py`.

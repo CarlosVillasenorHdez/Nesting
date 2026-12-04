@@ -412,6 +412,32 @@ def run_nest(req: NestReq):
     return resp
 
 
+@app.post("/api/grain_compare")
+def grain_compare(req: NestReq):
+    """Same job on a sheet with the fibre along the width, along the height, and (reference) with no grain rule."""
+    spec = SheetSpec(req.sheet_w, req.sheet_h, req.gripper, req.tail, req.left, req.right, req.bar, req.bar_edge)
+    ux0, uy0, ux1, uy1 = spec.usable()
+    if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
+        raise HTTPException(400, "The margins leave no usable area on the sheet.")
+    blocked = _blocked_polys(req.blocked)
+    effort = "normal" if req.effort == "thorough" else req.effort
+    rows = []
+    for key in ("w", "h", "any"):
+        parts, ldesigns, notes, gen = _build_parts(req.designs)
+        opts = NestOptions(gap=req.gap, sheet_grain=key, mode=req.mode, effort=effort, center=req.center,
+                           resolution=req.resolution, rot_step=req.rot_step, blocked=blocked, blocked_clear=req.blocked_clear)
+        L, _s, resp = _layout(parts, ldesigns, notes, gen, spec, opts, req.price_per_m2, req.profile, req.sheet_label, blocked)
+        st = resp["stats"]
+        rows.append({"key": key, "layout_id": resp["layout_id"], "up": st["cartons_per_sheet"], "per_design": [d["count"] for d in st["designs"]],
+                     "usable_pct": st["usable_utilisation_pct"], "sheet_pct": st["sheet_utilisation_pct"], "rotations": st["rotations"],
+                     "sheets_per_1000": st.get("sheets_per_1000"), "board_cost_per_1000": st.get("board_cost_per_1000")})
+    ruled = [r for r in rows if r["key"] != "any"]
+    best = max(ruled, key=lambda r: (r["up"], r["usable_pct"]))
+    tie = len({r["up"] for r in ruled}) == 1
+    grain_set = any(d.carton_grain != "any" and d.rot_mode in ("grain",) for d in req.designs)
+    return {"rows": rows, "best": None if tie else best["key"], "tie": tie, "grain_set": grain_set, "sheet": [req.sheet_w, req.sheet_h]}
+
+
 class JobPlanReq(NestReq):
     spoilage_pct: float = Field(0, ge=0, le=100)
     setup_sheets: int = Field(0, ge=0, le=100000)
@@ -900,7 +926,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.8.13"
+APP_VERSION = "0.8.14"
 
 
 @app.get("/api/health")
