@@ -210,3 +210,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.8.12 — Cotas automáticas en el PDF del diseñador
 - El PDF de la caja ahora incluye cotas de cada panel y solapa (cadena superior) y de las alturas de pliegues y perforados rectos (cadena izquierda), además de las medidas totales.
+
+## v0.8.13 — Los suajes cargados sobreviven a un reinicio del servidor
+- Cada suaje cargado o generado se guarda también en `data/cache/dielines` (últimos 300) y se recupera solo si el servidor se reinició con la página abierta; ya no sale «Dieline not found» en ese caso. Los resultados de nesting ya calculados sí se pierden al reiniciar: basta con pulsar *Calcular nesting* otra vez.

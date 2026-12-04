@@ -41,7 +41,40 @@ class LRU(OrderedDict):
             self.popitem(last=False)
 
 
-DIELINES = LRU(40)
+import pickle as _pickle
+_DL_DIR = os.path.join(boxes.DATA, "cache", "dielines")
+
+
+def _persist(d):
+    """Keep a copy on disk so a server restart does not lose the dielines the open page still refers to."""
+    try:
+        os.makedirs(_DL_DIR, exist_ok=True)
+        with open(os.path.join(_DL_DIR, d.id + ".pkl"), "wb") as f:
+            _pickle.dump(d, f)
+        files = sorted((os.path.join(_DL_DIR, x) for x in os.listdir(_DL_DIR)), key=os.path.getmtime)
+        for old in files[:-300]:
+            os.remove(old)
+    except Exception:
+        pass
+
+
+def _load_persisted(did):
+    if not re.fullmatch(r"[0-9a-f]{6,32}", did or ""):
+        return None
+    try:
+        with open(os.path.join(_DL_DIR, did + ".pkl"), "rb") as f:
+            return _pickle.load(f)
+    except Exception:
+        return None
+
+
+class DielineStore(LRU):
+    def put(self, k, v):
+        super().put(k, v)
+        _persist(v)
+
+
+DIELINES = DielineStore(40)
 LAYOUTS = LRU(100)
 
 
@@ -83,6 +116,10 @@ def _dieline_json(d):
 def _get_dieline(did):
     d = DIELINES.get(did)
     if d is None:
+        d = _load_persisted(did)
+        if d is not None:
+            DIELINES.put(d.id, d)
+    if d is None:
         raise HTTPException(404, "Dieline not found (the server may have restarted). Upload the file again.")
     return d
 
@@ -115,6 +152,7 @@ def clean_dieline(did: str):
     if not drop:
         return {"removed": 0, "dieline": _dieline_json(d)}
     d.paths = [p for i, p in enumerate(d.paths) if i not in drop]
+    _persist(d)
     for g in d.groups.values():
         ps = [p for p in d.paths if p.group == g.key]
         g.count = len(ps)
@@ -127,6 +165,7 @@ def clean_dieline(did: str):
 def set_units(did: str, req: UnitReq):
     d = _get_dieline(did)
     d.unit_mm = UNIT_MM[req.unit]
+    _persist(d)
     return _dieline_json(d)
 
 
@@ -861,7 +900,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.8.12"
+APP_VERSION = "0.8.13"
 
 
 @app.get("/api/health")
