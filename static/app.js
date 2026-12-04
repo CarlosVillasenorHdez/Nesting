@@ -299,7 +299,7 @@ async function addFiles(files) {
     toast(t("uploading") + " " + f.name);
     try {
       const fd = new FormData(); fd.append("file", f);
-      const die = await api("/api/upload", { method: "POST", body: fd });
+      const die = await api("/api/upload", { method: "POST", body: fd }); (window.NB_FILES = window.NB_FILES || {})[die.id] = f;
       state.designs.push(mkDesign(die));
       state.layout = null; state.sel = -1; state.stale = false; snapCache.key = "";
       state.dieIdx = state.designs.length - 1; state.views.die.init = false; state.views.sheet.init = false; ensureFold(state.dieIdx);

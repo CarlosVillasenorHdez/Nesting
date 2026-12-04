@@ -220,3 +220,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.8.15 — Comparar fibra: explica cómo decide y pide la fibra de la caja
 - Si aún no se indicó la fibra de la caja, la ventana ya no muestra una tabla con tres columnas iguales: pide elegir **Vertical ↕ / Horizontal ↔** y recalcula. Añade la explicación de cómo se decide el mejor sentido.
+
+## v0.8.16 — Autorreparación de «Dieline not found»
+- La página conserva el archivo original de cada suaje cargado; si el servidor lo olvidó (reinicio, otro proceso), lo vuelve a subir sola y repite la operación una vez, sin mostrar el error. Prueba: `tests/ui_heal_test.py`.
