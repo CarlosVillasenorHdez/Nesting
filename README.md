@@ -232,3 +232,11 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - Los datos se recuerdan para el siguiente plano. Idioma español o inglés.
 - La vista **Suaje** de la pantalla ahora también muestra esas cotas reales (paneles, pestaña de pegado, solapas).
 - Endpoint `POST /api/layouts/{id}/plan`. Pruebas: `tests/ui_plan_test.py`.
+
+## v0.9.1 — el suaje ya no se pierde ni se dibuja encimado
+
+- **Causa del empalme (suaje B sobre A / piezas fuera de la hoja):** al auto‑recuperar un suaje perdido, la página volvía a subir el archivo pero conservaba el dibujo viejo (otras unidades / limpieza), así que lo dibujado no coincidía con lo que el servidor había calculado. Ahora la recuperación **repite la unidad y la limpieza** y además, tras cada cálculo, la página **compara lo dibujado contra la geometría del servidor** y recarga el suaje si no coincide.
+- **Sesión persistente (`static/session.js`):** los suajes, roles, unidades, sentido de fibra, cantidades y modos de giro se guardan en el navegador y se restauran al recargar la página; los archivos originales se guardan en IndexedDB.
+- **Recuperación automática en todos los casos:** cualquier `fetch` que reciba «Dieline not found» (cambio de hoja, unidades, exportar, 3D, reinicio del servidor, caché borrada) re‑crea el suaje desde el archivo guardado y repite la petición. El ingeniero no tiene que borrar ni volver a cargar nada.
+- **Servidor:** `GET /api/dielines/{id}`; los *layouts* también se guardan en disco (`data/cache/layouts`), así que PDF/DXF/plano siguen funcionando tras reiniciar el servidor; `clean` ahora guarda la copia ya limpia.
+- Prueba nueva: `tests/ui_session_test.py` (recarga, reinicio, caché borrada, pérdida con la página abierta, export tras reinicio).

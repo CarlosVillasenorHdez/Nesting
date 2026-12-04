@@ -55,24 +55,3 @@
   document.addEventListener("click", () => setTimeout(check, 0)); check();
   const b0 = bad(); if (b0) { ["gripper", "tail", "left", "right"].forEach(k => $(k).value = 10); try { if (typeof toast === "function") toast(es() ? "Los márgenes guardados eran inválidos; se restablecieron a 10 mm." : "Saved margins were invalid; reset to 10 mm."); } catch (e) { } if (typeof inputChanged === "function") inputChanged(); check(); }
 })();
-
-/* ---------- self-healing: if the server lost a dieline (restart / another worker), re-upload the original file and retry once ---------- */
-(function () {
-  const _api = api;
-  api = async function (url, opt) {
-    try { return await _api(url, opt); }
-    catch (e) {
-      if (!/Dieline not found/i.test(e.message || "") || !window.NB_FILES || (opt && opt._retried)) throw e;
-      const map = {};
-      for (const d of (state.designs || [])) {
-        const id = d.die && d.die.id, f = id && window.NB_FILES[id]; if (!f || map[id]) continue;
-        try { const fd = new FormData(); fd.append("file", f); const nd = await _api("/api/upload", { method: "POST", body: fd }); map[id] = nd.id; window.NB_FILES[nd.id] = f; } catch (e2) { /* give up on this one */ }
-      }
-      const ids = Object.keys(map); if (!ids.length) throw e;
-      state.designs.forEach(d => { if (d.die && map[d.die.id]) d.die.id = map[d.die.id]; });
-      let u = url, o = Object.assign({}, opt || {}, { _retried: true });
-      ids.forEach(k => { u = u.split(k).join(map[k]); if (typeof o.body === "string") o.body = o.body.split(k).join(map[k]); });
-      return _api(u, o);
-    }
-  };
-})();

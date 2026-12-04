@@ -74,8 +74,38 @@ class DielineStore(LRU):
         _persist(v)
 
 
+_LY_DIR = os.path.join(boxes.DATA, "cache", "layouts")
+
+
+class LayoutStore(LRU):
+    """Layouts also live on disk, so exports/plan/verify keep working after a server restart."""
+
+    def put(self, k, v):
+        super().put(k, v)
+        try:
+            os.makedirs(_LY_DIR, exist_ok=True)
+            with open(os.path.join(_LY_DIR, k + ".pkl"), "wb") as f:
+                _pickle.dump(v, f)
+            files = sorted((os.path.join(_LY_DIR, x) for x in os.listdir(_LY_DIR)), key=os.path.getmtime)
+            for old in files[:-200]:
+                os.remove(old)
+        except Exception:
+            pass
+
+    def get(self, k, default=None):
+        v = super().get(k)
+        if v is None and re.fullmatch(r"[0-9a-f]{6,32}", k or ""):
+            try:
+                with open(os.path.join(_LY_DIR, k + ".pkl"), "rb") as f:
+                    v = _pickle.load(f)
+                super().put(k, v)
+            except Exception:
+                v = None
+        return v if v is not None else default
+
+
 DIELINES = DielineStore(40)
-LAYOUTS = LRU(100)
+LAYOUTS = LayoutStore(100)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -144,6 +174,12 @@ class UnitReq(BaseModel):
     unit: Literal["mm", "cm", "m", "in", "pt", "px"]
 
 
+@app.get("/api/dielines/{did}")
+def get_dieline(did: str):
+    """Same JSON the upload returned (used to restore the session after a page reload)."""
+    return _dieline_json(_get_dieline(did))
+
+
 @app.post("/api/dielines/{did}/clean")
 def clean_dieline(did: str):
     """Remove stray elements (rulers, marks, dimension lines drawn in cut colour) so size, nesting and the 3D fold use only the carton."""
@@ -152,12 +188,12 @@ def clean_dieline(did: str):
     if not drop:
         return {"removed": 0, "dieline": _dieline_json(d)}
     d.paths = [p for i, p in enumerate(d.paths) if i not in drop]
-    _persist(d)
     for g in d.groups.values():
         ps = [p for p in d.paths if p.group == g.key]
         g.count = len(ps)
         g.length = float(sum(np.hypot(*np.diff(np.vstack([p.pts, p.pts[:1]]) if p.closed else p.pts, axis=0).T).sum() for p in ps))
     d.groups = {k: g for k, g in d.groups.items() if g.count > 0}
+    _persist(d)
     return {"removed": len(drop), "dieline": _dieline_json(d)}
 
 
@@ -956,7 +992,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.9.1"
 
 
 @app.get("/api/health")
