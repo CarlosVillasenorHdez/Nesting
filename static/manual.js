@@ -6,7 +6,7 @@ Object.assign(I18N.es, {
   mn_btn: "✋ Acomodar a mano", mn_hint: "Arrastra una caja para moverla · flechas = 1 mm (Shift 10, Alt 0.1) · R gira 90° · D copia · Supr quita · Ctrl+Z deshace",
   mn_undo: "Deshacer", mn_rot: "Girar 90°", mn_dup: "Copiar", mn_del: "Quitar", mn_ok: "✔ Sin colisiones", mn_busy: "revisando…",
   mn_col: "colisión(es)", mn_out: "fuera del área útil", mn_tight: "con separación menor a la mínima", mn_blk: "en zona bloqueada",
-  mn_off_plan: "El acomodo manual no está disponible en el plan de varios pliegos; cálculo por pliego individual sí.", mn_none: "Primero calcula el nesting.", mn_snap: "Imán", mn_add: "Añadir caja:",
+  mn_off_plan: "El acomodo manual no está disponible en el plan de varios pliegos; cálculo por pliego individual sí.", mn_none: "Primero calcula el nesting.", mn_snap: "Imán", mn_nosel: "", mn_add: "Añadir caja:",
 });
 Object.assign(I18N.en, {
   mn_btn: "✋ Arrange by hand", mn_hint: "Drag a carton to move it · arrows = 1 mm (Shift 10, Alt 0.1) · R rotates 90° · D copies · Del removes · Ctrl+Z undoes",
@@ -47,7 +47,7 @@ Object.assign(I18N.en, {
       if (my !== MN.seq || L() !== lay) return;
       r.placements.forEach((q, i) => { const p = lay.placements[i]; if (p) { p.bbox = q.bbox; p.nn = q.nn; } });
       MN.flags = r;
-      if (commit) { lay.layout_id = r.layout_id; lay.stats = r.stats; lay.notes = r.notes; lay.method = "manual"; try { renderResults(); setExports(); } catch (e) { /* ignore */ } }
+      if (commit) { lay.layout_id = r.layout_id; lay.stats = r.stats; lay.notes = r.notes; lay.method = "manual"; try { if (window.afterNest) await afterNest(lay); renderResults(); setExports(); } catch (e) { /* ignore */ } }
     } catch (e) { if (my === MN.seq) toast(e.message, true); }
     paint(); try { renderInfo(); } catch (e) { /* ignore */ } render();
   }
@@ -86,7 +86,7 @@ Object.assign(I18N.en, {
   }
   function del() { if (state.sel < 0) return; push(); L().placements.splice(state.sel, 1); state.sel = -1; afterEdit(); }
   function move(dx, dy, p) { p = p || sel(); if (!p) return; p.tx += dx; p.ty += dy; refresh(p); }
-  function afterEdit() { sepFix(); MN.flags = null; paint(); try { renderInfo(); } catch (e) { /* ignore */ } render(); soon(true, 250); }
+  function afterEdit() { sepFix(); state.remn = []; MN.flags = null; paint(); try { renderInfo(); } catch (e) { /* ignore */ } render(); soon(true, 250); }
 
   /* ---------- pointer: drag a carton ---------- */
   function snapMove(p, ox, oy, dx, dy, free) {
@@ -115,7 +115,7 @@ Object.assign(I18N.en, {
     const r = svgEl.getBoundingClientRect(), p = L().placements[d.i]; if (!p) return;
     const dx = wx(e.clientX - r.left) - d.wx, dy = wy(e.clientY - r.top) - d.wy;
     if (!d.moved && Math.hypot(dx, dy) * V().s < 3) return;
-    if (!d.moved) { d.moved = true; push(); }
+    if (!d.moved) { d.moved = true; push(); state.remn = []; }
     snapMove(p, d.ox, d.oy, dx, dy, e.altKey); refresh(p); state.cursor = [e.clientX - r.left, e.clientY - r.top];
     $("coords").textContent = `x ${wx(e.clientX - r.left).toFixed(1)} · y ${wy(e.clientY - r.top).toFixed(1)} mm`;
     scheduleRender(); clearTimeout(MN.tc); MN.tc = setTimeout(() => check(false), 90);
@@ -168,18 +168,32 @@ Object.assign(I18N.en, {
   }
   /* start a layout by hand (no automatic nesting): the pieces are where the preview shows them */
   window.mnStart = async function () {
-    const items = window.previewItems ? previewItems() : []; if (!items.length || state.busy) return;
+    if (state.busy || !state.designs.length) return;
     for (const d of state.designs) if (!d.die.groups.some(g => g.role === "cut")) { toast("“" + d.die.name + "”: " + t("no_cut"), true); return; }
-    const body = {
-      designs: state.designs.map(designBody), sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
-      gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: "fast", center: false, resolution: 0, price_per_m2: num("price"),
-      placements: items.map(it => ({ design: it.i, rot: 0, tx: it.x, ty: it.y }))
-    };
-    Object.assign(body, window.extraBody ? extraBody() : {});
+    const sep = SM.sep && state.designs.length > 1;
+    const mk = (designs, placements) => Object.assign({
+      designs, sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
+      gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: "fast", center: false, resolution: 0, price_per_m2: num("price"), placements
+    }, window.extraBody ? extraBody() : {});
+    const post = async b => api("/api/nest_manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
     try {
-      const res = await api("/api/nest_manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      res.spec = spec(); res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = state.designs.map(d => d.die.name);
-      res.method = "manual"; SM.list = null; state.plan = null; if (window.afterNest) afterNest(res);
+      let out = [], res;
+      if (sep) {   /* every carton gets its own sheet, each one starting with one piece */
+        for (let i = 0; i < state.designs.length; i++) {
+          const it = previewItems(String(i))[0], b = mk([designBody(state.designs[i])], [{ design: 0, rot: 0, tx: it.x, ty: it.y }]), r = await post(b);
+          r.spec = spec(); r.sgrain = b.sheet_grain; r.gap = b.gap; r.names = [state.designs[i].die.name]; r.sepIdx = i; r.method = "manual";
+          const one = r.stats.designs[0] || {}; r.placements.forEach(pl => { pl.design = i; });
+          r.outlines = state.designs.map((_, k) => k === i ? r.outlines[0] : ""); r.grooves = state.designs.map((_, k) => k === i ? (r.grooves || [])[0] || "" : "");
+          r.stats.designs = state.designs.map((dd, k) => k === i ? Object.assign({}, one, { index: i, letter: LET[i] }) : { index: k, name: dd.die.name, letter: LET[k], count: 0, net_area_mm2: 0, bbox_mm: [0, 0], quantity: dd.quantity || 0 });
+          out.push(r);
+        }
+        res = out[Math.min(+PV.sel || 0, out.length - 1)]; SM.list = out;
+      } else {
+        const items = previewItems(); if (!items.length) return;
+        const b = mk(state.designs.map(designBody), items.map(it => ({ design: it.i, rot: 0, tx: it.x, ty: it.y })));
+        res = await post(b); res.spec = spec(); res.sgrain = b.sheet_grain; res.gap = b.gap; res.names = state.designs.map(d => d.die.name); res.method = "manual"; SM.list = null;
+      }
+      state.plan = null; if (window.afterNest) await afterNest(res);
       state.layout = res; state.stale = false; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false; $("stale").style.display = "none";
       renderResults(); renderInfo(); setExports(); setTab("sheet"); render(); MN.on = true; MN.hist = []; check(false); requestAnimationFrame(fit);
     } catch (e) { toast(e.message, true); }
@@ -194,7 +208,11 @@ Object.assign(I18N.en, {
   /* ---------- overlay: paint the pieces that have a problem ---------- */
   const _render = render;
   render = function () {
-    if (MN.L !== state.layout) { MN.L = state.layout; MN.hist = []; MN.flags = null; MN.raw = {}; if (!state.layout) MN.on = false; }
+    if (MN.L !== state.layout) {
+      MN.L = state.layout; MN.hist = []; MN.flags = null; MN.raw = {}; if (!state.layout) MN.on = false;
+      if (state.layout && MN.on) setTimeout(() => check(false), 0);
+      if (state.layout && typeof SM !== "undefined" && SM.list && SM.list.includes(state.layout) && window.afterNest) setTimeout(() => afterNest(state.layout), 0);
+    }
     const r = _render.apply(this, arguments); paint();
     if (MN.on && state.tab === "sheet" && state.layout && MN.flags && MN.flags.flags) {
       const Ly = state.layout; let w = "";
