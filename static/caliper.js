@@ -40,3 +40,19 @@ const _renderH3CAL = renderH3;
 renderH3 = function () { _renderH3CAL.apply(this, arguments); const d = state.designs[state.dieIdx], e = $("h3info"); if (d && d.fold && d.fold.panels.length) e.insertAdjacentHTML("beforeend", `<div>${esc(t("cal_title"))}: <b>${esc(calText(d))}</b></div>`); };
 Object.assign(I18N.es, { gap_auto: "Separación subida de {a} a {b} mm: con menos, el sangrado de una caja invadiría a la vecina y la verificación la rechazaría." });
 Object.assign(I18N.en, { gap_auto: "Spacing raised from {a} to {b} mm: with less, one carton's bleed would reach the next one and fail verification." });
+
+/* ---- glue flap inside / outside (3D) ---- */
+Object.assign(I18N.es, { gs_lbl: "Solapa de pegado", gs_in: "Interna (por dentro)", gs_out: "Externa (por fuera)", gs_fail: "No hay espacio para dejar la solapa de pegado " });
+Object.assign(I18N.en, { gs_lbl: "Glue flap", gs_in: "Inside", gs_out: "Outside", gs_fail: "No room to place the glue flap " });
+(function () {
+  const lab = $("t3Thick").closest("label"); if (!lab || $("t3Glue")) return;
+  lab.insertAdjacentHTML("afterend", `<label class="f inl"><span id="t3GlueL"></span><select id="t3Glue"><option value="in"></option><option value="out"></option></select></label>`);
+  const paint = () => { $("t3GlueL").textContent = t("gs_lbl"); const o = $("t3Glue").options; o[0].textContent = t("gs_in"); o[1].textContent = t("gs_out"); const d = state.designs[state.dieIdx]; $("t3Glue").value = (d && d.glueSide) || "in"; };
+  $("t3Glue").onchange = e => { const d = state.designs[state.dieIdx]; if (!d) return; d.glueSide = e.target.value; f3.glueSide = d.glueSide; if (window.Fold3D && Fold3D.isReady && Fold3D.isReady() && state.tab === "3d") Fold3D.setOptions({ glueSide: f3.glueSide }); };
+  window.glueSidePaint = paint; paint();
+  const _al = applyLang; applyLang = function () { _al.apply(this, arguments); paint(); };
+})();
+const _load3DGS = load3D;
+load3D = function () { const d = state.designs[state.dieIdx]; f3.glueSide = (d && d.glueSide) || "in"; if (window.glueSidePaint) glueSidePaint(); return _load3DGS.apply(this, arguments); };
+const _renderH3GS = renderH3;
+renderH3 = function () { _renderH3GS.apply(this, arguments); };

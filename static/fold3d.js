@@ -10,8 +10,8 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 let renderer, scene, camera, controls, world, el, ro, raf = 0, ready = false;
 let follow = true, tgtC = new THREE.Vector3(), key = null;
-let M = null, opt = { thickness: 0.6, colour: true, grooves: true, glueGlow: true }, groups = [], meshes = [], progress = 0, anim = null, spanned = 1;
-const cb = { step: () => {}, pick: () => {}, size: () => {}, coll: () => {} };
+let lastGlue = null, M = null, opt = { thickness: 0.6, colour: true, grooves: true, glueGlow: true }, groups = [], meshes = [], progress = 0, anim = null, spanned = 1;
+const cb = { step: () => {}, pick: () => {}, size: () => {}, coll: () => {}, glue: () => {} };
 let offs = [], colls = [], unitOf = [], members = {};
 
 function init(container) {
@@ -137,6 +137,13 @@ function timing() {
   const S = Math.max(1, M.steps.length), ts = M.steps.findIndex(s => s.key === "tuck"), lead = M.panels.some(p => leadOf(p) > 0) ? 1 : 0;
   return { S, ts, lead, span: S - lead };
 }
+function bend(k, th) {
+  const pn = M.panels[k], g = groups[k];
+  g.quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), th);
+  /* thick board: the panel bends about its mid-plane, so the hinge shifts by (c - R·c), c = (0,0,-t/2). */
+  if (!g.userData.base) g.userData.base = g.position.clone();
+  if (opt.midplane !== false) { const c = new THREE.Vector3(0, 0, -opt.thickness / 2); g.position.copy(g.userData.base).add(c).sub(c.clone().applyQuaternion(g.quaternion)); }
+}
 function apply(p) {
   progress = clamp(p, 0, 1);
   if (!M || !M.panels.length) return;
@@ -144,10 +151,7 @@ function apply(p) {
   M.panels.forEach((pn, k) => {
     if (!pn.hinge || pn.step === null || pn.step === undefined) return;
     const ld = leadOf(pn), tw = ld ? clamp((u - (pn.step - 1 + TONGUE.from)) / TONGUE.dur, 0, 1) : clamp(u - pn.step, 0, 1), th = pn.flat ? 0 : ease(tw) * Math.PI / 2;
-    groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), th);
-    /* thick board: the panel bends about its mid-plane, so the hinge shifts by (c - R·c), c = (0,0,-t/2). Without this a 3 mm board would leave gaps / interpenetrate at every crease. */
-    const g = groups[k]; if (!g.userData.base) g.userData.base = g.position.clone();
-    if (opt.midplane !== false) { const c = new THREE.Vector3(0, 0, -opt.thickness / 2); g.position.copy(g.userData.base).add(c).sub(c.clone().applyQuaternion(g.quaternion)); }
+    bend(k, th);
     if (ld && opt.slide !== false) groups[k].children[0].position.z = -(offs[k] || 0) * opt.thickness * 1.25 * ease(clamp(tw / TONGUE.slide, 0, 1));
   });
   world.rotation.x = opt.orient ? ease(clamp(progress * 1.0, 0, 1)) * Math.PI / 2 : 0;
@@ -213,7 +217,7 @@ function findColl(slabs, epsK = 0.2) {
   return out;
 }
 const RANK = { tuck: 5, dust: 4, glue: 4, close: 2, body: 1, root: 0, none: 1 };
-function poseClosed() { M.panels.forEach((pn, k) => { if (pn.hinge) groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), pn.flat ? 0 : Math.PI / 2); }); world.rotation.x = 0; world.updateMatrixWorld(true); }
+function poseClosed() { M.panels.forEach((pn, k) => { if (pn.hinge) bend(k, pn.flat ? 0 : Math.PI / 2); }); world.rotation.x = 0; world.updateMatrixWorld(true); }
 function setOff(k, v) { offs[k] = v; groups[k].children[0].position.z = -v * opt.thickness * 1.25; groups[k].updateMatrixWorld(true); }
 function solveLayers() {
   if (!M || M.panels.length > 60) return;
@@ -236,6 +240,27 @@ function solveLayers() {
     if (!best || best.n >= cur.length) break;
     members[best.k].forEach(m => setOff(m, best.v)); sl = slabsAll(); cur = findColl(sl);
   }
+  const gi = P.findIndex(p => p.role === "glue" && p.hinge);
+  if (gi >= 0 && opt.glueSide) {
+    /* glue flap inside / outside: among the offsets that collide least, take the one on the requested side of the wall it is glued to, closest to that wall */
+    const cen = S => { const c = [0, 0, 0]; S.verts.forEach(v => { c[0] += v[0]; c[1] += v[1]; c[2] += v[2]; }); return c.map(x => x / S.verts.length); };
+    const sl0 = slabsAll(), N = sl0[gi].N, Cg = cen(sl0[gi]);
+    const bodies = P.map((p, k) => k).filter(k => (P[k].role === "body" || P[k].role === "root") && unitOf[k] !== unitOf[gi]);
+    const Cb = [0, 0, 0]; bodies.forEach(k => { const c = cen(sl0[k]); for (let i = 0; i < 3; i++) Cb[i] += c[i] / bodies.length; });
+    let W = null, wd = 1e9;
+    bodies.forEach(k => { if (Math.abs(dot3(sl0[k].N, N)) < .95) return; const d = Math.abs(dot3(N, sub3(cen(sl0[k]), Cg))); if (d < wd) { wd = d; W = k; } });
+    if (W !== null) {
+      const Cw = cen(sl0[W]), inw = Math.sign(dot3(N, sub3(Cb, Cw))) || 1, want = opt.glueSide === "out" ? -1 : 1, u = unitOf[gi], base = offs[u], rows = [];
+      for (const d of [0, 1, -1, 2, -2, 3, -3]) {
+        members[u].forEach(m => setOff(m, base + d)); const sl = slabsAll(), sc = dot3(N.map((_, i) => N[i]), sub3(cen(sl[gi]), Cw)) * inw;
+        rows.push({ d, n: findColl(sl).length, sc, ok: sc * want > 0 });
+      }
+      const minN = Math.min(...rows.map(r => r.n)), okRows = rows.filter(r => r.ok && r.n <= minN).sort((a, b) => Math.abs(a.sc) - Math.abs(b.sc));
+      const pick = okRows[0] || rows.filter(r => r.n <= minN)[0] || rows[0];
+      members[u].forEach(m => setOff(m, base + pick.d)); cur = findColl(slabsAll());
+      lastGlue = { ok: !!okRows[0], side: opt.glueSide, sc: +pick.sc.toFixed(3), d: pick.d, rows: rows.map(r => [r.d, r.n, +r.sc.toFixed(2)]) }; cb.glue && cb.glue(!!okRows[0]);
+    }
+  }
   colls = cur;
   groups.forEach(g => g.traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.userData.panel) o.material.emissive.set(0x000000); }));
   const sev = d => d > opt.thickness * 1.15, bad = new Set(), tight = new Set();
@@ -249,7 +274,7 @@ function measure() {
   if (!M || !M.panels.length) return;
   const keep = progress; const S = M.steps.length;
   // full fold, bbox of body (without flaps hanging out is fine: tucked)
-  M.panels.forEach((pn, k) => { if (pn.hinge) groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), pn.flat ? 0 : Math.PI / 2); });
+  M.panels.forEach((pn, k) => { if (pn.hinge) bend(k, pn.flat ? 0 : Math.PI / 2); });
   world.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(world), s = new THREE.Vector3(); b.getSize(s);
   cb.size([s.x, s.y, s.z]);
@@ -286,5 +311,5 @@ function sweep(n = 40) {
   apply(keep); return res;
 }
 window.Fold3D = { model: () => M, offs: () => offs, depths: () => colls.map(([a, b, d]) => [M.panels[a].name, M.panels[b].name, +d.toFixed(3)]), sweep, tune: (a, b, c) => { if (a !== undefined) TONGUE.from = a; if (b !== undefined) TONGUE.dur = b; if (c !== undefined) TONGUE.slide = c; },  collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
-  setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim };
+  setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim, glueInfo: () => lastGlue };
 window.dispatchEvent(new Event("fold3d-ready"));

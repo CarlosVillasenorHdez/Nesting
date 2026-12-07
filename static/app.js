@@ -825,7 +825,7 @@ async function enter3D() {
 function load3D() {
   if (state.tab !== "3d" || !window.Fold3D || !Fold3D.isReady()) return;
   const d = state.designs[state.dieIdx]; if (!d || !d.fold) return;
-  Fold3D.setModel(Object.assign({}, d.fold), { thickness: f3.thick, colour: f3.colour, grooves: f3.grooves }); Fold3D.resize(); renderH3();
+  Fold3D.setModel(Object.assign({}, d.fold), { thickness: f3.thick, colour: f3.colour, grooves: f3.grooves, glueSide: f3.glueSide || "in" }); Fold3D.resize(); renderH3();
 }
 function renderH3() {
   const d = state.designs[state.dieIdx], f = d && d.fold, e = $("h3info"); if (!f) return;
