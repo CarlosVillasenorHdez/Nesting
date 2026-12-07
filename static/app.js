@@ -812,7 +812,11 @@ let f3Ready = !!window.Fold3D;
 window.addEventListener("fold3d-ready", () => { f3Ready = true; if (state.tab === "3d") enter3D(); });
 const f3 = { thick: 0.6, colour: true, grooves: true, size: null, step: null };
 function leave3D() { svg.style.display = ""; $("c3d").style.display = "none"; $("hud3d").style.display = "none"; if (window.Fold3D) Fold3D.stop(); }
+/* three.js + the 3D module (~0.9 MB) are loaded the first time the 3D view is needed (or when the pointer reaches its tab), not at start-up */
+let f3Loading = null;
+function loadFold3D() { if (window.Fold3D) return Promise.resolve(); return f3Loading || (f3Loading = import("/static/fold3d.js").catch(e => { f3Loading = null; throw e; })); }
 async function enter3D() {
+  if (!window.Fold3D) loadFold3D();
   $("c3d").style.display = "block"; $("hud3d").style.display = "block"; svg.style.display = "none"; $("empty").style.display = "none"; $("legend").style.display = "none"; $("hintbar").textContent = "";
   if (!f3Ready || !window.Fold3D) { $("h3info").textContent = t("loading3d"); return; }
   Fold3D.init($("c3d"));
@@ -834,6 +838,7 @@ function renderH3() {
   e.innerHTML = `<b>${esc(d.die.name)}</b> · ${f.panels.length} ${esc(t("panels_n"))}<div class="lg">${roles.map(r => `<span><i style="background:${FOLD_COL[r] || "#ccc"}"></i>${esc(t("pr_" + r))}</span>`).join("")}</div>` +
     (f3.size ? `<div>${esc(t("t3_size"))} <b>${f3.size.map(v => fmt(v)).sort((a, b) => parseFloat(b) - parseFloat(a)).join(" × ")} mm</b></div>` : "") + `<div class="nt">${esc(t("t3_note"))}</div>`;
 }
+$("tab3d").addEventListener("pointerenter", () => { loadFold3D(); }, { once: true });
 $("p3Slider").oninput = e => Fold3D.setProgress(+e.target.value / 1000);
 $("p3Flat").onclick = () => Fold3D.animateTo(0, 1.2);
 $("p3End").onclick = () => Fold3D.animateTo(1, 1.2);

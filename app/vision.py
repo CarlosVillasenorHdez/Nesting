@@ -6,7 +6,6 @@ import math
 
 import numpy as np
 from PIL import Image, ImageOps
-from scipy import ndimage as ndi
 from shapely.geometry import MultiPoint, Polygon
 
 
@@ -18,6 +17,7 @@ def detect_defects(data: bytes, width_mm: float, height_mm: float, sensitivity=2
     sensitivity: lower = more detections (threshold = sensitivity * std of local contrast).
     mode: dark (knots, stains) | both (also unusually light areas).
     """
+    from scipy import ndimage as ndi            # lazy: the server stays light until a photo is analysed
     im = Image.open(io.BytesIO(data))
     im = ImageOps.exif_transpose(im).convert("L")
     long_side = max(im.size)

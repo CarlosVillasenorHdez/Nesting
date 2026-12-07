@@ -20,7 +20,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.signal import fftconvolve
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.ops import unary_union
@@ -243,6 +242,26 @@ def _rasterize(poly, w, h, res, ss, holes=False):
     a = np.asarray(im) > 0
     a = a.reshape(h, ss, w, ss).any(axis=(1, 3))
     return np.ascontiguousarray(a[::-1])
+
+
+_SFFT = None
+
+
+def fftconvolve(a, b, mode="full"):
+    """FFT convolution (float32 kept) on scipy.fft: same result as scipy.signal.fftconvolve for the 'full' and 'valid' modes used here, without importing
+    scipy.signal (~60 MB of memory and ~1.5 s of start-up). scipy.fft is imported on first use."""
+    global _SFFT
+    if _SFFT is None:
+        from scipy import fft as _f
+        _SFFT = _f
+    f = _SFFT
+    s1, s2 = a.shape, b.shape
+    shape = (s1[0] + s2[0] - 1, s1[1] + s2[1] - 1)
+    fs = [f.next_fast_len(n, True) for n in shape]
+    out = f.irfft2(f.rfft2(a, fs) * f.rfft2(b, fs), fs)[: shape[0], : shape[1]]
+    if mode == "valid":
+        out = out[s2[0] - 1: s1[0], s2[1] - 1: s1[1]]
+    return out.copy()
 
 
 class Free:

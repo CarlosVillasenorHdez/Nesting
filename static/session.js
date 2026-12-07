@@ -179,7 +179,7 @@
   }
   let ready = false, last = "";
   setInterval(() => {
-    if (!ready) return;
+    if (!ready || document.hidden) return;
     try {
       const j = JSON.stringify(snap()); if (j !== last) { last = j; localStorage.setItem(KEY, j); }
       const f = files(); let n = 0;

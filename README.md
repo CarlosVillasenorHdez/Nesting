@@ -309,3 +309,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Formato de papel del plano:** Carta, Doble carta (11×17 in), Oficio, A4, A3 y A2 (apaisado). El dibujo se escala para caber y la **escala del cuadro de datos es la real impresa**; el pie de página indica papel y % de impresión. Con Carta/A4 se avisa que el plano se reduce a ~66–71 % (cotas pequeñas).
 - **Tabla de posiciones** (esquina inferior izquierda de cada caja medida desde la esquina inferior izquierda del pliego: es lo que usa el suajero/operador para ubicar cada caja): ahora va **en la misma hoja del pliego** (hasta 34 cajas) o, a elección, en hoja aparte.
 - **Vista previa con zoom** (Ajustar, 100, 150, 200, 300 % y visor del navegador) y botón **Ampliar** que oculta el formulario.
+
+## v0.9.19 — menos memoria y carga más ligera (sin quitar funciones)
+- **Servidor:** arranca en ~0.3 s en lugar de ~1.8 s y ocupa **~70 MB en reposo (antes ~137 MB)**; tras un nesting ~142 MB (antes ~198 MB). Se quitó `scipy.signal` (la convolución FFT usa `scipy.fft`, mismo resultado), `scipy.ndimage` solo se carga al analizar una foto, se devuelve memoria al sistema tras cada nesting y los almacenes en memoria son más chicos (60 nestings / 30 suajes; el resto se recupera de disco o del navegador).
+- **Navegador:** compresión gzip (app.js 75 KB → 23 KB, three.js 690 KB → 173 KB), **el 3D (three.js) se carga solo al abrir esa vista**: la carga inicial baja de ~1.2 MB a ~0.1 MB y la memoria JS de 4.5 a 2.2 MB. Librerías externas con caché de un día; los guardados automáticos no corren con la pestaña oculta.
+- Mismo nesting (mismas posiciones y número de cajas) y todas las pruebas pasan.

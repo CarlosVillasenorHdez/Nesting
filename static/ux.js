@@ -52,7 +52,7 @@ const AS = { last: "", at: null };
 function draftOf() { const b = ST.box; return b && b.paths && b.paths.length ? { name: b.name, template: b.template, params: b.params, edited: !!b.edited, paths: b.paths, id: b.id || null, at: Date.now() } : null; }
 function paintAuto() { let e = document.getElementById("autoSave"); if (!e) { const h = document.getElementById("thName"); if (!h) return; h.insertAdjacentHTML("afterend", `<small id="autoSave"></small>`); e = document.getElementById("autoSave"); } e.style.display = state.mode === "design" && AS.at ? "" : "none"; if (AS.at) e.textContent = `✓ ${t("as_saved")} ${AS.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`; }
 setInterval(() => {
-  if (state.mode !== "design") return; const d = draftOf(); if (!d) return;
+  if (document.hidden || state.mode !== "design") return; const d = draftOf(); if (!d) return;
   const s = JSON.stringify({ n: d.name, t: d.template, p: d.params, e: d.edited, a: d.paths });
   if (s !== AS.last) { AS.last = s; AS.at = new Date(); lsSet(UXK.draft, d); paintAuto(); }
 }, 1500);

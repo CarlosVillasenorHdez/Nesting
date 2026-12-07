@@ -11,6 +11,7 @@ from typing import Literal
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from . import exporters as ex
@@ -27,6 +28,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(os.path.dirname(BASE), "static")
 
 app = FastAPI(title="NestBox", version="0.1.0")
+app.add_middleware(GZipMiddleware, minimum_size=900, compresslevel=5)
 
 
 class LRU(OrderedDict):
@@ -104,8 +106,8 @@ class LayoutStore(LRU):
         return v if v is not None else default
 
 
-DIELINES = DielineStore(40)
-LAYOUTS = LayoutStore(100)
+DIELINES = DielineStore(30)       # disk-backed (cache/dielines) and re-creatable from the browser snapshot, so a small memory cap is safe
+LAYOUTS = LayoutStore(60)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -530,7 +532,19 @@ def run_nest(req: NestReq):
         msg = (f"Spacing raised from {gap0:g} to {opts.gap:g} mm so the bleed of one carton does not reach the next one (a smaller spacing would print over the neighbouring box and fail the printability check).")
         resp["notes"].insert(0, msg); _L.notes.insert(0, msg)
     resp["gap_used"] = opts.gap; resp["gap_requested"] = gap0
+    _release_memory()
     return resp
+
+
+def _release_memory():
+    """Nesting builds large temporary rasters / FFT buffers: hand the memory back to the OS after each heavy request."""
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:  # noqa: BLE001 - not glibc / not Linux
+        pass
 
 
 def _bleed_widths(ldesigns):
@@ -1202,7 +1216,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.18"
+APP_VERSION = "0.9.19"
 
 
 @app.get("/api/health")
@@ -1283,9 +1297,12 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 @app.middleware("http")
 async def _no_stale_assets(request, call_next):
-    """The UI files change often: make browsers revalidate them so a `git pull` shows up without a hard refresh."""
+    """The UI files change often: make browsers revalidate them (cheap 304) so a `git pull` shows up without a hard refresh.
+    Third-party libraries under /static/vendor never change: cache them for a day."""
     resp = await call_next(request)
-    if request.url.path.startswith("/static/") or request.url.path == "/":
+    if request.url.path.startswith("/static/vendor/"):
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+    elif request.url.path.startswith("/static/") or request.url.path == "/":
         resp.headers["Cache-Control"] = "no-cache"
     return resp
 
