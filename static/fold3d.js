@@ -145,6 +145,9 @@ function apply(p) {
     if (!pn.hinge || pn.step === null || pn.step === undefined) return;
     const ld = leadOf(pn), tw = ld ? clamp((u - (pn.step - 1 + TONGUE.from)) / TONGUE.dur, 0, 1) : clamp(u - pn.step, 0, 1), th = pn.flat ? 0 : ease(tw) * Math.PI / 2;
     groups[k].quaternion.setFromAxisAngle(new THREE.Vector3(pn.hinge.u[0], pn.hinge.u[1], 0).normalize(), th);
+    /* thick board: the panel bends about its mid-plane, so the hinge shifts by (c - R·c), c = (0,0,-t/2). Without this a 3 mm board would leave gaps / interpenetrate at every crease. */
+    const g = groups[k]; if (!g.userData.base) g.userData.base = g.position.clone();
+    if (opt.midplane !== false) { const c = new THREE.Vector3(0, 0, -opt.thickness / 2); g.position.copy(g.userData.base).add(c).sub(c.clone().applyQuaternion(g.quaternion)); }
     if (ld && opt.slide !== false) groups[k].children[0].position.z = -(offs[k] || 0) * opt.thickness * 1.25 * ease(clamp(tw / TONGUE.slide, 0, 1));
   });
   world.rotation.x = opt.orient ? ease(clamp(progress * 1.0, 0, 1)) * Math.PI / 2 : 0;

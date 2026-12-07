@@ -287,3 +287,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 ## v0.9.13 — «Layout not found» se recupera solo + exportar PDF con selector
 - Si el servidor pierde un nesting (reinicio, hosting efímero), la pantalla lo **reconstruye** desde las piezas dibujadas (`/api/nest_manual`) y reintenta, en lugar de mostrar «Layout not found».
 - «Exportar PDF…» abre un selector: **Plano de troquelado** (con datos) o **Archivo de producción (sin datos)**, además de DXF para troquelado y Reporte de nesting (CSV). Nombres profesionales en lugar de «Prueba» y «Plano p/suajero».
+
+## v0.9.14 — calibre del cartón por diseño + cerrado 3D con grosor
+- Cada diseño tiene su sección **Calibre del cartón** (material de la lista o mm/pt personalizado; por defecto SBS 18 pt = 0.457 mm). Se guarda con la sesión.
+- Ese calibre alimenta la **vista 3D** (el campo «Cartón (mm)» y la tarjeta se mantienen sincronizados por diseño) y se propone en «Material y calibre» del plano de troquelado.
+- El cerrado 3D ahora dobla sobre el **plano medio del cartón** (antes giraba sobre la cara): con cartón grueso el tamaño cerrado crece y los traslapes se ven realistas, sin huecos ni interpenetraciones en los hendidos. El panel de información muestra el calibre usado.

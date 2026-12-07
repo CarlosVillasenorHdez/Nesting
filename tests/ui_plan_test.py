@@ -11,7 +11,7 @@ with sync_playwright() as p:
     assert "dis" in (pg.get_attribute("#xPlan", "class") or "")
     pg.click("#go"); pg.wait_for_selector("#results .kpi", timeout=60000)
     assert "dis" not in (pg.get_attribute("#xPlan", "class") or "")
-    pg.click("#xPlan"); pg.wait_for_selector("#pl_client")
+    pg.click("#xPdf"); pg.wait_for_selector("#mXp.on"); pg.click("#xpPlan"); pg.wait_for_selector("#pl_client")
     pg.click("#plGo"); assert pg.is_visible("#plMsg")                         # customer + product are required
     pg.fill("#pl_client", "Cliente Demo SA"); pg.fill("#pl_product", "Caja demo"); pg.fill("#pl_job", "OT-77")
     with pg.expect_download(timeout=60000) as dl:
