@@ -92,18 +92,20 @@
   };
   /* What is drawn must be what the server nested. If a drawn dieline does not match the server's geometry (stale units,
      another tab changed it, restored copy…), reload it from the server before the layout is painted. */
-  async function syncDrawing(r) {
+  async function syncDrawing(r, body) {
+    let idx = null; try { const ids = (JSON.parse(body).designs || []).map(x => x.dieline_id); idx = ids.map(id => state.designs.findIndex(d => d.die && d.die.id === id)); } catch (e) { /* ignore */ }
+    const gi = k => (idx && idx[k] !== undefined ? idx[k] : k);
     const NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"); document.body.appendChild(sv);
     const bb = dd => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", dd); sv.appendChild(p); const b = p.getBBox(); sv.removeChild(p); return b; };
     let bad = new Set();
     try {
       const raw = state.designs.map(d => d.die && !d.shape ? bb(d.die.groups.filter(g => g.role === "cut" || (g.role === "bleed" && d.use_bleed !== false)).map(g => g.d).join(" ")) : null);
       r.placements.forEach(p => {
-        const q = raw[p.design]; if (!q || !p.bbox || Math.abs(p.rot % 90) > 0.01) return;
+        const q = raw[gi(p.design)]; if (!q || !p.bbox || Math.abs(p.rot % 90) > 0.01) return;
         const c = Math.cos(p.rot * Math.PI / 180), s = Math.sin(p.rot * Math.PI / 180);
         const pts = [[q.x, q.y], [q.x + q.width, q.y], [q.x, q.y + q.height], [q.x + q.width, q.y + q.height]].map(([x, y]) => [c * x - s * y + p.tx, s * x + c * y + p.ty]);
         const e = Math.max(Math.abs(Math.min(...pts.map(a => a[0])) - p.bbox[0]), Math.abs(Math.min(...pts.map(a => a[1])) - p.bbox[1]), Math.abs(Math.max(...pts.map(a => a[0])) - p.bbox[2]), Math.abs(Math.max(...pts.map(a => a[1])) - p.bbox[3]));
-        if (e > 0.6) bad.add(p.design);
+        if (e > 0.6) bad.add(gi(p.design));
       });
     } finally { sv.remove(); }
     for (const i of bad) {
@@ -117,7 +119,7 @@
   const _api0 = api;
   api = async function (url, opt) {
     const r = await _api0(url, opt);
-    if (url === "/api/nest" && r && r.placements) { try { await syncDrawing(r); } catch (e) { /* never block the result */ } }
+    if (url === "/api/nest" && r && r.placements) { try { await syncDrawing(r, opt && opt.body); } catch (e) { /* never block the result */ } }
     const m = /^\/api\/dielines\/([0-9a-f]+)\/clean$/.exec(url || "");
     if (m) (state.designs || []).forEach(d => { if (d.die && d.die.id === r.dieline.id) d._cleaned = true; });
     return r;

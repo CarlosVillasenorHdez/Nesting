@@ -240,3 +240,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Recuperación automática en todos los casos:** cualquier `fetch` que reciba «Dieline not found» (cambio de hoja, unidades, exportar, 3D, reinicio del servidor, caché borrada) re‑crea el suaje desde el archivo guardado y repite la petición. El ingeniero no tiene que borrar ni volver a cargar nada.
 - **Servidor:** `GET /api/dielines/{id}`; los *layouts* también se guardan en disco (`data/cache/layouts`), así que PDF/DXF/plano siguen funcionando tras reiniciar el servidor; `clean` ahora guarda la copia ya limpia.
 - Prueba nueva: `tests/ui_session_test.py` (recarga, reinicio, caché borrada, pérdida con la página abierta, export tras reinicio).
+
+## v0.9.2 — un pliego por suaje dibuja cada pliego con su propio suaje
+- En el modo «Un pliego por suaje» cada cálculo se hacía con un solo suaje, así que el servidor lo numeraba como diseño 0 y la pantalla dibujaba en el pliego de B la geometría de A (rojo) y la silueta real de B salía como sombra azul. Ahora cada resultado se expresa con el índice global del suaje (placements, siluetas, ranuras, estadísticas). Prueba: `tests/ui_sep_test.py`.

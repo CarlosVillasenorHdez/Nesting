@@ -41,7 +41,13 @@ $("go").onclick = async function () {
     for (let i = 0; i < state.designs.length; i++) {
       const d = state.designs[i], body = smBody(d); $("busytxt").textContent = t("calculating") + " " + LET[i] + " (" + (i + 1) + "/" + state.designs.length + ")";
       const res = await api("/api/nest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      res.spec = spec(); res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = [d.die.name]; res.sepIdx = i; out.push(res);
+      res.spec = spec(); res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = [d.die.name]; res.sepIdx = i;
+      /* this sheet holds only design i: express it in global design indices so every sheet is drawn with ITS OWN geometry */
+      const n = state.designs.length, one = res.stats.designs[0] || {};
+      res.placements.forEach(pl => { pl.design = i; });
+      res.outlines = state.designs.map((_, k) => k === i ? res.outlines[0] : ""); res.grooves = state.designs.map((_, k) => k === i ? (res.grooves || [])[0] || "" : "");
+      res.stats.designs = state.designs.map((dd, k) => k === i ? Object.assign({}, one, { index: i, letter: LET[i] }) : { index: k, name: dd.die.name, letter: LET[k], count: 0, net_area_mm2: 0, bbox_mm: [0, 0], quantity: dd.quantity || 0 });
+      out.push(res);
     }
     SM.list = out; state.plan = null; if (window.afterNest) afterNest(out[0]);
     state.layout = out[0]; state.stale = false; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false;
