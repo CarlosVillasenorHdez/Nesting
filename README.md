@@ -300,3 +300,7 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 ## v0.9.16 — solapa de pegado interna o externa (3D)
 - En la barra de la vista 3D hay un selector **Solapa de pegado: Interna / Externa** (por diseño, por defecto interna). El 3D coloca la solapa del lado pedido de la pared a la que se pega, sin colisiones, y se guarda con la sesión.
 - Los choques y el tamaño cerrado ahora se calculan con la misma flexión sobre el plano medio que se ve en pantalla.
+
+## v0.9.17 — plano para suajero: datos del archivo y vista previa en vivo
+- Al abrir el plano se llenan solos **Producto** (nombre del archivo), **Medidas del producto** (L × A × H del suaje cerrado, estimadas del trazado) y **Material y calibre** (del calibre del diseño). Si ya los editaste a mano no se pisan; si siguen como se llenaron, se actualizan con el diseño actual.
+- **Vista previa del PDF** junto al formulario: se regenera sola unos instantes después de cada cambio, antes de generar el archivo.
