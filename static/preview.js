@@ -51,6 +51,7 @@ function previewItems(sel) {
     render();
   };
   const _paintSM = paintSM; paintSM = function () { const r = _paintSM.apply(this, arguments); if (window.pvRefresh) pvRefresh(); return r; };
+  const _setTab = setTab; setTab = function () { const r = _setTab.apply(this, arguments); paint(); return r; };   // the bar belongs to the Sheet tab only
   const _r = render; render = function () { const r = _r.apply(this, arguments); paint(); return r; };
   render();
 })();

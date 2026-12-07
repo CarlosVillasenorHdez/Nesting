@@ -271,3 +271,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - Al arrastrar una línea o un nodo se ve la **posición original** (punteada) y el **desplazamiento en vivo** (Δx / Δy en mm); al soltar, el panel conserva «Δ último movimiento».
 - Al seleccionar una línea se dibujan **cotas con flechas** hasta las líneas paralelas más cercanas (como una cota de AutoCAD), con su valor en mm.
 - Esas distancias son **cotas conductoras**: escribe otro valor en «dist. abajo/arriba/izq./der.» y la línea se mueve hasta cumplirlo. Junto a «Largo» y «Mover ± mm» ya se puede dimensionar todo sin arrastrar. Prueba: `tests/ui_edseg_test.py`.
+
+## v0.9.9 — las barras de vista previa y acomodo manual ya no se montan sobre la vista 3D
+- «Ver en el pliego / Acomodar a mano» y la barra del modo manual pertenecen solo a la pestaña Pliego; al cambiar a Suaje o 3D se ocultan (antes quedaban encima del panel de información 3D). Prueba: `tests/ui_tabbars_test.py`.
