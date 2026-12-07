@@ -80,10 +80,24 @@
   }
   window.NBS = { heal, IDB };
 
+  /* layouts the server no longer has are rebuilt from the placements shown on screen */
+  const layoutsOnScreen = () => [state.layout, ...((typeof SM !== "undefined" && SM.list) || [])].filter(Boolean);
+  async function healLayout(id) {
+    const lay = layoutsOnScreen().find(l => l.layout_id === id); if (!lay || lay.designs_map || !window.nbRebuildLayout) return null;
+    try { await heal(); return await window.nbRebuildLayout(lay); } catch (e) { return null; }
+  }
+  window.NBS.healLayout = healLayout;
   window.fetch = async function (input, init) {
     const res = await _fetch(input, init);
     if (res.status !== 404 || typeof input !== "string") return res;
     let txt = ""; try { txt = await res.clone().text(); } catch (e) { /* ignore */ }
+    if (/Layout not found/i.test(txt)) {
+      const m = /\/api\/layouts\/([0-9a-f]+)/.exec(input); if (!m) return res;
+      const r = await healLayout(m[1]); if (!r) return res;
+      let body = init && init.body; if (typeof body === "string") body = body.split(r[0]).join(r[1]);
+      try { setExports(); } catch (e) { /* ignore */ }
+      return _fetch(input.split(r[0]).join(r[1]), Object.assign({}, init || {}, body === undefined ? {} : { body }));
+    }
     if (!/Dieline not found/i.test(txt)) return res;
     const map = await heal(), ids = Object.keys(map); if (!ids.length) return res;
     let url = input, body = init && init.body;
@@ -124,6 +138,16 @@
     if (m) (state.designs || []).forEach(d => { if (d.die && d.die.id === r.dieline.id) d._cleaned = true; });
     return r;
   };
+
+  /* exports are plain links: check the layout still exists (and rebuild it) before the browser navigates */
+  document.addEventListener("click", async e => {
+    const a = e.target.closest && e.target.closest('a[href^="/api/layouts/"]'); if (!a || a.classList.contains("dis") || a.dataset.nb) return;
+    const m = /^\/api\/layouts\/([0-9a-f]+)\//.exec(a.getAttribute("href")); if (!m) return;
+    e.preventDefault(); e.stopImmediatePropagation(); let href = a.getAttribute("href");
+    const r = await _fetch(`/api/layouts/${m[1]}/exists`);
+    if (!r.ok) { const h = await healLayout(m[1]); if (!h) { say(es() ? "El nesting ya no está en el servidor: vuelve a calcular." : "The nesting is no longer on the server: calculate again.", true); return; } href = href.split(h[0]).join(h[1]); try { setExports(); } catch (er) { /* ignore */ } }
+    const tmp = document.createElement("a"); tmp.dataset.nb = "1"; tmp.href = href; if (a.hasAttribute("download")) tmp.download = a.getAttribute("download"); if (a.target) tmp.target = a.target; document.body.appendChild(tmp); tmp.click(); tmp.remove();
+  }, true);
 
   /* ---------- save / restore the session ---------- */
   const OPT = ["carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "grooves", "groove_pitch", "groove_angle", "groove_margin"];

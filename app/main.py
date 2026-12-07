@@ -461,6 +461,13 @@ class EditReq(BaseModel):
     commit: bool = False
 
 
+@app.get("/api/layouts/{lid}/exists")
+def layout_exists(lid: str):
+    if LAYOUTS.get(lid) is None:
+        raise HTTPException(404, "Layout not found. Calculate the nesting again.")
+    return {"ok": True}
+
+
 @app.post("/api/layouts/{lid}/edit")
 def edit_layout(lid: str, req: EditReq):
     """Manual nesting: exact collision / spacing / margin check of hand-edited placements; commit=True stores it as a new layout
@@ -1093,7 +1100,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.12"
+APP_VERSION = "0.9.13"
 
 
 @app.get("/api/health")

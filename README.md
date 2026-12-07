@@ -283,3 +283,7 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.9.12 — más cotas CAD: ángulos y centrado
 - Al seleccionar una línea del editor vectorial se dibujan también los **ángulos interiores** en ambos extremos (arco + valor, ∠A / ∠B en el panel) y las **cotas de cada extremo** hasta el siguiente nodo de la cadena (p. ej. 8.00 | 8.00) con la etiqueta **✓ centrado** o **Δ x mm** si no está centrada.
+
+## v0.9.13 — «Layout not found» se recupera solo + exportar PDF con selector
+- Si el servidor pierde un nesting (reinicio, hosting efímero), la pantalla lo **reconstruye** desde las piezas dibujadas (`/api/nest_manual`) y reintenta, en lugar de mostrar «Layout not found».
+- «Exportar PDF…» abre un selector: **Plano de troquelado** (con datos) o **Archivo de producción (sin datos)**, además de DXF para troquelado y Reporte de nesting (CSV). Nombres profesionales en lugar de «Prueba» y «Plano p/suajero».

@@ -168,14 +168,23 @@ Object.assign(I18N.en, {
     ["#mnX", "#mnY"].forEach(id => { const el = bar.querySelector(id); if (el) el.onchange = mv; });
   }
   /* start a layout by hand (no automatic nesting): the pieces are where the preview shows them */
+  const mkReq = (designs, placements) => Object.assign({
+    designs, sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
+    gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: "fast", center: false, resolution: 0, price_per_m2: num("price"), placements
+  }, window.extraBody ? extraBody() : {});
+  /* the server lost a layout (restart, serverless instance…): rebuild it from the placements the page already has */
+  window.nbRebuildLayout = async function (lay) {
+    const sep = lay.sepIdx !== undefined;
+    const b = mkReq(sep ? [designBody(state.designs[lay.sepIdx])] : state.designs.map(designBody), lay.placements.map(p => ({ design: sep ? 0 : p.design, rot: p.rot, tx: p.tx, ty: p.ty })));
+    const r = await fetch("/api/nest_manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+    if (!r.ok) throw new Error("rebuild " + r.status);
+    const res = await r.json(); const old = lay.layout_id; lay.layout_id = res.layout_id; return [old, res.layout_id];
+  };
   window.mnStart = async function () {
     if (state.busy || !state.designs.length) return;
     for (const d of state.designs) if (!d.die.groups.some(g => g.role === "cut")) { toast("“" + d.die.name + "”: " + t("no_cut"), true); return; }
     const sep = SM.sep && state.designs.length > 1;
-    const mk = (designs, placements) => Object.assign({
-      designs, sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
-      gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: "fast", center: false, resolution: 0, price_per_m2: num("price"), placements
-    }, window.extraBody ? extraBody() : {});
+    const mk = mkReq;
     const post = async b => api("/api/nest_manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
     try {
       let out = [], res;
