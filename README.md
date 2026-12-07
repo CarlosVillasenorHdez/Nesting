@@ -274,3 +274,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.9.9 — las barras de vista previa y acomodo manual ya no se montan sobre la vista 3D
 - «Ver en el pliego / Acomodar a mano» y la barra del modo manual pertenecen solo a la pestaña Pliego; al cambiar a Suaje o 3D se ocultan (antes quedaban encima del panel de información 3D). Prueba: `tests/ui_tabbars_test.py`.
+
+## v0.9.10 — salir del acomodo manual
+- Con el modo manual activo, el botón de la barra de herramientas cambia a **✔ Terminar acomodo** (púlsalo otra vez para salir), la barra manual tiene un botón principal **✔ Terminar acomodo**, y **Esc** deselecciona la caja y, sin caja seleccionada, sale del modo. Al salir se conserva el acomodo (método «manual»).

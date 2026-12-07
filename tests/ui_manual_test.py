@@ -33,4 +33,11 @@ with sync_playwright() as p:
     id1 = pg.evaluate("state.layout.layout_id"); assert id1 != id0
     csv = urllib.request.urlopen(f"{BASE}/api/layouts/{id1}/export/csv").read().decode(); print("csv rows:", len(csv.strip().splitlines()))
     assert pg.evaluate("state.layout.method") == "manual"
+    # leaving the manual mode: exit button, toggling the toolbar button, and Esc
+    pg.click('[data-a="exit"]'); pg.wait_for_timeout(300); assert not pg.evaluate("MN.on") and pg.evaluate("getComputedStyle(document.getElementById('mnBar')).display") == "none"
+    assert "hand" in pg.inner_text("#mnBtn") or "mano" in pg.inner_text("#mnBtn")
+    pg.click("#mnBtn"); pg.wait_for_timeout(500); assert pg.evaluate("MN.on") and ("Finish" in pg.inner_text("#mnBtn") or "Terminar" in pg.inner_text("#mnBtn"))
+    pg.click("#mnBtn"); pg.wait_for_timeout(300); assert not pg.evaluate("MN.on")
+    pg.click("#mnBtn"); pg.wait_for_timeout(500); pg.evaluate("state.sel=0; render()"); pg.keyboard.press("Escape"); assert pg.evaluate("MN.on and state.sel") if False else pg.evaluate("MN.on")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200); assert not pg.evaluate("MN.on"), "Esc must leave the manual mode"
     pg.screenshot(path="/tmp/manual.png"); assert not errs, errs; print("UI MANUAL OK")

@@ -3,13 +3,13 @@
    layout, so the exports, the verification and the die-maker drawing use the manual arrangement. */
 const MN = { on: false, hist: [], flags: null, L: null, seq: 0, raw: {}, drag: null, t: 0, tc: 0 };
 Object.assign(I18N.es, {
-  mn_btn: "✋ Acomodar a mano", mn_hint: "Arrastra una caja para moverla · flechas = 1 mm (Shift 10, Alt 0.1) · R gira 90° · D copia · Supr quita · Ctrl+Z deshace",
+  mn_btn: "✋ Acomodar a mano", mn_exit: "✔ Terminar acomodo", mn_hint: "Arrastra una caja para moverla · flechas = 1 mm (Shift 10, Alt 0.1) · R gira 90° · D copia · Supr quita · Ctrl+Z deshace",
   mn_undo: "Deshacer", mn_rot: "Girar 90°", mn_dup: "Copiar", mn_del: "Quitar", mn_ok: "✔ Sin colisiones", mn_busy: "revisando…",
   mn_col: "colisión(es)", mn_out: "fuera del área útil", mn_tight: "con separación menor a la mínima", mn_blk: "en zona bloqueada",
   mn_off_plan: "El acomodo manual no está disponible en el plan de varios pliegos; cálculo por pliego individual sí.", mn_none: "Primero calcula el nesting.", mn_snap: "Imán", mn_nosel: "", mn_add: "Añadir caja:",
 });
 Object.assign(I18N.en, {
-  mn_btn: "✋ Arrange by hand", mn_hint: "Drag a carton to move it · arrows = 1 mm (Shift 10, Alt 0.1) · R rotates 90° · D copies · Del removes · Ctrl+Z undoes",
+  mn_btn: "✋ Arrange by hand", mn_exit: "✔ Finish arranging", mn_hint: "Drag a carton to move it · arrows = 1 mm (Shift 10, Alt 0.1) · R rotates 90° · D copies · Del removes · Ctrl+Z undoes",
   mn_undo: "Undo", mn_rot: "Rotate 90°", mn_dup: "Copy", mn_del: "Remove", mn_ok: "✔ No collisions", mn_busy: "checking…",
   mn_col: "collision(s)", mn_out: "outside the usable area", mn_tight: "closer than the minimum spacing", mn_blk: "in a blocked zone",
   mn_off_plan: "Manual arrangement is not available in the multi-sheet plan; single-sheet results are.", mn_none: "Calculate the nesting first.", mn_snap: "Snap", mn_add: "Add carton:",
@@ -129,6 +129,7 @@ Object.assign(I18N.en, {
   document.addEventListener("keydown", e => {
     if (!MN.on || state.tab !== "sheet" || !L() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     const k = e.key, mod = e.ctrlKey || e.metaKey;
+    if (k === "Escape") { if (state.sel >= 0) { state.sel = -1; paint(); render(); } else leave(); return; }
     if (mod && k.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
     if (mod || !sel()) return;
     const st = e.altKey ? 0.1 : e.shiftKey ? 10 : 1;
@@ -136,7 +137,7 @@ Object.assign(I18N.en, {
     else if (k === "r" || k === "R") { rotate(k === "R" ? -90 : 90); }
     else if (k === "d" || k === "D") { dup(); }
     else if (k === "Delete" || k === "Backspace") { e.preventDefault(); del(); }
-  });
+  }, true);
   document.addEventListener("keyup", e => { if (e.key.startsWith("Arrow")) MN.nudging = false; });
 
   /* ---------- toolbar / status ---------- */
@@ -149,18 +150,18 @@ Object.assign(I18N.en, {
   }
   function paint() {
     const ok = !!L() && state.tab === "sheet" && state.mode === "carton";
-    btn.style.display = ok ? "" : "none"; btn.textContent = t("mn_btn"); btn.classList.toggle("on", MN.on);
+    btn.style.display = ok ? "" : "none"; btn.textContent = t(MN.on ? "mn_exit" : "mn_btn"); btn.classList.toggle("on", MN.on);
     const show = ok && MN.on; bar.style.display = show ? "flex" : "none"; if (!show) return;
     const p = sel(), foc = document.activeElement && bar.contains(document.activeElement);
     if (foc) { const st = bar.querySelector("#mnSt"); if (st) st.innerHTML = statusText(); return; }
     const b = p && p.bbox;
-    bar.innerHTML = `<button class="btn sm" data-a="undo" ${MN.hist.length ? "" : "disabled"}>↶ ${t("mn_undo")}</button>
+    bar.innerHTML = `<button class="btn sm pri" data-a="exit">${t("mn_exit")}</button><button class="btn sm" data-a="undo" ${MN.hist.length ? "" : "disabled"}>↶ ${t("mn_undo")}</button>
       <button class="btn sm" data-a="rot" ${p ? "" : "disabled"}>⟳ ${t("mn_rot")}</button><button class="btn sm" data-a="dup" ${p ? "" : "disabled"}>⎘ ${t("mn_dup")}</button><button class="btn sm" data-a="del" ${p ? "" : "disabled"}>🗑 ${t("mn_del")}</button>
       ${L().sepIdx === undefined && state.designs.length ? `<span style="color:#667085">${t("mn_add")}</span>` + state.designs.map((d, i) => `<button class="btn sm" data-add="${i}"><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]}</button>`).join("") : ""}
       <label class="chk" style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="mnSnap" ${SNAP.on ? "checked" : ""}>${t("mn_snap")}</label>
       ${p ? `<span>X <input type="number" id="mnX" step="0.5" value="${b[0].toFixed(1)}" style="width:68px"> Y <input type="number" id="mnY" step="0.5" value="${b[1].toFixed(1)}" style="width:68px"> ${p.rot.toFixed(0)}°</span>` : ""}
       <span id="mnSt">${statusText()}</span><div style="flex-basis:100%;color:#667085">${t("mn_hint")}</div>`;
-    bar.querySelectorAll("[data-a]").forEach(x => x.onclick = () => { ({ undo, rot: () => rotate(90), dup, del })[x.dataset.a](); });
+    bar.querySelectorAll("[data-a]").forEach(x => x.onclick = () => { ({ undo, exit: leave, rot: () => rotate(90), dup, del })[x.dataset.a](); });
     bar.querySelectorAll("[data-add]").forEach(x => x.onclick = () => addPiece(+x.dataset.add));
     const sn_ = bar.querySelector("#mnSnap"); if (sn_) sn_.onchange = () => { SNAP.on = sn_.checked; };
     const mv = () => { const q = sel(); if (!q) return; const nx = +bar.querySelector("#mnX").value, ny = +bar.querySelector("#mnY").value; push(); move(nx - q.bbox[0], ny - q.bbox[1], q); afterEdit(); };
@@ -198,6 +199,8 @@ Object.assign(I18N.en, {
       renderResults(); renderInfo(); setExports(); setTab("sheet"); render(); MN.on = true; MN.hist = []; check(false); requestAnimationFrame(fit);
     } catch (e) { toast(e.message, true); }
   };
+  function leave() { MN.on = false; MN.drag = null; state.sel = -1; MN.flags = null; paint(); try { renderInfo(); } catch (e) { /* ignore */ } render(); }
+  window.mnLeave = leave;
   btn.onclick = () => {
     if (!L()) { toast(t("mn_none"), true); return; }
     if (L().designs_map) { toast(t("mn_off_plan"), true); return; }
