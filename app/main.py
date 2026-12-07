@@ -1093,7 +1093,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.10"
+APP_VERSION = "0.9.11"
 
 
 @app.get("/api/health")
@@ -1107,6 +1107,9 @@ def health():
         out["writable"] = True
     except OSError as e:
         out["writable"] = False; out["error"] = str(e)
+    out["ephemeral"] = bool(getattr(boxes, "EPHEMERAL", False))
+    if out["ephemeral"]:
+        out["warning"] = "The install folder is read-only, so the catalogue and caches live in a temporary folder and can disappear on restart. Use a host with a persistent disk (NESTBOX_DATA) or run it locally."
     out["boxes"] = len(boxes.list_boxes())
     return out
 

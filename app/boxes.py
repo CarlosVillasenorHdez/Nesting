@@ -290,7 +290,29 @@ def add_bleed(paths, mm):
 
 
 # --------------------------------------------------------------------------- catalogue
-DATA = os.environ.get("NESTBOX_DATA") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+def _pick_data():
+    """Data folder: NESTBOX_DATA, else <repo>/data. On read-only hosts (serverless, containers) fall back to a temp folder,
+    seeding it with the repo catalogue; such a folder is NOT durable between restarts (see /api/health -> ephemeral)."""
+    import shutil
+    import tempfile
+    want = os.environ.get("NESTBOX_DATA") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+    try:
+        os.makedirs(want, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=want); os.close(fd); os.remove(tmp)
+        return want, False
+    except OSError:
+        alt = os.path.join(tempfile.gettempdir(), "nestbox-data")
+        os.makedirs(alt, exist_ok=True)
+        try:
+            src, dst = os.path.join(want, "boxes.json"), os.path.join(alt, "boxes.json")
+            if os.path.exists(src) and not os.path.exists(dst):
+                shutil.copy(src, dst)
+        except OSError:
+            pass
+        return alt, True
+
+
+DATA, EPHEMERAL = _pick_data()
 FILE = os.path.join(DATA, "boxes.json")
 _lock = threading.Lock()
 

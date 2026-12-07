@@ -277,3 +277,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.9.10 — salir del acomodo manual
 - Con el modo manual activo, el botón de la barra de herramientas cambia a **✔ Terminar acomodo** (púlsalo otra vez para salir), la barra manual tiene un botón principal **✔ Terminar acomodo**, y **Esc** deselecciona la caja y, sin caja seleccionada, sale del modo. Al salir se conserva el acomodo (método «manual»).
+
+## v0.9.11 — instalaciones de solo lectura (hosting)
+- Error visto: `OSError: [Errno 30] Read-only file system: '/var/task/data'` al guardar en el catálogo cuando la app corre en un hosting serverless. Ahora, si la carpeta `data/` no se puede escribir, la app usa una carpeta temporal (sembrada con `boxes.json`) y `/api/health` indica `"ephemeral": true` con una advertencia: **ahí el catálogo y las cachés pueden desaparecer al reiniciarse**. Para que sean permanentes: ejecutar en local (`./run.sh`) o en un servidor con disco persistente y `NESTBOX_DATA` apuntando a él. Prueba: `tests/readonly_test.py`.
