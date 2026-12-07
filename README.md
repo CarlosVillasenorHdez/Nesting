@@ -252,3 +252,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Detección exacta de colisiones** (geometría real en el servidor, `POST /api/layouts/{id}/edit`): piezas encimadas, fuera del área útil, con separación menor a la mínima y en zonas bloqueadas se pintan en rojo/naranja, con un contador en la barra.
 - Cada cambio se guarda como un layout nuevo (método «manual»): PDF, DXF, plano para el suajero, verificación y CSV usan el acomodo manual. Si quedan colisiones, el veredicto de verificación lo marca y se añade una nota.
 - No disponible en el plan de varios pliegos (sí en «Un pliego por caja»). Prueba: `tests/ui_manual_test.py`.
+
+## v0.9.5 — acomodo manual desde cero y vista ajustada a la selección
+- En la vista previa del pliego (antes de calcular) la barra «Ver en el pliego» ahora tiene **✋ Acomodar a mano**: crea el pliego tal como lo ves, **sin correr el nesting automático** (`POST /api/nest_manual`), y activa el modo manual (mover, girar, copiar, quitar, deshacer y colisiones exactas).
+- En modo manual la barra tiene **Añadir caja: A B …** para poner otra caja de cualquier suaje en el primer hueco libre.
+- Al elegir A, B o Todas la vista se ajusta (zoom) a lo seleccionado. La barra también aparece con un solo suaje.

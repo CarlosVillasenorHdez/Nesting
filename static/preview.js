@@ -1,7 +1,13 @@
 /* Sheet preview before nesting: choose which design(s) to look at (A, B … or all together on the sheet). */
 const PV = { sel: "all" };
-Object.assign(I18N.es, { pv_all: "Todas", pv_lbl: "Ver en el pliego" });
-Object.assign(I18N.en, { pv_all: "All", pv_lbl: "Show on sheet" });
+Object.assign(I18N.es, { pv_all: "Todas", pv_lbl: "Ver en el pliego", pv_man: "✋ Acomodar a mano" });
+Object.assign(I18N.en, { pv_all: "All", pv_lbl: "Show on sheet", pv_man: "✋ Arrange by hand" });
+function previewBox() {
+  let b = null;
+  previewItems().forEach(it => { const q = dieBBox(state.designs[it.i], ["cut", "bleed"]) || dieBBox(state.designs[it.i], null); if (!q) return;
+    const r = [q[0] + it.x, q[1] + it.y, q[2] + it.x, q[3] + it.y]; b = b ? [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])] : r; });
+  return b;
+}
 function previewItems() {
   const s = SP(), n = state.designs.length, out = [];
   const idx = PV.sel === "all" ? state.designs.map((_, i) => i) : [Math.min(+PV.sel || 0, n - 1)];
@@ -21,15 +27,16 @@ function previewItems() {
   host.insertAdjacentHTML("beforeend", `<div class="ov" id="pvBar" style="left:12px;top:44px;pointer-events:auto;display:none"></div>`);
   const bar = document.getElementById("pvBar");
   function paint() {
-    const n = state.designs.length, show = n > 1 && state.tab === "sheet" && !state.layout;
+    const n = state.designs.length, show = n >= 1 && state.tab === "sheet" && !state.layout;
     bar.style.display = show ? "flex" : "none"; if (!show) return;
     if (PV.sel !== "all" && +PV.sel >= n) PV.sel = "all";
     const key = n + "|" + PV.sel + "|" + lang; if (bar.dataset.k === key) return; bar.dataset.k = key;
     bar.style.cssText += ";gap:4px;align-items:center;background:#fffe;border:1px solid var(--line);border-radius:12px;padding:3px 6px;font-size:12px";
     bar.innerHTML = `<span style="color:#667085">${t("pv_lbl")}</span>` +
       state.designs.map((d, i) => `<button class="btn sm ${String(PV.sel) === String(i) ? "pri" : ""}" data-pv="${i}"><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]}</button>`).join("") +
-      `<button class="btn sm ${PV.sel === "all" ? "pri" : ""}" data-pv="all">${t("pv_all")}</button>`;
-    bar.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => { PV.sel = b.dataset.pv; bar.dataset.k = ""; state.views.sheet.init = false; render(); });
+      `<button class="btn sm ${PV.sel === "all" ? "pri" : ""}" data-pv="all">${t("pv_all")}</button><button class="btn sm" data-pvm="1" style="margin-left:6px">${t("pv_man")}</button>`;
+    bar.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => { PV.sel = b.dataset.pv; bar.dataset.k = ""; const bx = previewBox(); if (bx) { fitBox(bx, 150); V().fitted = false; } render(); });
+    const m = bar.querySelector("[data-pvm]"); if (m) m.onclick = () => window.mnStart && window.mnStart();
   }
   const _r = render; render = function () { const r = _r.apply(this, arguments); paint(); return r; };
   render();

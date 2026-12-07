@@ -7,7 +7,7 @@ with sync_playwright() as p:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(BASE); pg.evaluate("localStorage.clear(); indexedDB.deleteDatabase('nestbox')"); pg.reload(); pg.wait_for_timeout(600)
     pg.set_input_files("#file", os.path.join(S, "rte.dxf")); pg.wait_for_selector(".dcard"); pg.wait_for_timeout(800)
-    assert pg.evaluate("getComputedStyle(document.getElementById('pvBar')).display") == "none"
+    assert pg.evaluate("getComputedStyle(document.getElementById('pvBar')).display") == "flex"
     pg.set_input_files("#file", os.path.join(S, "pacdora_like.pdf")); pg.wait_for_function("state.designs.length==2"); pg.wait_for_timeout(1000)
     n = lambda: pg.evaluate("[...document.querySelectorAll('#world > g > use')].map(u=>u.getAttribute('href'))")
     assert pg.evaluate("getComputedStyle(document.getElementById('pvBar')).display") == "flex"
@@ -15,4 +15,12 @@ with sync_playwright() as p:
     pg.click('[data-pv="1"]'); assert n() == ["#d1"], n()
     pg.click('[data-pv="0"]'); assert n() == ["#d0"], n()
     pg.click('[data-pv="all"]'); assert n() == ["#d0", "#d1"], n()
+    # the view fits the selection
+    pg.click('[data-pv="1"]'); s1 = pg.evaluate("V().s"); pg.click('[data-pv="all"]'); s2 = pg.evaluate("V().s"); print("zoom B / all:", s1, s2); assert s1 > s2 * 0.99
+    # start by hand, no automatic nesting
+    pg.click('[data-pvm]'); pg.wait_for_function("state.layout && state.layout.method=='manual'", timeout=30000); pg.wait_for_timeout(800)
+    assert pg.evaluate("state.layout.placements.map(p=>p.design)") == [0, 1] and pg.evaluate("MN.on"), "manual start"
+    assert pg.evaluate("MN.flags && [MN.flags.n_overlap, MN.flags.n_outside]") == [0, 0], pg.evaluate("MN.flags")
+    pg.click('[data-add="1"]'); pg.wait_for_timeout(1200); assert pg.evaluate("state.layout.placements.map(p=>p.design)") == [0, 1, 1]
+    assert pg.evaluate("MN.flags && [MN.flags.n_overlap, MN.flags.n_outside]") == [0, 0], pg.evaluate("MN.flags")
     assert not errs, errs; print("UI PREVIEW OK")

@@ -399,10 +399,11 @@ def _blocked_polys(raw):
     return out
 
 
-def _layout(parts, ldesigns, notes, gen_grooves, spec, opts, price, profile="press", label="", blocked=None):
+def _layout(parts, ldesigns, notes, gen_grooves, spec, opts, price, profile="press", label="", blocked=None, fixed=None):
     from shapely import affinity
+    from types import SimpleNamespace
 
-    res = nest(parts, spec, opts)
+    res = nest(parts, spec, opts) if fixed is None else SimpleNamespace(placements=fixed, method="manual", seconds=0.0, notes=[])
     L = ex.Layout(id=uuid.uuid4().hex[:12], spec=spec, opts=opts, placements=res.placements, designs=ldesigns,
                   method=res.method, seconds=res.seconds, notes=list(notes) + list(res.notes), price_per_m2=price,
                   blocked=blocked or [], profile=profile, sheet_label=label)
@@ -522,6 +523,29 @@ def edit_layout(lid: str, req: EditReq):
         L2.stats = ex.compute_stats(L2)
         LAYOUTS.put(L2.id, L2)
         resp.update({"layout_id": L2.id, "stats": L2.stats, "notes": L2.notes, "method": "manual"})
+    return resp
+
+
+class ManualReq(NestReq):
+    placements: list[EditPl] = []
+
+
+@app.post("/api/nest_manual")
+def nest_manual(req: ManualReq):
+    """Start a layout by hand, without running the automatic nesting: the pieces are exactly where the user put them."""
+    from .nesting import Placement
+
+    spec = SheetSpec(req.sheet_w, req.sheet_h, req.gripper, req.tail, req.left, req.right, req.bar, req.bar_edge)
+    ux0, uy0, ux1, uy1 = spec.usable()
+    if ux1 - ux0 <= 1 or uy1 - uy0 <= 1:
+        raise HTTPException(400, "The margins leave no usable area on the sheet.")
+    parts, ldesigns, notes, gen = _build_parts(req.designs)
+    blocked = _blocked_polys(req.blocked)
+    opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort=req.effort, center=req.center,
+                       resolution=req.resolution, rot_step=req.rot_step, blocked=blocked, blocked_clear=req.blocked_clear)
+    pls = [Placement(p.rot, p.tx, p.ty, p.design) for p in req.placements if 0 <= p.design < len(parts)]
+    notes = list(notes) + ["Manual arrangement: no automatic nesting was run."]
+    _L, _s, resp = _layout(parts, ldesigns, notes, gen, spec, opts, req.price_per_m2, req.profile, req.sheet_label, blocked, fixed=pls)
     return resp
 
 
@@ -1069,7 +1093,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.4"
+APP_VERSION = "0.9.5"
 
 
 @app.get("/api/health")

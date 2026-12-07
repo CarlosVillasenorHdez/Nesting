@@ -6,13 +6,13 @@ Object.assign(I18N.es, {
   mn_btn: "✋ Acomodar a mano", mn_hint: "Arrastra una caja para moverla · flechas = 1 mm (Shift 10, Alt 0.1) · R gira 90° · D copia · Supr quita · Ctrl+Z deshace",
   mn_undo: "Deshacer", mn_rot: "Girar 90°", mn_dup: "Copiar", mn_del: "Quitar", mn_ok: "✔ Sin colisiones", mn_busy: "revisando…",
   mn_col: "colisión(es)", mn_out: "fuera del área útil", mn_tight: "con separación menor a la mínima", mn_blk: "en zona bloqueada",
-  mn_off_plan: "El acomodo manual no está disponible en el plan de varios pliegos; cálculo por pliego individual sí.", mn_none: "Primero calcula el nesting.", mn_snap: "Imán",
+  mn_off_plan: "El acomodo manual no está disponible en el plan de varios pliegos; cálculo por pliego individual sí.", mn_none: "Primero calcula el nesting.", mn_snap: "Imán", mn_add: "Añadir caja:",
 });
 Object.assign(I18N.en, {
   mn_btn: "✋ Arrange by hand", mn_hint: "Drag a carton to move it · arrows = 1 mm (Shift 10, Alt 0.1) · R rotates 90° · D copies · Del removes · Ctrl+Z undoes",
   mn_undo: "Undo", mn_rot: "Rotate 90°", mn_dup: "Copy", mn_del: "Remove", mn_ok: "✔ No collisions", mn_busy: "checking…",
   mn_col: "collision(s)", mn_out: "outside the usable area", mn_tight: "closer than the minimum spacing", mn_blk: "in a blocked zone",
-  mn_off_plan: "Manual arrangement is not available in the multi-sheet plan; single-sheet results are.", mn_none: "Calculate the nesting first.", mn_snap: "Snap",
+  mn_off_plan: "Manual arrangement is not available in the multi-sheet plan; single-sheet results are.", mn_none: "Calculate the nesting first.", mn_snap: "Snap", mn_add: "Add carton:",
 });
 (function () {
   $("toolMeas").insertAdjacentHTML("afterend", `<button class="ib" id="mnBtn" style="display:none"></button>`);
@@ -75,6 +75,14 @@ Object.assign(I18N.en, {
     const q = Object.assign({}, p, { nn: [] });
     if (p.bbox[2] + g + w <= sp.ux1) q.tx += w + g; else if (p.bbox[3] + g + h <= sp.uy1) q.ty += h + g; else { q.tx += 12; q.ty += 12; }
     refresh(q); L().placements.push(q); state.sel = L().placements.length - 1; afterEdit();
+  }
+  function addPiece(k) {
+    const lay = L(); if (!lay || lay.sepIdx !== undefined || !state.designs[k]) return; push();
+    const r = rawBox(k), sp = spec_(), g = Math.max(+$("gap").value || 0, 1); let at = [sp.ux0, sp.uy0];
+    search: for (let y = sp.uy0; y + r.h <= sp.uy1 + 1e-6; y += 5) for (let x = sp.ux0; x + r.w <= sp.ux1 + 1e-6; x += 5) {
+      if (!lay.placements.some(q => q.bbox[0] < x + r.w + g && q.bbox[2] > x - g && q.bbox[1] < y + r.h + g && q.bbox[3] > y - g)) { at = [x, y]; break search; }
+    }
+    const q = { design: k, rot: 0, tx: at[0] - r.x, ty: at[1] - r.y, nn: [] }; refresh(q); lay.placements.push(q); state.sel = lay.placements.length - 1; afterEdit();
   }
   function del() { if (state.sel < 0) return; push(); L().placements.splice(state.sel, 1); state.sel = -1; afterEdit(); }
   function move(dx, dy, p) { p = p || sel(); if (!p) return; p.tx += dx; p.ty += dy; refresh(p); }
@@ -148,14 +156,34 @@ Object.assign(I18N.en, {
     const b = p && p.bbox;
     bar.innerHTML = `<button class="btn sm" data-a="undo" ${MN.hist.length ? "" : "disabled"}>↶ ${t("mn_undo")}</button>
       <button class="btn sm" data-a="rot" ${p ? "" : "disabled"}>⟳ ${t("mn_rot")}</button><button class="btn sm" data-a="dup" ${p ? "" : "disabled"}>⎘ ${t("mn_dup")}</button><button class="btn sm" data-a="del" ${p ? "" : "disabled"}>🗑 ${t("mn_del")}</button>
+      ${L().sepIdx === undefined && state.designs.length ? `<span style="color:#667085">${t("mn_add")}</span>` + state.designs.map((d, i) => `<button class="btn sm" data-add="${i}"><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]}</button>`).join("") : ""}
       <label class="chk" style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="mnSnap" ${SNAP.on ? "checked" : ""}>${t("mn_snap")}</label>
       ${p ? `<span>X <input type="number" id="mnX" step="0.5" value="${b[0].toFixed(1)}" style="width:68px"> Y <input type="number" id="mnY" step="0.5" value="${b[1].toFixed(1)}" style="width:68px"> ${p.rot.toFixed(0)}°</span>` : ""}
       <span id="mnSt">${statusText()}</span><div style="flex-basis:100%;color:#667085">${t("mn_hint")}</div>`;
     bar.querySelectorAll("[data-a]").forEach(x => x.onclick = () => { ({ undo, rot: () => rotate(90), dup, del })[x.dataset.a](); });
+    bar.querySelectorAll("[data-add]").forEach(x => x.onclick = () => addPiece(+x.dataset.add));
     const sn_ = bar.querySelector("#mnSnap"); if (sn_) sn_.onchange = () => { SNAP.on = sn_.checked; };
     const mv = () => { const q = sel(); if (!q) return; const nx = +bar.querySelector("#mnX").value, ny = +bar.querySelector("#mnY").value; push(); move(nx - q.bbox[0], ny - q.bbox[1], q); afterEdit(); };
     ["#mnX", "#mnY"].forEach(id => { const el = bar.querySelector(id); if (el) el.onchange = mv; });
   }
+  /* start a layout by hand (no automatic nesting): the pieces are where the preview shows them */
+  window.mnStart = async function () {
+    const items = window.previewItems ? previewItems() : []; if (!items.length || state.busy) return;
+    for (const d of state.designs) if (!d.die.groups.some(g => g.role === "cut")) { toast("“" + d.die.name + "”: " + t("no_cut"), true); return; }
+    const body = {
+      designs: state.designs.map(designBody), sheet_w: num("sheet_w"), sheet_h: num("sheet_h"), gripper: num("gripper"), tail: num("tail"), left: num("left"), right: num("right"), bar: num("bar"), bar_edge: $("bar_edge").value,
+      gap: num("gap"), sheet_grain: sheetGrainAxis(), rot_step: +$("rot_step").value, mode: $("mode").value, effort: "fast", center: false, resolution: 0, price_per_m2: num("price"),
+      placements: items.map(it => ({ design: it.i, rot: 0, tx: it.x, ty: it.y }))
+    };
+    Object.assign(body, window.extraBody ? extraBody() : {});
+    try {
+      const res = await api("/api/nest_manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      res.spec = spec(); res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = state.designs.map(d => d.die.name);
+      res.method = "manual"; SM.list = null; state.plan = null; if (window.afterNest) afterNest(res);
+      state.layout = res; state.stale = false; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false; $("stale").style.display = "none";
+      renderResults(); renderInfo(); setExports(); setTab("sheet"); render(); MN.on = true; MN.hist = []; check(false); requestAnimationFrame(fit);
+    } catch (e) { toast(e.message, true); }
+  };
   btn.onclick = () => {
     if (!L()) { toast(t("mn_none"), true); return; }
     if (L().designs_map) { toast(t("mn_off_plan"), true); return; }
