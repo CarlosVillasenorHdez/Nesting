@@ -14,7 +14,7 @@ with sync_playwright() as p:
     assert seg, "no visible vertical segment"; print("segment", seg)
     box = pg.locator("#view").bounding_box(); v0 = pg.evaluate("JSON.stringify(V())")
     pg.click('[data-tool="move"]'); x = box["x"] + seg["x"]; y = box["y"] + seg["y"]
-    pg.mouse.click(x, y); pg.wait_for_selector("#esL"); L0 = float(pg.input_value("#esL")); print("length shown", L0); assert abs(L0 - seg["L"]) < 0.05
+    pg.mouse.click(x, y); pg.wait_for_selector("#esL"); pg.wait_for_timeout(300); pg.screenshot(path="/tmp/ed_sel.png"); L0 = float(pg.input_value("#esL")); print("length shown", L0); assert abs(L0 - seg["L"]) < 0.05
     # drag the whole line sideways
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 60, y + 25, steps=6); pg.mouse.up(); pg.wait_for_timeout(1500)
     x1 = pg.evaluate(f"ST.box.paths[{seg['pi']}].pts[{seg['i']}][0]"); print("moved x", seg["x0"], "->", x1); assert x1 > seg["x0"] + 3, "line did not move"

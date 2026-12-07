@@ -403,6 +403,21 @@ function refDists(si) {
   }));
   return { horiz, c, neg, pos };
 }
+/* the nodes that continue the chain on both sides of the selected line (for angles and "is it centred?") */
+function segNeighbors(si) {
+  const p = ST.box.paths[E.seg.pi], n = p.pts.length, i = E.seg.si, j = E.seg.sj, cl = !!p.closed;
+  const pv = i - 1 >= 0 ? i - 1 : (cl ? n - 1 : -1), nx = j + 1 < n ? j + 1 : (cl ? 0 : -1);
+  return { prev: pv >= 0 && pv !== j ? p.pts[pv] : null, next: nx >= 0 && nx !== i ? p.pts[nx] : null };
+}
+const _ang = (P, Q, R) => { const a = [Q[0] - P[0], Q[1] - P[1]], b = [R[0] - P[0], R[1] - P[1]], la = Math.hypot(...a), lb = Math.hypot(...b); if (!la || !lb) return null; return Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / (la * lb)))) * 180 / Math.PI; };
+function angleDim(P, Q, R, col, sgn) {   // angle at P between P→Q and P→R, drawn as an arc with its value
+  const th = _ang(P, Q, R); if (th === null || th < 1 || th > 179) return ""; const cx = sx(P[0]), cy = sy(P[1]);
+  const v = Z => { const x = sx(Z[0]) - cx, y = sy(Z[1]) - cy, l = Math.hypot(x, y); return [x / l, y / l]; }, d1 = v(Q), d2 = v(R), r = 26;
+  const cross = d1[0] * d2[1] - d1[1] * d2[0], bis = [d1[0] + d2[0], d1[1] + d2[1]], bl = Math.hypot(...bis) || 1, lab = th.toFixed(1) + "°", tw = lab.length * 7 + 8;
+  const lx = cx + bis[0] / bl * (r + 20) + (sgn || 0) * (tw / 2 + 4), ly = cy + bis[1] / bl * (r + 20);
+  return `<g style="pointer-events:none"><path d="M${cx + d1[0] * r} ${cy + d1[1] * r} A${r} ${r} 0 0 ${cross > 0 ? 1 : 0} ${cx + d2[0] * r} ${cy + d2[1] * r}" fill="none" stroke="${col}" stroke-width="1.4"/>
+    <rect x="${lx - tw / 2}" y="${ly - 9}" width="${tw}" height="17" rx="4" fill="#fff" fill-opacity=".92" stroke="${col}" stroke-width=".8"/>` + TX(lx, ly + 4, lab, { s: 11.5, c: col, w: 700 }) + "</g>";
+}
 function cadDim(x1, y1, x2, y2, label, col) {   // screen coordinates, arrows at both ends, label on a white plate
   const L = Math.hypot(x2 - x1, y2 - y1); if (L < 4) return ""; const ux = (x2 - x1) / L, uy = (y2 - y1) / L, nx = -uy, ny = ux, a = 7, w = 3;
   const arrow = (x, y, sgn) => `<polygon points="${x},${y} ${x + sgn * ux * a + nx * w},${y + sgn * uy * a + ny * w} ${x + sgn * ux * a - nx * w},${y + sgn * uy * a - ny * w}" fill="${col}"/>`;
@@ -417,7 +432,7 @@ function showSegPanel(force) {
   p.innerHTML = `<b>${esc(t("e_seg"))}</b> ${esc(t("e_len"))} <input type="number" step="0.1" min="0.1" id="esL" value="${si.L.toFixed(2)}" style="width:80px"> mm
     ${esc(t("e_fix"))} <select id="esF"><option value="A" ${SEGFIX === "A" ? "selected" : ""}>${esc(t("e_fixA"))}</option><option value="C" ${SEGFIX === "C" ? "selected" : ""}>${esc(t("e_fixC"))}</option><option value="B" ${SEGFIX === "B" ? "selected" : ""}>${esc(t("e_fixB"))}</option></select>
     · ${esc(t("e_shift"))} <input type="number" step="0.1" id="esM" value="0" style="width:70px"> mm ${esc(t("e_up"))} <button class="btn sm" id="esMb">↵</button>
-    <span style="color:#667085">${esc(t("e_ang"))} ${si.ang.toFixed(1)}°</span>
+    <span style="color:#667085">${esc(t("e_ang"))} ${si.ang.toFixed(1)}°</span>${(() => { const nb = segNeighbors(si), a = nb.prev ? _ang(si.A, si.B, nb.prev) : null, b = nb.next ? _ang(si.B, si.A, nb.next) : null; return (a !== null ? ` <span style="color:#b45309">∠A ${a.toFixed(1)}°</span>` : "") + (b !== null ? ` <span style="color:#b45309">∠B ${b.toFixed(1)}°</span>` : ""); })()}
     ${(() => { const rd = refDists(si); if (!rd) return ""; const nm = rd.horiz ? [t("e_below"), t("e_above")] : [t("e_left"), t("e_right")];
       return [["esDn", rd.neg, nm[0]], ["esDp", rd.pos, nm[1]]].filter(x => x[1]).map(([id, r, n]) => `<span>· ${esc(n)} <input type="number" step="0.1" min="0" id="${id}" value="${r.d.toFixed(2)}" style="width:76px"> mm</span>`).join(""); })()}
     ${E.lastMove ? `<span style="color:#6d28d9;font-weight:600">Δ ${esc(E.lastMove)}</span>` : ""}`;
@@ -478,6 +493,28 @@ function editorSvg() {
     if (rd) { const col = "#0f766e";
       [rd.neg, rd.pos].forEach(r => { if (!r) return; const m = r.mid;
         o += rd.horiz ? cadDim(sx(m), sy(rd.c), sx(m), sy(r.at), `${r.d.toFixed(2)}`, col) : cadDim(sx(rd.c), sy(m), sx(r.at), sy(m), `${r.d.toFixed(2)}`, col); }); }
+    if (si) {
+      const nb = segNeighbors(si), horiz = Math.abs(si.A[1] - si.B[1]) < 0.05, vert = Math.abs(si.A[0] - si.B[0]) < 0.05;
+      /* angles at both ends of the selected line */
+      const sg = sx(si.A[0]) <= sx(si.B[0]) ? 1 : -1;   // labels go outwards so they never overlap
+      if (nb.prev) o += angleDim(si.A, si.B, nb.prev, "#b45309", -sg);
+      if (nb.next) o += angleDim(si.B, si.A, nb.next, "#b45309", sg);
+      /* offsets of both ends to the chain that continues (is the line centred?) */
+      if (horiz || vert) {
+        const k = horiz ? 0 : 1, o2 = horiz ? 1 : 0, lo = si.A[k] <= si.B[k] ? si.A : si.B, hi = lo === si.A ? si.B : si.A, nLo = lo === si.A ? nb.prev : nb.next, nHi = hi === si.B ? nb.next : nb.prev;
+        const avg = [nLo, nHi].filter(Boolean).reduce((acc, q) => acc + (q[o2] - si.A[o2]), 0);
+        const dirPx = horiz ? (avg > 0 ? 28 : -28) : (avg > 0 ? -28 : 28);                 // dimension line on the side away from the chain
+        const lineAt = horiz ? sy(si.A[1]) + dirPx : sx(si.A[0]) + dirPx, colA = "#b45309";
+        const mk = (P, q) => q ? { d: Math.abs(q[k] - P[k]), a: [sx(P[0]), sy(P[1])], b: [sx(q[0]), sy(q[1])] } : null, dl = mk(lo, nLo), dh = mk(hi, nHi);
+        const ext = q => horiz ? `<line x1="${q[0]}" y1="${q[1]}" x2="${q[0]}" y2="${lineAt}" stroke="${colA}" stroke-width=".8" stroke-dasharray="3 3" style="pointer-events:none"/>` : `<line x1="${q[0]}" y1="${q[1]}" x2="${lineAt}" y2="${q[1]}" stroke="${colA}" stroke-width=".8" stroke-dasharray="3 3" style="pointer-events:none"/>`;
+        [dl, dh].forEach(m => { if (m && m.d > 0.005) o += ext(m.a) + ext(m.b) + (horiz ? cadDim(m.a[0], lineAt, m.b[0], lineAt, m.d.toFixed(2), colA) : cadDim(lineAt, m.a[1], lineAt, m.b[1], m.d.toFixed(2), colA)); });
+        if (dl && dh) {
+          const diff = Math.abs(dl.d - dh.d), ok = diff < 0.05, lab = ok ? "✓ centrado" : "Δ " + diff.toFixed(2) + " mm", w = lab.length * 7 + 14;
+          const mx = horiz ? (sx(si.A[0]) + sx(si.B[0])) / 2 : lineAt + (dirPx > 0 ? 1 : -1) * (w / 2 + 10), my = horiz ? lineAt + (dirPx > 0 ? 1 : -1) * 22 : (sy(si.A[1]) + sy(si.B[1])) / 2;
+          o += `<rect x="${mx - w / 2}" y="${my - 9}" width="${w}" height="18" rx="9" fill="${ok ? "#d1fadf" : "#fef0c7"}" stroke="${ok ? "#079455" : "#dc6803"}" style="pointer-events:none"/>` + TX(mx, my + 4, lab, { s: 11.5, c: ok ? "#067647" : "#b54708", w: 700 });
+        }
+      }
+    }
     const d = E.drag;
     if (d && d.moved && d.seg) {   // ghost of the original position + live displacement
       o += `<line x1="${sx(d.oa[0])}" y1="${sy(d.oa[1])}" x2="${sx(d.ob[0])}" y2="${sy(d.ob[1])}" stroke="#667085" stroke-width="1.6" stroke-dasharray="5 4" style="pointer-events:none"/>`;

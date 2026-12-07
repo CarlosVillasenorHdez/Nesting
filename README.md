@@ -280,3 +280,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.9.11 — instalaciones de solo lectura (hosting)
 - Error visto: `OSError: [Errno 30] Read-only file system: '/var/task/data'` al guardar en el catálogo cuando la app corre en un hosting serverless. Ahora, si la carpeta `data/` no se puede escribir, la app usa una carpeta temporal (sembrada con `boxes.json`) y `/api/health` indica `"ephemeral": true` con una advertencia: **ahí el catálogo y las cachés pueden desaparecer al reiniciarse**. Para que sean permanentes: ejecutar en local (`./run.sh`) o en un servidor con disco persistente y `NESTBOX_DATA` apuntando a él. Prueba: `tests/readonly_test.py`.
+
+## v0.9.12 — más cotas CAD: ángulos y centrado
+- Al seleccionar una línea del editor vectorial se dibujan también los **ángulos interiores** en ambos extremos (arco + valor, ∠A / ∠B en el panel) y las **cotas de cada extremo** hasta el siguiente nodo de la cadena (p. ej. 8.00 | 8.00) con la etiqueta **✓ centrado** o **Δ x mm** si no está centrada.
