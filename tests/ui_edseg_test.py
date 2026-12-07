@@ -19,6 +19,14 @@ with sync_playwright() as p:
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 60, y + 25, steps=6); pg.mouse.up(); pg.wait_for_timeout(1500)
     x1 = pg.evaluate(f"ST.box.paths[{seg['pi']}].pts[{seg['i']}][0]"); print("moved x", seg["x0"], "->", x1); assert x1 > seg["x0"] + 3, "line did not move"
     assert pg.evaluate("JSON.stringify(V())") == v0, ("view changed", v0, pg.evaluate("JSON.stringify(V())"))
+    # CAD dimensions: live Δ shown, distance to the neighbouring parallel lines, editable
+    assert pg.evaluate("!!E.lastMove"), "the last displacement must be shown"
+    ids = [i for i in ("esDn", "esDp") if pg.evaluate(f"!!document.getElementById('{i}')")]; print("distance fields", ids); assert ids, "no distance to a parallel line"
+    assert pg.evaluate("document.querySelectorAll('#ovl polygon').length") >= 2, "dimension arrows are drawn"
+    did = ids[0]; d0 = float(pg.input_value("#" + did)); xa = pg.evaluate(f"ST.box.paths[{seg['pi']}].pts[{seg['i']}][0]")
+    pg.fill("#" + did, str(round(d0 + 5, 2))); pg.dispatch_event("#" + did, "change"); pg.wait_for_timeout(1500)
+    xb = pg.evaluate(f"ST.box.paths[{seg['pi']}].pts[{seg['i']}][0]"); print("dist", d0, "->", d0 + 5, "x", xa, "->", xb)
+    assert abs(abs(xb - xa) - 5) < 0.06, "line did not move by the typed distance change"
     # change its length
     pg.fill("#esL", str(round(L0 - 6.7, 2))); pg.dispatch_event("#esL", "change"); pg.wait_for_timeout(1500)
     s = pg.evaluate(f"(()=>{{const p=ST.box.paths[{seg['pi']}];return Math.hypot(p.pts[{seg['i']}][0]-p.pts[{seg['i']}+1][0],p.pts[{seg['i']}][1]-p.pts[{seg['i']}+1][1])}})()")

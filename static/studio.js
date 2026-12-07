@@ -277,8 +277,8 @@ afterDesigns = function () {
 };
 
 /* ------------------------------------------------------------------ vector editor */
-Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)" });
-Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)" });
+Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der." });
+Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right" });
 const E = ST.ed;
 const EL = document.createElement("div"); EL.className = "edtools"; EL.style.display = "none";
 $("toolMeas").insertAdjacentElement("afterend", EL);
@@ -340,7 +340,7 @@ svg.addEventListener("pointerdown", e => {
       e.stopImmediatePropagation(); const P = ST.box.paths, p = P[hs.pi], a = { pi: hs.pi, ni: hs.si }, b = { pi: hs.pi, ni: hs.sj };
       const grp = []; [...linked(a.pi, a.ni), ...linked(b.pi, b.ni)].forEach(g => { if (!grp.some(h => h.pi === g.pi && h.ni === g.ni)) grp.push(g); });
       const A = p.pts[hs.si], B = p.pts[hs.sj], axis = Math.abs(A[1] - B[1]) < 0.05 ? "h" : Math.abs(A[0] - B[0]) < 0.05 ? "v" : "free";
-      E.sel = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
+      E.sel = null; E.lastMove = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, oa: A.slice(), ob: B.slice(), dx: 0, dy: 0, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
       svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
     E.sel = null; E.seg = null; showNodePanel(); return;
@@ -365,17 +365,17 @@ svg.addEventListener("pointermove", e => {
       d.orig.forEach(o => { if (dx !== 0 || d.axis === "free") { const t_ = q[0] - (o[0] + dx); if (Math.abs(t_) < bx) { bx = Math.abs(t_); sxn = t_; } } if (dy !== 0 || d.axis === "free") { const t_ = q[1] - (o[1] + dy); if (Math.abs(t_) < by) { by = Math.abs(t_); syn = t_; } } }); }));
     if (dx !== 0 || d.axis === "free") dx += sxn; if (dy !== 0 || d.axis === "free") dy += syn;
     const r2 = v => Math.round(v * 100) / 100;
-    d.grp.forEach((g, k) => { ST.box.paths[g.pi].pts[g.ni] = [r2(d.orig[k][0] + dx), r2(d.orig[k][1] + dy)]; });
+    d.grp.forEach((g, k) => { ST.box.paths[g.pi].pts[g.ni] = [r2(d.orig[k][0] + dx), r2(d.orig[k][1] + dy)]; }); d.dx = r2(dx); d.dy = r2(dy);
     e.stopImmediatePropagation(); showNodePanel(); render(); return;
   }
   if (E.drag) {
     const d = E.drag, skip = d.grp, p = snapEd(px, py, e.shiftKey, d.start, skip);
     if (!d.moved) { push(); d.moved = true; }
-    d.grp.forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [p[0], p[1]]; }); e.stopImmediatePropagation(); showNodePanel(); render(); return;
+    d.grp.forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [p[0], p[1]]; }); d.cur = [p[0], p[1]]; e.stopImmediatePropagation(); showNodePanel(); render(); return;
   }
   E.cur = snapEd(px, py, e.shiftKey, E.pend); E.hov = E.tool === "move" ? hitNode(px, py) : (hitSeg(px, py) || null); if (E.tool === "move" && !E.hov) E.hov = null; scheduleRender();
 }, true);
-svg.addEventListener("pointerup", e => { if (E.drag) { const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) syncSoon(); showNodePanel(); render(); } }, true);
+svg.addEventListener("pointerup", e => { if (E.drag) { const dd = E.drag; if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm"; const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) syncSoon(); showNodePanel(); render(); } }, true);
 document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
@@ -389,19 +389,44 @@ function segInfo() {
   const A = p.pts[E.seg.si], B = p.pts[E.seg.sj], L = Math.hypot(B[0] - A[0], B[1] - A[1]); return { A, B, L, ang: ((Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI) + 360) % 360 };
 }
 let SEGFIX = "A";
-function showSegPanel() {
+/* nearest parallel lines on both sides (the distances a draughtsman would dimension) */
+function refDists(si) {
+  if (!si || !E.seg) return null;
+  const horiz = Math.abs(si.A[1] - si.B[1]) < 0.05, vert = Math.abs(si.A[0] - si.B[0]) < 0.05; if (!horiz && !vert) return null;
+  const k = horiz ? 1 : 0, m = horiz ? 0 : 1, c = si.A[k], lo = Math.min(si.A[m], si.B[m]), hi = Math.max(si.A[m], si.B[m]); let neg = null, pos = null;
+  ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => {
+    if (pi === E.seg.pi && i === E.seg.si) return; const P = p.pts[i], Q = p.pts[j]; if (Math.abs(P[k] - Q[k]) > 0.05) return;
+    const a = Math.max(lo, Math.min(P[m], Q[m])), b = Math.min(hi, Math.max(P[m], Q[m])); if (b - a < 0.5) return;
+    const d = P[k] - c; if (Math.abs(d) < 0.05) return;
+    const r = { d: Math.abs(d), at: P[k], mid: (a + b) / 2 };
+    if (d < 0) { if (!neg || r.d < neg.d) neg = r; } else if (!pos || r.d < pos.d) pos = r;
+  }));
+  return { horiz, c, neg, pos };
+}
+function cadDim(x1, y1, x2, y2, label, col) {   // screen coordinates, arrows at both ends, label on a white plate
+  const L = Math.hypot(x2 - x1, y2 - y1); if (L < 4) return ""; const ux = (x2 - x1) / L, uy = (y2 - y1) / L, nx = -uy, ny = ux, a = 7, w = 3;
+  const arrow = (x, y, sgn) => `<polygon points="${x},${y} ${x + sgn * ux * a + nx * w},${y + sgn * uy * a + ny * w} ${x + sgn * ux * a - nx * w},${y + sgn * uy * a - ny * w}" fill="${col}"/>`;
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, tw = label.length * 7.2 + 10;
+  return `<g style="pointer-events:none"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="1.2"/>${arrow(x1, y1, 1)}${arrow(x2, y2, -1)}
+    <rect x="${mx - tw / 2}" y="${my - 9}" width="${tw}" height="18" rx="4" fill="#fff" fill-opacity=".92" stroke="${col}" stroke-width=".8"/>` + TX(mx, my + 4.5, label, { s: 12, c: col, w: 700 }) + "</g>";
+}
+function showSegPanel(force) {
   const p = $("edPanel"), si = segInfo(); if (!si) { E.seg = null; p.style.display = "none"; return; }
-  if (p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("esL"); if (l && document.activeElement !== l) l.value = si.L.toFixed(2); return; }
+  if (!force && p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("esL"); if (l && document.activeElement !== l) l.value = si.L.toFixed(2); return; }
   p.style.display = "flex";
   p.innerHTML = `<b>${esc(t("e_seg"))}</b> ${esc(t("e_len"))} <input type="number" step="0.1" min="0.1" id="esL" value="${si.L.toFixed(2)}" style="width:80px"> mm
     ${esc(t("e_fix"))} <select id="esF"><option value="A" ${SEGFIX === "A" ? "selected" : ""}>${esc(t("e_fixA"))}</option><option value="C" ${SEGFIX === "C" ? "selected" : ""}>${esc(t("e_fixC"))}</option><option value="B" ${SEGFIX === "B" ? "selected" : ""}>${esc(t("e_fixB"))}</option></select>
     · ${esc(t("e_shift"))} <input type="number" step="0.1" id="esM" value="0" style="width:70px"> mm ${esc(t("e_up"))} <button class="btn sm" id="esMb">↵</button>
-    <span style="color:#667085">${esc(t("e_ang"))} ${si.ang.toFixed(1)}°</span>`;
+    <span style="color:#667085">${esc(t("e_ang"))} ${si.ang.toFixed(1)}°</span>
+    ${(() => { const rd = refDists(si); if (!rd) return ""; const nm = rd.horiz ? [t("e_below"), t("e_above")] : [t("e_left"), t("e_right")];
+      return [["esDn", rd.neg, nm[0]], ["esDp", rd.pos, nm[1]]].filter(x => x[1]).map(([id, r, n]) => `<span>· ${esc(n)} <input type="number" step="0.1" min="0" id="${id}" value="${r.d.toFixed(2)}" style="width:76px"> mm</span>`).join(""); })()}
+    ${E.lastMove ? `<span style="color:#6d28d9;font-weight:600">Δ ${esc(E.lastMove)}</span>` : ""}`;
+  p.style.flexWrap = "wrap"; p.style.maxWidth = "820px";
   const nodesOf = k => { const q = ST.box.paths[E.seg.pi], n = k === "A" ? E.seg.si : E.seg.sj; return linked(E.seg.pi, n); };
   const moveNodes = (list, dx, dy) => { const seen = new Set(); list.forEach(g => { const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key); const q = ST.box.paths[g.pi].pts[g.ni]; ST.box.paths[g.pi].pts[g.ni] = [Math.round((q[0] + dx) * 100) / 100, Math.round((q[1] + dy) * 100) / 100]; }); };
   $("esF").onchange = e => { SEGFIX = e.target.value; };
   $("esL").onchange = () => {
-    const nl = parseFloat($("esL").value), s0 = segInfo(); if (!s0 || !isFinite(nl) || nl <= 0) return;
+    const nl = parseFloat($("esL").value), s0 = segInfo(); if (!s0 || !isFinite(nl) || nl <= 0 || Math.abs(nl - s0.L) < 0.005) return;
     /* end A = left (or lower) end, end B = right (or upper) end, so "fixed" has a visible meaning */
     const aFirst = s0.A[0] < s0.B[0] - 0.05 || (Math.abs(s0.A[0] - s0.B[0]) <= 0.05 && s0.A[1] <= s0.B[1]); const lo = aFirst ? "A" : "B", hi = aFirst ? "B" : "A";
     const ux = (s0.B[0] - s0.A[0]) / s0.L, uy = (s0.B[1] - s0.A[1]) / s0.L, d = nl - s0.L;   // along A→B
@@ -409,14 +434,21 @@ function showSegPanel() {
     const fix = SEGFIX === "A" ? lo : SEGFIX === "B" ? hi : "C";
     if (fix === "C") { moveNodes(gA, -ux * d / 2, -uy * d / 2); moveNodes(gB, ux * d / 2, uy * d / 2); }
     else if (fix === "A") moveNodes(gB, ux * d, uy * d); else moveNodes(gA, -ux * d, -uy * d);
-    syncSoon(); showNodePanel(); render();
+    syncSoon(); showSegPanel(true); render();
   };
   const shift = () => {
     const m = parseFloat($("esM").value), s0 = segInfo(); if (!s0 || !isFinite(m) || !m) return;
     let nx, ny; if (Math.abs(s0.A[1] - s0.B[1]) < 0.05) { nx = 0; ny = 1; } else if (Math.abs(s0.A[0] - s0.B[0]) < 0.05) { nx = 1; ny = 0; } else { nx = -(s0.B[1] - s0.A[1]) / s0.L; ny = (s0.B[0] - s0.A[0]) / s0.L; }
-    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); $("esM").value = 0; syncSoon(); showNodePanel(); render();
+    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); E.lastMove = (nx ? "x " : ny && Math.abs(nx) < 1e-9 && ny === 1 ? "y " : "") + (m > 0 ? "+" : "") + m.toFixed(2) + " mm"; $("esM").value = 0; syncSoon(); showSegPanel(true); render();
   };
   $("esM").onchange = shift; $("esMb").onclick = shift;
+  const setDist = (which, el) => {
+    const s0 = segInfo(), rd = refDists(s0); if (!s0 || !rd || !rd[which]) return; const nv = parseFloat(el.value); if (!isFinite(nv) || nv < 0) return;
+    const delta = which === "neg" ? nv - rd.neg.d : -(nv - rd.pos.d); if (Math.abs(delta) < 0.005) return;
+    const nx = rd.horiz ? 0 : delta, ny = rd.horiz ? delta : 0; push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx, ny);
+    E.lastMove = (rd.horiz ? "y " : "x ") + (delta > 0 ? "+" : "") + delta.toFixed(2) + " mm"; syncSoon(); showSegPanel(true); render();
+  };
+  if ($("esDn")) $("esDn").onchange = () => setDist("neg", $("esDn")); if ($("esDp")) $("esDp").onchange = () => setDist("pos", $("esDp"));
 }
 function showNodePanel() {
   if (E.on && E.seg) { showSegPanel(); return; }
@@ -442,6 +474,20 @@ function editorSvg() {
   if (E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi], a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) { o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#f59f00" stroke-width="4" stroke-opacity=".7"/>` + TX((sx(a[0]) + sx(b[0])) / 2, (sy(a[1]) + sy(b[1])) / 2 - 8, `${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} mm`, { s: 12, c: "#b54708", w: 700 }); } }
   { const si = E.tool === "move" ? segInfo() : null; if (si) { const ax = sx(si.A[0]), ay = sy(si.A[1]), bx = sx(si.B[0]), by = sy(si.B[1]);
       o += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#7c3aed" stroke-width="4" stroke-opacity=".75" stroke-linecap="round"/>` + TX((ax + bx) / 2 + 14, (ay + by) / 2 - 8, `${si.L.toFixed(1)} mm`, { s: 13, c: "#6d28d9", w: 700 }); } }
+  { const si = E.tool === "move" ? segInfo() : null, rd = si ? refDists(si) : null;
+    if (rd) { const col = "#0f766e";
+      [rd.neg, rd.pos].forEach(r => { if (!r) return; const m = r.mid;
+        o += rd.horiz ? cadDim(sx(m), sy(rd.c), sx(m), sy(r.at), `${r.d.toFixed(2)}`, col) : cadDim(sx(rd.c), sy(m), sx(r.at), sy(m), `${r.d.toFixed(2)}`, col); }); }
+    const d = E.drag;
+    if (d && d.moved && d.seg) {   // ghost of the original position + live displacement
+      o += `<line x1="${sx(d.oa[0])}" y1="${sy(d.oa[1])}" x2="${sx(d.ob[0])}" y2="${sy(d.ob[1])}" stroke="#667085" stroke-width="1.6" stroke-dasharray="5 4" style="pointer-events:none"/>`;
+      const lab = [d.dx ? `Δx ${d.dx > 0 ? "+" : ""}${d.dx.toFixed(2)}` : "", d.dy ? `Δy ${d.dy > 0 ? "+" : ""}${d.dy.toFixed(2)}` : ""].filter(Boolean).join("  ") + " mm", cx = sx((d.oa[0] + d.ob[0]) / 2) + d.dx * v.s, cy = sy((d.oa[1] + d.ob[1]) / 2) - d.dy * v.s;
+      o += `<rect x="${cx + 16}" y="${cy + 14}" width="${lab.length * 7 + 12}" height="20" rx="4" fill="#6d28d9"/>` + TX(cx + 22, cy + 28, lab, { s: 12, c: "#fff", w: 700, a: "start", h: false });
+    } else if (d && d.moved && d.cur && d.start) {
+      const ddx = d.cur[0] - d.start[0], ddy = d.cur[1] - d.start[1], lab = `Δx ${ddx >= 0 ? "+" : ""}${ddx.toFixed(2)}  Δy ${ddy >= 0 ? "+" : ""}${ddy.toFixed(2)} mm`;
+      o += `<line x1="${sx(d.start[0])}" y1="${sy(d.start[1])}" x2="${sx(d.cur[0])}" y2="${sy(d.cur[1])}" stroke="#667085" stroke-width="1.4" stroke-dasharray="5 4" style="pointer-events:none"/><circle cx="${sx(d.start[0])}" cy="${sy(d.start[1])}" r="4" fill="none" stroke="#667085"/>`;
+      o += `<rect x="${sx(d.cur[0]) + 12}" y="${sy(d.cur[1]) - 30}" width="${lab.length * 7 + 12}" height="20" rx="4" fill="#6d28d9"/>` + TX(sx(d.cur[0]) + 18, sy(d.cur[1]) - 16, lab, { s: 12, c: "#fff", w: 700, a: "start", h: false });
+    } }
   if (E.tool === "move" || E.tool === "del") P.forEach((p, pi) => p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; }));
   if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += `<circle cx="${sx(E.cur[0])}" cy="${sy(E.cur[1])}" r="${E.cur[2] ? 7 : 4}" fill="none" stroke="#f59f00" stroke-width="2"/>`; }
   return o;

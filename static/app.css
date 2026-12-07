@@ -323,3 +323,5 @@ body.resizing{user-select:none;cursor:ns-resize}
 .results{min-height:0}
 .uisz{display:flex;border:1px solid #344054;border-radius:7px;overflow:hidden}
 .uisz button{background:transparent;border:0;color:#98a2b3;padding:5px 8px;cursor:pointer;font-size:12px}.uisz button:hover{background:#1d2939;color:#fff}.uisz button.on{color:#fff}
+
+#edPanel select{width:auto;padding:3px 5px;border:1px solid var(--line);border-radius:6px}

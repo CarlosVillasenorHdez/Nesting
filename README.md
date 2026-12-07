@@ -266,3 +266,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Corregido:** al ajustar un nodo (o cualquier cambio que refrescara los suajes) la vista se reajustaba sola. Venía del reajuste de la vista previa al cambiar entre «Combinar / Un pliego por caja»; ahora solo reacciona a un cambio real de modo, y el editor además conserva siempre su zoom y posición.
 - **Mover una línea completa:** en la herramienta Mover, arrastra una línea (los nodos de las esquinas que comparte se mueven con ella; en líneas horizontales/verticales solo en su perpendicular, Shift = libre; imán a nodos vecinos).
 - **Cota de la línea:** clic en una línea muestra su largo (p. ej. 16.7 mm) y permite escribir otro (10 mm) fijando el extremo A, el B o el centro; también «Mover ± mm» perpendicular. Prueba: `tests/ui_edseg_test.py`.
+
+## v0.9.8 — cotas tipo CAD en el editor vectorial
+- Al arrastrar una línea o un nodo se ve la **posición original** (punteada) y el **desplazamiento en vivo** (Δx / Δy en mm); al soltar, el panel conserva «Δ último movimiento».
+- Al seleccionar una línea se dibujan **cotas con flechas** hasta las líneas paralelas más cercanas (como una cota de AutoCAD), con su valor en mm.
+- Esas distancias son **cotas conductoras**: escribe otro valor en «dist. abajo/arriba/izq./der.» y la línea se mueve hasta cumplirlo. Junto a «Largo» y «Mover ± mm» ya se puede dimensionar todo sin arrastrar. Prueba: `tests/ui_edseg_test.py`.
