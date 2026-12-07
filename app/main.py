@@ -696,6 +696,12 @@ def grain_compare(req: NestReq):
     return {"rows": rows, "best": None if tie else best["key"], "tie": tie, "grain_set": grain_set, "sheet": [req.sheet_w, req.sheet_h]}
 
 
+class PlanImg(BaseModel):
+    design: int = Field(0, ge=0, le=20)
+    view: Literal["main", "front", "side", "top"] = "main"
+    data: str = Field(max_length=1_200_000)      # base64 JPEG of the closed box, rendered by the browser's 3D view
+
+
 class PlanInfo(BaseModel):
     client: str = Field("", max_length=120)
     product: str = Field("", max_length=160)
@@ -714,6 +720,9 @@ class PlanInfo(BaseModel):
     lang: Literal["es", "en"] = "es"
     paper: Literal["a2", "a3", "tabloid", "legal", "a4", "letter"] = "a3"     # printed paper (landscape); the drawing is scaled to fit
     pos_table: Literal["same", "page"] = "same"                               # position table on the layout sheet (up to 34 cartons) or on its own page
+    images: list[PlanImg] = Field([], max_length=20)
+    inset: bool = False                                                       # closed-box view on the carton detail sheet (die maker)
+    customer: bool = False                                                    # extra product-presentation sheet for the customer
 
 
 @app.post("/api/layouts/{lid}/plan")
@@ -1216,7 +1225,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.19"
+APP_VERSION = "0.9.20"
 
 
 @app.get("/api/health")

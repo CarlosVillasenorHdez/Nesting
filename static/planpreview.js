@@ -1,7 +1,7 @@
 /* Plano para suajero: campos prellenados con los datos del archivo + vista previa en vivo del PDF antes de generarlo. */
-Object.assign(I18N.es, { pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
+Object.assign(I18N.es, { pp_3d: "Vista 3D de la caja cerrada", pp_inset: "Mostrarla en el plano de detalle (fabricante de suajes)", pp_cust: "Añadir hoja de presentación para el cliente (isométrica, frente, lateral y superior)", pp_vw: "Vista principal", pp_iso: "Isométrica", pp_front: "Frente", pp_back: "Atrás", pp_side: "Lateral", pp_top: "Superior", pp_az: "Giro horizontal", pp_el: "Elevación", pp_3dwait: "Generando vista 3D…", pp_3derr: "No se pudo generar la vista 3D", pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
   pp_prev: "Vista previa del plano", pp_loading: "Actualizando vista previa…", pp_err: "No se pudo generar la vista previa", pp_auto: "Prellenado con los datos del archivo; edítalo si hace falta.", pp_dims_note: "Medidas estimadas del suaje cerrado (sin solapas de pegado, polvo ni lengüeta)." });
-Object.assign(I18N.en, { pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
+Object.assign(I18N.en, { pp_3d: "3D view of the closed box", pp_inset: "Show it on the detail drawing (die maker)", pp_cust: "Add a customer presentation sheet (isometric, front, side and top)", pp_vw: "Main view", pp_iso: "Isometric", pp_front: "Front", pp_back: "Back", pp_side: "Side", pp_top: "Top", pp_az: "Horizontal rotation", pp_el: "Elevation", pp_3dwait: "Rendering 3D view…", pp_3derr: "Could not render the 3D view", pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
   pp_prev: "Drawing preview", pp_loading: "Updating preview…", pp_err: "Could not build the preview", pp_auto: "Pre-filled from the file data; edit if needed.", pp_dims_note: "Estimated closed size from the dieline (without glue, dust and tuck flaps)." });
 
 /* closed-pose size of a fold model (every crease 90°, same chain as the 3D view), body + base + closing panels only */
@@ -66,6 +66,16 @@ openPlan = async function () {
     <div class="hint" id="plPapHint" style="grid-column:span 2"></div>`);
   const papHint = () => { const p = PAP.find(x => x[0] === $("pl_paper").value), k = Math.min(p[2] / 420, p[3] / 297); $("plPapHint").textContent = k < 0.8 ? t("pp_scalewarn").replace("{k}", Math.round(k * 100)) : ""; };
   papHint(); $("pl_paper").addEventListener("change", papHint);
+  const VW = { iso: [33, 28], front: [0, 0], back: [180, 0], side: [90, 0], top: [0, 89] };
+  $("plPapHint").insertAdjacentHTML("afterend", `<div class="grainbox" style="grid-column:span 2"><div class="gb-t">${esc(t("pp_3d"))}</div>
+    <label class="chk"><input type="checkbox" id="pl_inset" checked><span>${esc(t("pp_inset"))}</span></label>
+    <label class="chk"><input type="checkbox" id="pl_cust" checked><span>${esc(t("pp_cust"))}</span></label>
+    <div class="row"><label class="f"><span class="lt">${esc(t("pp_vw"))}</span><select id="pl_vw">${Object.keys(VW).map(k => `<option value="${k}">${esc(t("pp_" + (k === "iso" ? "iso" : k)))}</option>`).join("")}</select></label>
+      <label class="f"><span class="lt">${esc(t("pp_az"))}: <b id="pl_azv">33</b>°</span><input type="range" id="pl_az" min="-180" max="180" step="1" value="33"></label>
+      <label class="f"><span class="lt">${esc(t("pp_el"))}: <b id="pl_elv">28</b>°</span><input type="range" id="pl_el" min="0" max="89" step="1" value="28"></label></div>
+    <img id="plThumb" alt="" style="max-width:100%;max-height:150px;display:none;margin-top:4px;border:1px solid #e4e7ec;border-radius:6px"></div>`);
+  $("pl_vw").onchange = () => { const v = VW[$("pl_vw").value]; $("pl_az").value = v[0]; $("pl_el").value = v[1]; $("pl_azv").textContent = v[0]; $("pl_elv").textContent = v[1]; plSchedule(); };
+  ["pl_az", "pl_el"].forEach(id => $(id).addEventListener("input", () => { $("pl_azv").textContent = $("pl_az").value; $("pl_elv").textContent = $("pl_el").value; }));
   const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = t("pp_auto") + (filled.includes("dims") ? " " + t("pp_dims_note") : ""); form.insertBefore(hint, form.children[1] || null);
   plZ = "fit";
   pv.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { plZ = b.dataset.z; plShow(); });
@@ -75,6 +85,45 @@ openPlan = async function () {
 };
 let plTimer = null, plSeq = 0, plUrl = null, plZ = "fit";
 function plShow() { if (plUrl) $("plFrame").src = plUrl + "#toolbar=1&navpanes=0&zoom=" + (plZ === "fit" ? "page-fit" : plZ); }
+/* ---- off-screen renders of the closed box (three.js is loaded only when this is needed) ---- */
+const PP3D = new Map();
+function ppCrop(url) {
+  return new Promise(res => {
+    const im = new Image(); im.onload = () => {
+      const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+      for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) { const i = (y * c.width + x) * 4; if (d[i] < 244 || d[i + 1] < 244 || d[i + 2] < 244) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      if (x1 <= x0 || y1 <= y0) { res(url.split(",")[1]); return; }
+      const m = 14; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width, x1 + m); y1 = Math.min(c.height, y1 + m);
+      const o = document.createElement("canvas"); o.width = x1 - x0; o.height = y1 - y0; o.getContext("2d").drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      res(o.toDataURL("image/jpeg", 0.9).split(",")[1]);
+    }; im.onerror = () => res(null); im.src = url;
+  });
+}
+async function ppImages(info) {
+  const inset = !!($("pl_inset") && $("pl_inset").checked), cust = !!($("pl_cust") && $("pl_cust").checked);
+  info.inset = inset; info.customer = cust; info.images = [];
+  if (!inset && !cust) return;
+  try {
+    await loadFold3D(); Fold3D.init($("c3d"));
+    const az = +$("pl_az").value, el = +$("pl_el").value, views = [["main", az, el]]; if (cust) views.push(["front", 0, 0], ["side", 90, 0], ["top", 0, 89]);
+    for (let i = 0; i < state.designs.length; i++) {
+      const d = state.designs[i]; if (!d || d.shape) continue; await ensureFold(i); if (!d.fold || !d.fold.panels || !d.fold.panels.length) continue;
+      const sig = [d.die.id, d.foldKey, calMm(d), d.glueSide || "in"].join("|"); let set = false;
+      for (const [vk, a, e] of views) {
+        const key = sig + "|" + vk + a + e; let img = PP3D.get(key);
+        if (!img) {
+          if (!set) { Fold3D.opt.orient = false; Fold3D.setModel(Object.assign({}, d.fold), { thickness: calMm(d), colour: false, grooves: false, glueGlow: false, glueSide: d.glueSide || "in" }, true); set = true; }
+          const raw = Fold3D.capture({ az: a, el: e, w: 1000, h: 760 }); img = raw ? await ppCrop(raw) : null; if (img) { PP3D.set(key, img); if (PP3D.size > 40) PP3D.delete(PP3D.keys().next().value); }
+        }
+        if (img) info.images.push({ design: i, view: vk, data: img });
+      }
+    }
+    if (state.tab === "3d") load3D();
+    const th = $("plThumb"), m0 = info.images.find(x => x.view === "main"); if (th) { th.style.display = m0 ? "" : "none"; if (m0) th.src = "data:image/jpeg;base64," + m0.data; }
+  } catch (e) { info.images = []; info.inset = false; info.customer = false; try { toast(t("pp_3derr"), true); } catch (er) { } }
+}
+window.ppExtra = ppImages;
 function plInfo() {
   const info = {}; PLF.forEach(([k]) => info[k] = ($("pl_" + k).value || "").trim()); info.notes = $("pl_notes").value; info.lang = $("pl_lang").value; info.paper = $("pl_paper") ? $("pl_paper").value : "a3"; info.pos_table = $("pl_postab") ? $("pl_postab").value : "same";
   if (!info.client) info.client = "—"; if (!info.product) info.product = "—"; return info;
@@ -84,7 +133,8 @@ async function plPreview() {
   if (!$("mPlan").classList.contains("on") || !state.layout) return;
   const my = ++plSeq, st = $("plPvSt"); if (st) st.textContent = "· " + t("pp_loading");
   try {
-    const r = await fetch(`/api/layouts/${state.layout.layout_id}/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(plInfo()) });
+    const inf = plInfo(); if (st) st.textContent = "· " + t("pp_3dwait"); await ppImages(inf); if (my !== plSeq) return; if (st) st.textContent = "· " + t("pp_loading");
+    const r = await fetch(`/api/layouts/${state.layout.layout_id}/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(inf) });
     if (!r.ok) throw new Error(r.status);
     const blob = await r.blob(); if (my !== plSeq) return;
     const old = plUrl; plUrl = URL.createObjectURL(blob); plShow(); if (old) setTimeout(() => URL.revokeObjectURL(old), 3000);

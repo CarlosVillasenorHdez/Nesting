@@ -297,6 +297,26 @@ function animateTo(target, secs, done) {
   };
   anim = { id: requestAnimationFrame(tick) };
 }
+/* Off-screen still of the current model for the PDF drawings: closed pose (p=1) seen from azimuth/elevation (degrees), white background, JPEG. */
+function capture(o) {
+  o = Object.assign({ az: 33, el: 28, w: 1100, h: 800, p: 1, bg: 0xffffff }, o || {});
+  if (!ready || !M || !M.panels.length) return null;
+  const sz = renderer.getSize(new THREE.Vector2()), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  const keep = { p: progress, pos: camera.position.clone(), tg: controls.target.clone(), fol: follow, asp: camera.aspect, pr: renderer.getPixelRatio(), step: cb.step };
+  cb.step = () => { }; follow = false;
+  try {
+    renderer.setPixelRatio(1); renderer.setSize(o.w, o.h, false); camera.aspect = o.w / o.h; camera.updateProjectionMatrix();
+    apply(o.p); world.updateMatrixWorld(true);
+    const az = o.az * Math.PI / 180, el = clamp(o.el, -89, 89) * Math.PI / 180;
+    camera.position.copy(controls.target).add(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(spanned * 2.2));
+    frame(1);
+    renderer.setClearColor(o.bg, 1); renderer.render(scene, camera);
+    return renderer.domElement.toDataURL("image/jpeg", 0.92);
+  } finally {
+    cb.step = keep.step; renderer.setClearColor(cc, ca); renderer.setPixelRatio(keep.pr); renderer.setSize(sz.x, sz.y, false); camera.aspect = keep.asp; camera.updateProjectionMatrix();
+    follow = keep.fol; apply(keep.p); camera.position.copy(keep.pos); controls.target.copy(keep.tg); controls.update(); draw();
+  }
+}
 function snapshot() { drawNow(); return renderer.domElement.toDataURL("image/png"); }
 
 /* Collisions of the tuck tongue (and its flat parts) against the rest, sampled along the motion. */
@@ -311,5 +331,5 @@ function sweep(n = 40) {
   apply(keep); return res;
 }
 window.Fold3D = { model: () => M, offs: () => offs, depths: () => colls.map(([a, b, d]) => [M.panels[a].name, M.panels[b].name, +d.toFixed(3)]), sweep, tune: (a, b, c) => { if (a !== undefined) TONGUE.from = a; if (b !== undefined) TONGUE.dur = b; if (c !== undefined) TONGUE.slide = c; },  collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
-  setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim, glueInfo: () => lastGlue };
+  setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim, glueInfo: () => lastGlue, capture };
 window.dispatchEvent(new Event("fold3d-ready"));

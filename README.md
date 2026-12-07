@@ -314,3 +314,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Servidor:** arranca en ~0.3 s en lugar de ~1.8 s y ocupa **~70 MB en reposo (antes ~137 MB)**; tras un nesting ~142 MB (antes ~198 MB). Se quitó `scipy.signal` (la convolución FFT usa `scipy.fft`, mismo resultado), `scipy.ndimage` solo se carga al analizar una foto, se devuelve memoria al sistema tras cada nesting y los almacenes en memoria son más chicos (60 nestings / 30 suajes; el resto se recupera de disco o del navegador).
 - **Navegador:** compresión gzip (app.js 75 KB → 23 KB, three.js 690 KB → 173 KB), **el 3D (three.js) se carga solo al abrir esa vista**: la carga inicial baja de ~1.2 MB a ~0.1 MB y la memoria JS de 4.5 a 2.2 MB. Librerías externas con caché de un día; los guardados automáticos no corren con la pestaña oculta.
 - Mismo nesting (mismas posiciones y número de cajas) y todas las pruebas pasan.
+
+## v0.9.20 — plano con la caja cerrada en 3D (fabricante y cliente)
+- En el formulario del plano, sección **Vista 3D de la caja cerrada**: vista (isométrica, frente, atrás, lateral, superior) con **giro horizontal y elevación** ajustables y miniatura.
+- **Plano de detalle (fabricante):** muestra la caja cerrada junto al desarrollado con sus cotas (opción marcada por defecto).
+- **Hoja de presentación para el cliente:** una hoja por diseño con la vista isométrica grande + frente, lateral y superior, medidas cerradas, material, espacio de aprobación con nombre/firma/fecha. Se usa el mismo cuadro de datos (revisión, fecha, hoja n de N).
+- Las imágenes se generan en el navegador con la vista 3D (respeta calibre y solapa de pegado interna/externa), se recortan y viajan en el pedido del PDF; el 3D se carga solo si se piden. Imagen ilustrativa de la estructura, sin arte ni acabados.

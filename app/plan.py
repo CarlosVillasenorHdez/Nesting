@@ -25,7 +25,7 @@ TXT = {
         "flat": "TAMAÑO DESARROLLADO", "bleedsize": "CON SANGRADO", "gluef": "Pestaña de pegado", "total": "TOTAL", "usable": "ÁREA ÚTIL", "spacing": "SEPARACIÓN ENTRE CAJAS", "page": "de",
         "gen_notes": ["Todas las cotas en milímetros.", "Línea roja: corte. Línea azul discontinua: hendido. Línea turquesa: perforado. Línea verde: sangrado (referencia).",
                       "La fibra del cartón debe correr en el sentido de la flecha morada.", "Verificar con el fabricante el ancho de regla y el calibre antes de fabricar."],
-        "dims_int": "MEDIDAS DEL PRODUCTO", "obs": "OBSERVACIONES", "made": "Generado con NestBox", "paper": "Papel", "printscale": "impresión al", "postab": "TABLA DE POSICIONES (esquina inferior izquierda de cada caja, desde la esquina inferior izquierda del pliego)", "desig": "Diseños",
+        "dims_int": "MEDIDAS DEL PRODUCTO", "obs": "OBSERVACIONES", "made": "Generado con NestBox", "view3d": "VISTA 3D — CAJA CERRADA", "title4": "PRESENTACIÓN DEL PRODUCTO", "closed": "MEDIDAS CERRADAS", "approve": "APROBACIÓN DEL CLIENTE", "sign": "Nombre y firma", "ill": "Imagen ilustrativa de la estructura; no incluye arte ni acabados.", "v_main": "Vista isométrica", "v_front": "Frente", "v_side": "Lateral", "v_top": "Superior", "paper": "Papel", "printscale": "impresión al", "postab": "TABLA DE POSICIONES (esquina inferior izquierda de cada caja, desde la esquina inferior izquierda del pliego)", "desig": "Diseños",
     },
     "en": {
         "client": "CUSTOMER", "product": "PRODUCT", "job": "JOB / PO", "die": "DIE No.", "material": "MATERIAL", "maker": "DIE MAKER",
@@ -39,7 +39,7 @@ TXT = {
         "flat": "FLAT SIZE", "bleedsize": "WITH BLEED", "gluef": "Glue flap", "total": "TOTAL", "usable": "USABLE AREA", "spacing": "SPACING BETWEEN CARTONS", "page": "of",
         "gen_notes": ["All dimensions in millimetres.", "Red: cut. Blue dashed: crease. Teal: perforation. Green: bleed (reference).",
                       "Carton grain must run in the direction of the purple arrow.", "Confirm rule width and board caliper with the die maker before manufacturing."],
-        "dims_int": "PRODUCT DIMENSIONS", "obs": "REMARKS", "made": "Generated with NestBox", "paper": "Paper", "printscale": "printed at", "postab": "POSITION TABLE (lower-left corner of each carton, from the lower-left corner of the sheet)", "desig": "Designs",
+        "dims_int": "PRODUCT DIMENSIONS", "obs": "REMARKS", "made": "Generated with NestBox", "view3d": "3D VIEW — CLOSED BOX", "title4": "PRODUCT PRESENTATION", "closed": "CLOSED SIZE", "approve": "CUSTOMER APPROVAL", "sign": "Name and signature", "ill": "Illustrative image of the structure; artwork and finishes not included.", "v_main": "Isometric view", "v_front": "Front", "v_side": "Side", "v_top": "Top", "paper": "Paper", "printscale": "printed at", "postab": "POSITION TABLE (lower-left corner of each carton, from the lower-left corner of the sheet)", "desig": "Designs",
     },
 }
 
@@ -224,15 +224,38 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
     from shapely import affinity
     from .nesting import rot_geom
 
+    import base64
+    from reportlab.lib.utils import ImageReader
     D = _Doc(info, lang, paper=str(info.get("paper") or "a3"))
     t, c = D.t, D.c
+    imgs = {}
+    for im in info.get("images") or []:
+        try:
+            raw = base64.b64decode(im["data"].split(",")[-1])
+            imgs[(int(im["design"]), im["view"])] = ImageReader(io.BytesIO(raw))
+        except Exception:  # noqa: BLE001 - a bad image never breaks the drawing
+            pass
+
+    def put_img(key, x0, y0, x1, y1, valign="c"):
+        """Draw the image inside the box (x0,y0)-(x1,y1) mm keeping its aspect; returns the drawn rectangle or None."""
+        ir = imgs.get(key)
+        if ir is None:
+            return None
+        iw, ih = ir.getSize()
+        k = min((x1 - x0) / iw, (y1 - y0) / ih)
+        w, h = iw * k, ih * k
+        x = x0 + ((x1 - x0) - w) / 2
+        y = y1 - h if valign == "t" else y0 + ((y1 - y0) - h) / 2
+        c.drawImage(ir, x * mm, y * mm, w * mm, h * mm)
+        return x, y, w, h
     s = L.spec
     W, H = s.width, s.height
     ux0, uy0, ux1, uy1 = s.usable()
     ndes = len(L.designs)
     nrows = len(L.placements)
     same = str(info.get("pos_table") or "same") == "same" and nrows <= 34
-    D.total = (1 if same else 2) + ndes
+    cust = bool(info.get("customer")) and any(k[1] == "main" for k in imgs)
+    D.total = (1 if same else 2) + ndes + (ndes if cust else 0)
     TW = 92.0                                   # width of the position table strip when it sits on the layout sheet
 
     # ------------------------------------------------------------ page 1: sheet layout
@@ -420,6 +443,18 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
                 D.arrow(cxm, cym - 18, cxm, cym + 18, 3)
             c.restoreState()
             D.text(cxm + (0 if g == "x" else 6), cym + (4 if g == "x" else 0), f"{t['grain_box']}", 6.5, True, "c", (.49, .23, .93), rot=0 if g == "x" else 90)
+        # closed-box view (die maker copy): right of the dieline if it fits, else left
+        if info.get("inset") and (di, "main") in imgs:
+            gap_ = 24.0
+            rx0, rx1 = PX(x1) + gap_, D.PW - 22.0
+            lx0, lx1 = 14.0, PX(x0) - 30.0
+            bx0_, bx1_ = (rx0, rx1) if rx1 - rx0 >= 55 else ((lx0, lx1) if lx1 - lx0 >= 55 else (None, None))
+            if bx0_ is not None:
+                by0_, by1_ = 72.0, D.PH - 40.0
+                D.text(bx0_, by1_ + 4, t["view3d"], 6.5, True)
+                r_ = put_img((di, "main"), bx0_, by0_, min(bx1_, bx0_ + 130), by1_ - 2, valign="t")
+                if r_ and info.get("dims"):
+                    D.text(bx0_, r_[1] - 5, f"{t['closed']}: {str(info['dims'])[:60]}", 6)
         # data block (left-bottom)
         bl = [(t["flat"], f"{w:.1f} × {h:.1f} mm")]
         bb = [p for p, _c, r in paths if r == "bleed"]
@@ -430,4 +465,31 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
             bl.append((t["dims_int"], str(info["dims"])))
         for i, (k, v) in enumerate(bl):
             D.text(14, 56 - i * 5.2, f"{k}:", 6.5); D.text(60, 56 - i * 5.2, v[:70], 7, True)
+    # ------------------------------------------------------------ customer presentation sheets (closed box, several views)
+    if cust:
+        for di, dsg in enumerate(L.designs):
+            if (di, "main") not in imgs:
+                continue
+            D.scale_txt = "—"
+            D.new_page(t["title4"] + (f"  —  {dsg.name}" if ndes > 1 else ""))
+            top, bot = D.PH - 24.0, 68.0
+            put_img((di, "main"), 16, bot, 262, top, valign="c")
+            cx0, cw_, ch_ = 276.0, 130.0, (top - bot - 12) / 3
+            for vi, vk in enumerate(("front", "side", "top")):
+                y1_ = top - vi * (ch_ + 6)
+                if (di, vk) in imgs:
+                    put_img((di, vk), cx0, y1_ - ch_ + 7, cx0 + cw_, y1_, valign="c")
+                    D.text(cx0, y1_ - ch_ + 3, t["v_" + vk], 6, True, color=(.35, .35, .35))
+            D.text(16, bot - 6, t["v_main"], 6, True, color=(.35, .35, .35))
+            kv = [(t["product"], info.get("product") or dsg.name)]
+            if info.get("dims"):
+                kv.append((t["closed"], str(info["dims"])))
+            if info.get("material"):
+                kv.append((t["material"], str(info["material"])))
+            for i_, (k_, v_) in enumerate(kv):
+                D.text(16, 52 - i_ * 5.4, f"{k_}:", 6.5); D.text(52, 52 - i_ * 5.4, str(v_)[:80], 7.5, True)
+            D.text(16, 52 - len(kv) * 5.4 - 3, t["ill"], 5.2, color=(.45, .45, .45))
+            D.text(16, 26, t["approve"], 6.5, True)
+            D.line(16, 20, 120, 20); D.text(16, 16.8, t["sign"], 5, color=(.4, .4, .4))
+            D.line(130, 20, 190, 20); D.text(130, 16.8, t["date"].capitalize(), 5, color=(.4, .4, .4))
     return D.finish()
