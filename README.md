@@ -304,3 +304,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 ## v0.9.17 — plano para suajero: datos del archivo y vista previa en vivo
 - Al abrir el plano se llenan solos **Producto** (nombre del archivo), **Medidas del producto** (L × A × H del suaje cerrado, estimadas del trazado) y **Material y calibre** (del calibre del diseño). Si ya los editaste a mano no se pisan; si siguen como se llenaron, se actualizan con el diseño actual.
 - **Vista previa del PDF** junto al formulario: se regenera sola unos instantes después de cada cambio, antes de generar el archivo.
+
+## v0.9.18 — plano: formato de papel, tabla de posiciones en la misma hoja y zoom
+- **Formato de papel del plano:** Carta, Doble carta (11×17 in), Oficio, A4, A3 y A2 (apaisado). El dibujo se escala para caber y la **escala del cuadro de datos es la real impresa**; el pie de página indica papel y % de impresión. Con Carta/A4 se avisa que el plano se reduce a ~66–71 % (cotas pequeñas).
+- **Tabla de posiciones** (esquina inferior izquierda de cada caja medida desde la esquina inferior izquierda del pliego: es lo que usa el suajero/operador para ubicar cada caja): ahora va **en la misma hoja del pliego** (hasta 34 cajas) o, a elección, en hoja aparte.
+- **Vista previa con zoom** (Ajustar, 100, 150, 200, 300 % y visor del navegador) y botón **Ampliar** que oculta el formulario.

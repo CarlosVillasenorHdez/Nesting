@@ -35,10 +35,10 @@ function openPlan() {
   $("mPlan").classList.add("on"); $("plGo").onclick = genPlan; $("pl_client").focus();
 }
 async function genPlan() {
-  const info = {}; PLF.forEach(([k]) => info[k] = $("pl_" + k).value.trim()); info.notes = $("pl_notes").value; info.lang = $("pl_lang").value;
+  const info = {}; PLF.forEach(([k]) => info[k] = $("pl_" + k).value.trim()); info.notes = $("pl_notes").value; info.lang = $("pl_lang").value; if ($("pl_paper")) { info.paper = $("pl_paper").value; info.pos_table = $("pl_postab").value; try { localStorage.setItem("nestbox.plan.fmt", JSON.stringify([info.paper, info.pos_table])); } catch (e) { } }
   const msg = $("plMsg"); msg.style.display = "none";
   if (!info.client || !info.product) { msg.textContent = t("pl_req"); msg.style.display = ""; (info.client ? $("pl_product") : $("pl_client")).focus(); return; }
-  PL.v = Object.assign({}, info); delete PL.v.lang; try { localStorage.setItem(PLK, JSON.stringify(PL.v)); } catch (e) { }
+  PL.v = Object.assign({}, info); delete PL.v.lang; delete PL.v.paper; delete PL.v.pos_table; try { localStorage.setItem(PLK, JSON.stringify(PL.v)); } catch (e) { }
   const b = $("plGo"); b.disabled = true; b.textContent = t("pl_busy");
   try {
     const r = await fetch(`/api/layouts/${state.layout.layout_id}/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(info) });

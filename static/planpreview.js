@@ -1,6 +1,8 @@
 /* Plano para suajero: campos prellenados con los datos del archivo + vista previa en vivo del PDF antes de generarlo. */
-Object.assign(I18N.es, { pp_prev: "Vista previa del plano", pp_loading: "Actualizando vista previa…", pp_err: "No se pudo generar la vista previa", pp_auto: "Prellenado con los datos del archivo; edítalo si hace falta.", pp_dims_note: "Medidas estimadas del suaje cerrado (sin solapas de pegado, polvo ni lengüeta)." });
-Object.assign(I18N.en, { pp_prev: "Drawing preview", pp_loading: "Updating preview…", pp_err: "Could not build the preview", pp_auto: "Pre-filled from the file data; edit if needed.", pp_dims_note: "Estimated closed size from the dieline (without glue, dust and tuck flaps)." });
+Object.assign(I18N.es, { pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
+  pp_prev: "Vista previa del plano", pp_loading: "Actualizando vista previa…", pp_err: "No se pudo generar la vista previa", pp_auto: "Prellenado con los datos del archivo; edítalo si hace falta.", pp_dims_note: "Medidas estimadas del suaje cerrado (sin solapas de pegado, polvo ni lengüeta)." });
+Object.assign(I18N.en, { pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
+  pp_prev: "Drawing preview", pp_loading: "Updating preview…", pp_err: "Could not build the preview", pp_auto: "Pre-filled from the file data; edit if needed.", pp_dims_note: "Estimated closed size from the dieline (without glue, dust and tuck flaps)." });
 
 /* closed-pose size of a fold model (every crease 90°, same chain as the 3D view), body + base + closing panels only */
 function closedDims(fold) {
@@ -53,16 +55,28 @@ openPlan = async function () {
   body.style.cssText = "display:grid;grid-template-columns:minmax(360px,440px) 1fr;gap:14px;align-items:start";
   body.appendChild(form);
   const pv = document.createElement("div"); pv.id = "plPrev"; pv.style.cssText = "position:sticky;top:0;min-height:520px";
-  pv.innerHTML = `<div class="lt" style="font-weight:600;margin-bottom:4px">${esc(t("pp_prev"))} <span id="plPvSt" class="hint" style="font-weight:400"></span></div><iframe id="plFrame" title="preview" style="width:100%;height:62vh;min-height:480px;border:1px solid var(--line,#d0d5dd);border-radius:8px;background:#f2f4f7"></iframe>`;
+  pv.innerHTML = `<div class="lt" style="font-weight:600;margin-bottom:4px">${esc(t("pp_prev"))} <span id="plPvSt" class="hint" style="font-weight:400"></span></div><div class="row" style="gap:4px;margin-bottom:4px;flex-wrap:wrap" id="plZoom"><span class="lt">${esc(t("pp_zoom"))}</span><button class="btn sm" data-z="fit">${esc(t("pp_fit"))}</button><button class="btn sm" data-z="100">100 %</button><button class="btn sm" data-z="150">150 %</button><button class="btn sm" data-z="200">200 %</button><button class="btn sm" data-z="300">300 %</button><button class="btn sm" id="plBig" style="margin-left:auto">${esc(t("pp_full"))}</button></div><iframe id="plFrame" title="preview" style="width:100%;height:62vh;min-height:480px;border:1px solid var(--line,#d0d5dd);border-radius:8px;background:#f2f4f7"></iframe>`;
   body.appendChild(pv);
   $("mPlan").firstElementChild.style.width = "min(1280px,100%)";
+  const sv = (() => { try { return JSON.parse(localStorage.getItem("nestbox.plan.fmt")) || []; } catch (e) { return []; } })();
+  const lang = state.lang === "en" ? "en" : "es", PAP = [["tabloid", lang === "en" ? "Tabloid 11×17 in" : "Doble carta 11×17 in", 431.8, 279.4], ["letter", lang === "en" ? "Letter 8.5×11 in" : "Carta 8.5×11 in", 279.4, 215.9], ["legal", lang === "en" ? "Legal 8.5×14 in" : "Oficio 8.5×14 in", 355.6, 215.9], ["a4", "A4", 297, 210], ["a3", "A3", 420, 297], ["a2", "A2", 594, 420]];
+  const lastRow = form.querySelector("#pl_lang").closest("label");
+  lastRow.insertAdjacentHTML("afterend", `<label class="f"><span class="lt">${esc(t("pp_paper"))}</span><select id="pl_paper">${PAP.map(p => `<option value="${p[0]}" ${(sv[0] || "a3") === p[0] ? "selected" : ""}>${esc(p[1])}</option>`).join("")}</select></label>
+    <label class="f"><span class="lt">${esc(t("pp_postab"))}</span><select id="pl_postab"><option value="same" ${(sv[1] || "same") === "same" ? "selected" : ""}>${esc(t("pp_tab_same"))}</option><option value="page" ${sv[1] === "page" ? "selected" : ""}>${esc(t("pp_tab_page"))}</option></select></label>
+    <div class="hint" id="plPapHint" style="grid-column:span 2"></div>`);
+  const papHint = () => { const p = PAP.find(x => x[0] === $("pl_paper").value), k = Math.min(p[2] / 420, p[3] / 297); $("plPapHint").textContent = k < 0.8 ? t("pp_scalewarn").replace("{k}", Math.round(k * 100)) : ""; };
+  papHint(); $("pl_paper").addEventListener("change", papHint);
   const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = t("pp_auto") + (filled.includes("dims") ? " " + t("pp_dims_note") : ""); form.insertBefore(hint, form.children[1] || null);
+  plZ = "fit";
+  pv.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { plZ = b.dataset.z; plShow(); });
+  $("plBig").onclick = () => { const big = body.dataset.big !== "1"; body.dataset.big = big ? "1" : ""; form.style.display = big ? "none" : ""; body.style.gridTemplateColumns = big ? "1fr" : "minmax(360px,440px) 1fr"; $("plFrame").style.height = big ? "80vh" : "62vh"; $("plBig").textContent = big ? t("pp_back") : t("pp_full"); };
   form.addEventListener("input", plSchedule); form.addEventListener("change", plSchedule);
   plSchedule(0);
 };
-let plTimer = null, plSeq = 0, plUrl = null;
+let plTimer = null, plSeq = 0, plUrl = null, plZ = "fit";
+function plShow() { if (plUrl) $("plFrame").src = plUrl + "#toolbar=1&navpanes=0&zoom=" + (plZ === "fit" ? "page-fit" : plZ); }
 function plInfo() {
-  const info = {}; PLF.forEach(([k]) => info[k] = ($("pl_" + k).value || "").trim()); info.notes = $("pl_notes").value; info.lang = $("pl_lang").value;
+  const info = {}; PLF.forEach(([k]) => info[k] = ($("pl_" + k).value || "").trim()); info.notes = $("pl_notes").value; info.lang = $("pl_lang").value; info.paper = $("pl_paper") ? $("pl_paper").value : "a3"; info.pos_table = $("pl_postab") ? $("pl_postab").value : "same";
   if (!info.client) info.client = "—"; if (!info.product) info.product = "—"; return info;
 }
 function plSchedule(ms) { clearTimeout(plTimer); plTimer = setTimeout(plPreview, ms === 0 ? 50 : 900); }
@@ -73,7 +87,7 @@ async function plPreview() {
     const r = await fetch(`/api/layouts/${state.layout.layout_id}/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(plInfo()) });
     if (!r.ok) throw new Error(r.status);
     const blob = await r.blob(); if (my !== plSeq) return;
-    const old = plUrl; plUrl = URL.createObjectURL(blob); $("plFrame").src = plUrl + "#toolbar=0&navpanes=0&view=Fit"; if (old) setTimeout(() => URL.revokeObjectURL(old), 3000);
+    const old = plUrl; plUrl = URL.createObjectURL(blob); plShow(); if (old) setTimeout(() => URL.revokeObjectURL(old), 3000);
     if (st) st.textContent = "";
   } catch (e) { if (my === plSeq && st) st.textContent = "· " + t("pp_err"); }
 }

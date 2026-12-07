@@ -698,6 +698,8 @@ class PlanInfo(BaseModel):
     dims: str = Field("", max_length=160)
     notes: str = Field("", max_length=1200)
     lang: Literal["es", "en"] = "es"
+    paper: Literal["a2", "a3", "tabloid", "legal", "a4", "letter"] = "a3"     # printed paper (landscape); the drawing is scaled to fit
+    pos_table: Literal["same", "page"] = "same"                               # position table on the layout sheet (up to 34 cartons) or on its own page
 
 
 @app.post("/api/layouts/{lid}/plan")
@@ -1200,7 +1202,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.17"
+APP_VERSION = "0.9.18"
 
 
 @app.get("/api/health")

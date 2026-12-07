@@ -25,7 +25,7 @@ TXT = {
         "flat": "TAMAÑO DESARROLLADO", "bleedsize": "CON SANGRADO", "gluef": "Pestaña de pegado", "total": "TOTAL", "usable": "ÁREA ÚTIL", "spacing": "SEPARACIÓN ENTRE CAJAS", "page": "de",
         "gen_notes": ["Todas las cotas en milímetros.", "Línea roja: corte. Línea azul discontinua: hendido. Línea turquesa: perforado. Línea verde: sangrado (referencia).",
                       "La fibra del cartón debe correr en el sentido de la flecha morada.", "Verificar con el fabricante el ancho de regla y el calibre antes de fabricar."],
-        "dims_int": "MEDIDAS DEL PRODUCTO", "obs": "OBSERVACIONES", "made": "Generado con NestBox",
+        "dims_int": "MEDIDAS DEL PRODUCTO", "obs": "OBSERVACIONES", "made": "Generado con NestBox", "paper": "Papel", "printscale": "impresión al", "postab": "TABLA DE POSICIONES (esquina inferior izquierda de cada caja, desde la esquina inferior izquierda del pliego)", "desig": "Diseños",
     },
     "en": {
         "client": "CUSTOMER", "product": "PRODUCT", "job": "JOB / PO", "die": "DIE No.", "material": "MATERIAL", "maker": "DIE MAKER",
@@ -39,9 +39,14 @@ TXT = {
         "flat": "FLAT SIZE", "bleedsize": "WITH BLEED", "gluef": "Glue flap", "total": "TOTAL", "usable": "USABLE AREA", "spacing": "SPACING BETWEEN CARTONS", "page": "of",
         "gen_notes": ["All dimensions in millimetres.", "Red: cut. Blue dashed: crease. Teal: perforation. Green: bleed (reference).",
                       "Carton grain must run in the direction of the purple arrow.", "Confirm rule width and board caliper with the die maker before manufacturing."],
-        "dims_int": "PRODUCT DIMENSIONS", "obs": "REMARKS", "made": "Generated with NestBox",
+        "dims_int": "PRODUCT DIMENSIONS", "obs": "REMARKS", "made": "Generated with NestBox", "paper": "Paper", "printscale": "printed at", "postab": "POSITION TABLE (lower-left corner of each carton, from the lower-left corner of the sheet)", "desig": "Designs",
     },
 }
+
+
+# printed paper (landscape, mm). The drawing is laid out on a virtual A3 page and scaled to fit, so every layout keeps working.
+PAPERS = {"a2": ("A2", 594.0, 420.0), "a3": ("A3", 420.0, 297.0), "tabloid": ("Doble carta / Tabloid 11×17 in", 431.8, 279.4), "legal": ("Oficio / Legal 8.5×14 in", 355.6, 215.9),
+          "a4": ("A4", 297.0, 210.0), "letter": ("Carta / Letter 8.5×11 in", 279.4, 215.9)}
 
 
 def _std_scale(w, h, aw, ah):
@@ -84,15 +89,19 @@ def _segments(paths, roles, vertical, minlen):
 
 
 class _Doc:
-    def __init__(self, info, lang, n_pages_hint=1):
+    def __init__(self, info, lang, n_pages_hint=1, paper="a3"):
         from reportlab.lib.units import mm
         from reportlab.pdfgen import canvas
         self.mm = mm
         self.t = TXT.get(lang, TXT["es"])
         self.info = info
         self.buf = io.BytesIO()
-        self.PW, self.PH = 420.0, 297.0
-        self.c = canvas.Canvas(self.buf, pagesize=(self.PW * mm, self.PH * mm))
+        self.PW, self.PH = 420.0, 297.0          # virtual page (A3 landscape)
+        self.paper_key = paper if paper in PAPERS else "a3"
+        self.paper_name, pw, ph = PAPERS[self.paper_key]
+        self.k = min(pw / self.PW, ph / self.PH)
+        self.offx, self.offy = (pw - self.PW * self.k) / 2, (ph - self.PH * self.k) / 2
+        self.c = canvas.Canvas(self.buf, pagesize=(pw * mm, ph * mm))
         self.page = 0
         self.total = 1
         self.c.setTitle((info.get("product") or "Plano de suaje")[:80])
@@ -149,6 +158,7 @@ class _Doc:
             self.c.showPage()
         self.page += 1
         c, m = self.c, self.mm
+        c.translate(self.offx * m, self.offy * m); c.scale(self.k, self.k)
         c.setStrokeColorRGB(0, 0, 0); c.setLineWidth(0.6)
         c.rect(8 * m, 8 * m, (self.PW - 16) * m, (self.PH - 16) * m)
         self.text(14, self.PH - 15, title, 12, bold=True)
@@ -182,6 +192,7 @@ class _Doc:
         cell(96, top - 39, 22, 13, t["rev"], I.get("rev", "A")); cell(118, top - 39, 36, 13, t["date"], I.get("date") or datetime.date.today().isoformat())
         cell(154, top - 39, 18, 13, t["units"], "mm"); cell(172, top - 39, 18, 13, t["sheet"], f"{self.page} {t['page']} {self.total}")
         self.text(self.PW - 10, 9.6, t["made"], 4.5, align="r", color=(.45, .45, .45))
+        self.text(12, 10.4, f"{t['paper']}: {self.paper_name} · {t['printscale']} {self.k * 100:.0f} %", 4.5, color=(.45, .45, .45))
         self.tb = (x0, y0, w, h)
 
     def finish(self):
@@ -213,18 +224,21 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
     from shapely import affinity
     from .nesting import rot_geom
 
-    D = _Doc(info, lang)
+    D = _Doc(info, lang, paper=str(info.get("paper") or "a3"))
     t, c = D.t, D.c
     s = L.spec
     W, H = s.width, s.height
     ux0, uy0, ux1, uy1 = s.usable()
     ndes = len(L.designs)
-    D.total = 2 + ndes
+    nrows = len(L.placements)
+    same = str(info.get("pos_table") or "same") == "same" and nrows <= 34
+    D.total = (1 if same else 2) + ndes
+    TW = 92.0                                   # width of the position table strip when it sits on the layout sheet
 
     # ------------------------------------------------------------ page 1: sheet layout
-    ax0, ay0, ax1, ay1 = 26.0, 70.0, D.PW - 22.0, D.PH - 26.0
+    ax0, ay0, ax1, ay1 = 26.0, 70.0, D.PW - 22.0 - (TW + 8 if same else 0), D.PH - 26.0
     sc = min((ax1 - ax0) / W, (ay1 - ay0) / H)
-    D.scale_txt = _scale_txt(sc)
+    D.scale_txt = _scale_txt(sc * D.k)
     D.new_page(t["title1"])
     ox = ax0 + ((ax1 - ax0) - W * sc) / 2; oy = ay0 + ((ay1 - ay0) - H * sc) / 2
     X = lambda x: ox + x * sc
@@ -299,38 +313,65 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
     for i, (k, v) in enumerate(kv):
         D.text(kx, ly - 5 - i * 4.6, f"{k}:", 6); D.text(kx + 36, ly - 5 - i * 4.6, v[:26], 6.5, True)
 
-    # ------------------------------------------------------------ page 2: positions table
-    D.scale_txt = "—"
-    D.new_page(t["title2"])
-    D.text(14, D.PH - 22, t["from"], 6.5, color=(.3, .3, .3))
-    head = [t["no"], t["design"], t["x"], t["y"], t["bbox"], t["rot"]]
-    cw = [14, 70, 24, 24, 38, 18]
-    rows = []
-    for i, pl in enumerate(L.placements, 1):
-        g = affinity.translate(rot_geom(L.designs[pl.design].cut_sil, pl.rot), pl.tx, pl.ty)
-        bx0, by0, bx1, by1 = g.bounds
-        rows.append([L.label(i - 1, sum(1 for q in L.placements[:i] if q.design == pl.design)), L.designs[pl.design].name[:34], f"{bx0:.1f}", f"{by0:.1f}", f"{bx1 - bx0:.1f} × {by1 - by0:.1f}", f"{pl.rot % 360:g}°"])
-    colw = sum(cw)
-    per_col = 38
-    ncols = max(1, math.ceil(len(rows) / per_col)); ncols = min(ncols, 2)
-    ty0 = D.PH - 32
-    for k in range(ncols):
-        chunk = rows[k * per_col:(k + 1) * per_col]
-        bx = 14 + k * (colw + 8)
-        xx = bx
-        D.text(bx, ty0, "", 6)
-        c.setFillColorRGB(.9, .9, .9); c.rect(bx * mm, (ty0 - 1.5) * mm, colw * mm, 5.2 * mm, stroke=0, fill=1)
-        for h_, w_ in zip(head, cw):
-            D.text(xx + 1, ty0, h_, 5.6, True); xx += w_
-        for ri, row in enumerate(chunk):
-            yy = ty0 - 5.2 - ri * 4.8; xx = bx
-            D.line(bx, yy - 1.4, bx + colw, yy - 1.4)
-            for v, w_ in zip(row, cw):
-                D.text(xx + 1, yy, v, 6.2); xx += w_
-    if len(rows) > per_col * 2:
-        D.text(14, 66, f"… {len(rows) - per_col * 2} " + ("más: ver CSV" if lang == "es" else "more: see CSV"), 6.5)
-    # carton data per design
-    D.text(14, 66 if len(rows) <= per_col * 2 else 62, "", 6)
+    if same:
+        tx0, ty = D.PW - 22.0 - TW, ay1 - 2.0
+        D.text(tx0, ty + 3.2, "TABLA DE POSICIONES" if lang == "es" else "POSITION TABLE", 6.8, True)
+        D.text(tx0, ty - 0.6, "Esquina inf. izq. de cada caja, desde la esquina inf. izq. del pliego (mm)" if lang == "es" else "Lower-left corner of each carton from the sheet's lower-left corner (mm)", 4.2, color=(.35, .35, .35))
+        cwp = [13, 19, 19, 29, 12]
+        c.setStrokeColorRGB(.3, .3, .3); c.setLineWidth(0.2); c.setDash()
+        head = [t["no"], "X", "Y", t["bbox"], t["rot"]]
+        ty -= 5.5
+        c.setFillColorRGB(.9, .9, .9); c.rect(tx0 * mm, (ty - 1.5) * mm, sum(cwp) * mm, 5.2 * mm, stroke=0, fill=1); c.setFillColorRGB(0, 0, 0)
+        xx = tx0
+        for h_, w_ in zip(head, cwp):
+            D.text(xx + 1, ty, h_, 5.4, True); xx += w_
+        for i, pl in enumerate(L.placements, 1):
+            g = affinity.translate(rot_geom(L.designs[pl.design].cut_sil, pl.rot), pl.tx, pl.ty)
+            bx0, by0, bx1, by1 = g.bounds
+            vals = [L.label(i - 1, sum(1 for q in L.placements[:i] if q.design == pl.design)), f"{bx0:.1f}", f"{by0:.1f}", f"{bx1 - bx0:.1f} × {by1 - by0:.1f}", f"{pl.rot % 360:g}°"]
+            yy = ty - 5.0 - (i - 1) * 4.6; xx = tx0
+            D.line(tx0, yy - 1.3, tx0 + sum(cwp), yy - 1.3)
+            for v, w_ in zip(vals, cwp):
+                D.text(xx + 1, yy, v, 5.8); xx += w_
+        if ndes > 1:
+            yy = ty - 5.0 - nrows * 4.6 - 4
+            D.text(tx0, yy, t["desig"] + ":", 5.8, True)
+            for di, dd in enumerate(L.designs):
+                D.text(tx0, yy - 4.4 * (di + 1), f"{chr(65 + di)} = {dd.name[:40]}", 5.6)
+
+    # ------------------------------------------------------------ page 2 (only when the table does not go on the layout sheet): positions table
+    if not same:
+        D.scale_txt = "—"
+        D.new_page(t["title2"])
+        D.text(14, D.PH - 22, t["from"], 6.5, color=(.3, .3, .3))
+        head = [t["no"], t["design"], t["x"], t["y"], t["bbox"], t["rot"]]
+        cw = [14, 70, 24, 24, 38, 18]
+        rows = []
+        for i, pl in enumerate(L.placements, 1):
+            g = affinity.translate(rot_geom(L.designs[pl.design].cut_sil, pl.rot), pl.tx, pl.ty)
+            bx0, by0, bx1, by1 = g.bounds
+            rows.append([L.label(i - 1, sum(1 for q in L.placements[:i] if q.design == pl.design)), L.designs[pl.design].name[:34], f"{bx0:.1f}", f"{by0:.1f}", f"{bx1 - bx0:.1f} × {by1 - by0:.1f}", f"{pl.rot % 360:g}°"])
+        colw = sum(cw)
+        per_col = 38
+        ncols = max(1, math.ceil(len(rows) / per_col)); ncols = min(ncols, 2)
+        ty0 = D.PH - 32
+        for k in range(ncols):
+            chunk = rows[k * per_col:(k + 1) * per_col]
+            bx = 14 + k * (colw + 8)
+            xx = bx
+            D.text(bx, ty0, "", 6)
+            c.setFillColorRGB(.9, .9, .9); c.rect(bx * mm, (ty0 - 1.5) * mm, colw * mm, 5.2 * mm, stroke=0, fill=1)
+            for h_, w_ in zip(head, cw):
+                D.text(xx + 1, ty0, h_, 5.6, True); xx += w_
+            for ri, row in enumerate(chunk):
+                yy = ty0 - 5.2 - ri * 4.8; xx = bx
+                D.line(bx, yy - 1.4, bx + colw, yy - 1.4)
+                for v, w_ in zip(row, cw):
+                    D.text(xx + 1, yy, v, 6.2); xx += w_
+        if len(rows) > per_col * 2:
+            D.text(14, 66, f"… {len(rows) - per_col * 2} " + ("más: ver CSV" if lang == "es" else "more: see CSV"), 6.5)
+        # carton data per design
+        D.text(14, 66 if len(rows) <= per_col * 2 else 62, "", 6)
 
     # ------------------------------------------------------------ pages 3..: carton detail with true dimensions
     for di, dsg in enumerate(L.designs):
@@ -340,8 +381,9 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
         x0, y0 = allp.min(0); x1, y1 = allp.max(0); w, h = x1 - x0, y1 - y0
         dx = D.PW - 8 - 190 - 14
         ax0, ay0, ax1, ay1 = 52.0, 68.0, D.PW - 42.0, D.PH - 34.0
-        scd = _std_scale(w, h, ax1 - ax0, ay1 - ay0)
-        D.scale_txt = _scale_txt(scd)
+        scd_real = _std_scale(w, h, (ax1 - ax0) * D.k, (ay1 - ay0) * D.k)
+        scd = scd_real / D.k
+        D.scale_txt = _scale_txt(scd_real)
         D.new_page(t["title3"] + (f"  —  {dsg.name}" if ndes > 1 else ""))
         px0 = ax0 + ((ax1 - ax0) - w * scd) / 2; py0 = ay0 + ((ay1 - ay0) - h * scd) / 2
         PX = lambda x: px0 + (x - x0) * scd
