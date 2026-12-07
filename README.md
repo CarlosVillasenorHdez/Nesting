@@ -261,3 +261,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 ## v0.9.6 — sobrantes recalculados y vista previa según el modo de pliego
 - Tras cada cambio manual (mover, girar, copiar, quitar, deshacer, añadir) los **sobrantes** se recalculan con el acomodo nuevo; mientras arrastras se ocultan para no mostrar datos viejos.
 - «Un pliego por caja»: la vista previa ya no ofrece «Todas»; muestra el pliego de la caja elegida (A, B…) y se reajusta al cambiar de modo. «Acomodar a mano» crea un pliego manual por cada caja, y los botones A/B de los resultados cambian de pliego. «Combinar en un pliego» conserva A / B / Todas.
+
+## v0.9.7 — editor vectorial: la vista se mantiene y se mueven líneas completas
+- **Corregido:** al ajustar un nodo (o cualquier cambio que refrescara los suajes) la vista se reajustaba sola. Venía del reajuste de la vista previa al cambiar entre «Combinar / Un pliego por caja»; ahora solo reacciona a un cambio real de modo, y el editor además conserva siempre su zoom y posición.
+- **Mover una línea completa:** en la herramienta Mover, arrastra una línea (los nodos de las esquinas que comparte se mueven con ella; en líneas horizontales/verticales solo en su perpendicular, Shift = libre; imán a nodos vecinos).
+- **Cota de la línea:** clic en una línea muestra su largo (p. ej. 16.7 mm) y permite escribir otro (10 mm) fijando el extremo A, el B o el centro; también «Mover ± mm» perpendicular. Prueba: `tests/ui_edseg_test.py`.

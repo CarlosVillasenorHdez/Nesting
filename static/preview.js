@@ -42,10 +42,12 @@ function previewItems(sel) {
     const m = bar.querySelector("[data-pvm]"); if (m) m.onclick = () => window.mnStart && window.mnStart();
   }
   /* switching "Combine on one sheet" / "One sheet per carton" re-fits the preview */
+  let lastSep = false;
   window.pvRefresh = function () {
-    const n = state.designs.length, sep = SM.sep && n > 1;
+    const n = state.designs.length, sep = !!(SM.sep && n > 1), changed = sep !== lastSep; lastSep = sep;
+    if (!changed) return;                       // paintSM also runs on every designs refresh: only react to a real mode switch
     PV.sel = sep ? (PV.sel === "all" ? "0" : PV.sel) : "all"; bar.dataset.k = "";
-    if (!state.layout) { const bx = previewBox(); if (bx) { fitBox(bx, 150); V().fitted = false; } }
+    if (!state.layout && state.tab === "sheet") { const bx = previewBox(); if (bx) { fitBox(bx, 150); V().fitted = false; } }
     render();
   };
   const _paintSM = paintSM; paintSM = function () { const r = _paintSM.apply(this, arguments); if (window.pvRefresh) pvRefresh(); return r; };

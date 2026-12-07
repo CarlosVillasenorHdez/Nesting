@@ -17,7 +17,7 @@ Object.assign(I18N.en, {
   d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
   e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove",
-  e_hint_move: "Drag a node (corners move together; hold Alt for one only). Click a node to type exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
+  e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
   e_hint_del: "Click a line or a node to delete it. Shift+click removes the whole stroke.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
   e_sel: "Node", e_len: "Length", e_open_ed: "✎ Edit in the designer", e_ed_on_nodes: "nodes",
   c_title: "Box catalogue", c_search: "Search…", c_empty: "No boxes yet. Design one and save it, or add the starter set.", c_seed: "Add starter boxes", c_open: "Open in designer", c_use: "Use in nesting", c_dup: "Duplicate", c_del: "Delete", c_confirm: "Delete this box?", c_all: "All",
@@ -39,7 +39,7 @@ Object.assign(I18N.es, {
   d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
   e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco",
-  e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno). Clic en un nodo para escribir coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
+  e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
   e_hint_del: "Clic en una línea o un nodo para borrarlo. Shift+clic borra el trazo completo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_sel: "Nodo", e_len: "Largo", e_open_ed: "✎ Editar en el diseñador", e_ed_on_nodes: "nodos",
   c_title: "Catálogo de cajas", c_search: "Buscar…", c_empty: "Aún no hay cajas. Diseña una y guárdala, o agrega el set inicial.", c_seed: "Agregar cajas de ejemplo", c_open: "Abrir en el diseñador", c_use: "Usar en nesting", c_dup: "Duplicar", c_del: "Eliminar", c_confirm: "¿Eliminar esta caja?", c_all: "Todas",
@@ -66,7 +66,7 @@ const PT = 0.0254, nearBoard = t_ => { const b = BOARDS.find(x => Math.abs(x[1] 
 const jpost = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /* ------------------------------------------------------------------ state */
-const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null } };
+const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, seg: null, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null } };
 const FAM_LBL = { folding: "fam_folding", sleeve: "fam_sleeve", tray: "fam_tray" };
 const ROLE_COL = { cut: "#e60000", crease: "#0057ff", perf: "#00a0a0", groove: "#9333ea", bleed: "#2f9e44" };
 const tplName = k => { const x = ST.tpl.find(q => q.key === k); return x ? x[lang] || x.en : k; };
@@ -115,6 +115,10 @@ async function regen(first) {
   } catch (e) { toast(e.message, true); }
 }
 function applyDie(die, paths, first) {
+  const keepView = ST.ed.on && state.tab === "die" && V().init ? Object.assign({}, V()) : null;   // editing: never move the view
+  try { return applyDie0(die, paths, first); } finally { if (keepView) { Object.assign(V(), keepView); render(); } }
+}
+function applyDie0(die, paths, first) {
   const b = ST.box; if (paths) b.paths = paths;
   let d = ST.idx >= 0 ? state.designs[ST.idx] : null;
   if (!d) {
@@ -273,6 +277,8 @@ afterDesigns = function () {
 };
 
 /* ------------------------------------------------------------------ vector editor */
+Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)" });
+Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)" });
 const E = ST.ed;
 const EL = document.createElement("div"); EL.className = "edtools"; EL.style.display = "none";
 $("toolMeas").insertAdjacentElement("afterend", EL);
@@ -283,19 +289,19 @@ function renderEdTools() {
   EL.innerHTML = `<button class="ib on" id="edOff">${esc(t("e_done"))}</button>` + tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}" data-tool="${k}">${esc(t(l))}</button>`).join("") +
     `<select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
      <button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button>`;
-  $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; renderEdTools(); hintEd(); render(); });
+  $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; renderEdTools(); hintEd(); render(); });
   $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
 }
 function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) : ""; }
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
-function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
-function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.pend = null; E.drag = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
+function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
+function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
 let syncT = 0;
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
 const snap_ = () => JSON.stringify(ST.box.paths);
 function push() { E.hist.push(snap_()); if (E.hist.length > 80) E.hist.shift(); E.fut = []; renderEdTools(); }
-function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); ST.box.paths = JSON.parse(E.hist.pop()); E.sel = null; renderEdTools(); render(); syncSoon(); }
-function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); ST.box.paths = JSON.parse(E.fut.pop()); E.sel = null; renderEdTools(); render(); syncSoon(); }
+function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); ST.box.paths = JSON.parse(E.hist.pop()); E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
+function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); ST.box.paths = JSON.parse(E.fut.pop()); E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
 document.body.insertAdjacentHTML("beforeend", "");
 $("cw").insertAdjacentHTML("beforeend", `<div class="ov" id="edPanel" style="display:none"></div>`);
 
@@ -329,8 +335,15 @@ svg.addEventListener("pointerdown", e => {
   if (e.target.closest && e.target.closest("#edPanel")) return;
   const hn = hitNode(px, py), hs = hitSeg(px, py);
   if (E.tool === "move") {
-    if (hn) { e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return; }
-    E.sel = null; showNodePanel(); return;
+    if (hn) { e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null; E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return; }
+    if (hs) {   /* a whole line: drag to move it, click to see / change its length */
+      e.stopImmediatePropagation(); const P = ST.box.paths, p = P[hs.pi], a = { pi: hs.pi, ni: hs.si }, b = { pi: hs.pi, ni: hs.sj };
+      const grp = []; [...linked(a.pi, a.ni), ...linked(b.pi, b.ni)].forEach(g => { if (!grp.some(h => h.pi === g.pi && h.ni === g.ni)) grp.push(g); });
+      const A = p.pts[hs.si], B = p.pts[hs.sj], axis = Math.abs(A[1] - B[1]) < 0.05 ? "h" : Math.abs(A[0] - B[0]) < 0.05 ? "v" : "free";
+      E.sel = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
+      svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
+    }
+    E.sel = null; E.seg = null; showNodePanel(); return;
   }
   e.stopImmediatePropagation();
   if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; syncSoon(); } render(); return; }
@@ -341,6 +354,20 @@ svg.addEventListener("pointerdown", e => {
 svg.addEventListener("pointermove", e => {
   if (!E.on || state.tab !== "die") return;
   const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (E.drag && E.drag.seg) {
+    const d = E.drag; let dx = wx(px) - d.w0[0], dy = wy(py) - d.w0[1];
+    if (!d.moved && Math.hypot(dx, dy) * V().s < 3) { e.stopImmediatePropagation(); return; }
+    if (!e.shiftKey) { if (d.axis === "h") dx = 0; else if (d.axis === "v") dy = 0; }
+    if (!d.moved) { push(); d.moved = true; }
+    /* magnet: line coordinate lines up with another node (6 px) */
+    const th = 6 / V().s; let bx = th, by = th, sxn = 0, syn = 0;
+    ST.box.paths.forEach((pp, pi) => pp.pts.forEach((q, ni) => { if (d.grp.some(g => g.pi === pi && g.ni === ni)) return;
+      d.orig.forEach(o => { if (dx !== 0 || d.axis === "free") { const t_ = q[0] - (o[0] + dx); if (Math.abs(t_) < bx) { bx = Math.abs(t_); sxn = t_; } } if (dy !== 0 || d.axis === "free") { const t_ = q[1] - (o[1] + dy); if (Math.abs(t_) < by) { by = Math.abs(t_); syn = t_; } } }); }));
+    if (dx !== 0 || d.axis === "free") dx += sxn; if (dy !== 0 || d.axis === "free") dy += syn;
+    const r2 = v => Math.round(v * 100) / 100;
+    d.grp.forEach((g, k) => { ST.box.paths[g.pi].pts[g.ni] = [r2(d.orig[k][0] + dx), r2(d.orig[k][1] + dy)]; });
+    e.stopImmediatePropagation(); showNodePanel(); render(); return;
+  }
   if (E.drag) {
     const d = E.drag, skip = d.grp, p = snapEd(px, py, e.shiftKey, d.start, skip);
     if (!d.moved) { push(); d.moved = true; }
@@ -348,16 +375,51 @@ svg.addEventListener("pointermove", e => {
   }
   E.cur = snapEd(px, py, e.shiftKey, E.pend); E.hov = E.tool === "move" ? hitNode(px, py) : (hitSeg(px, py) || null); if (E.tool === "move" && !E.hov) E.hov = null; scheduleRender();
 }, true);
-svg.addEventListener("pointerup", e => { if (E.drag) { E.drag = null; syncSoon(); } }, true);
+svg.addEventListener("pointerup", e => { if (E.drag) { const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) syncSoon(); showNodePanel(); render(); } }, true);
 document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
-  else if (e.key === "Escape") { E.pend = null; E.sel = null; showNodePanel(); render(); }
+  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
   else { const k = { v: "move", l: "line", x: "del", r: "role", s: "split" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; renderEdTools(); hintEd(); render(); } }
 });
+function segInfo() {
+  if (!E.seg) return null; const p = ST.box.paths[E.seg.pi]; if (!p || !p.pts[E.seg.si] || !p.pts[E.seg.sj]) return null;
+  const A = p.pts[E.seg.si], B = p.pts[E.seg.sj], L = Math.hypot(B[0] - A[0], B[1] - A[1]); return { A, B, L, ang: ((Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI) + 360) % 360 };
+}
+let SEGFIX = "A";
+function showSegPanel() {
+  const p = $("edPanel"), si = segInfo(); if (!si) { E.seg = null; p.style.display = "none"; return; }
+  if (p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("esL"); if (l && document.activeElement !== l) l.value = si.L.toFixed(2); return; }
+  p.style.display = "flex";
+  p.innerHTML = `<b>${esc(t("e_seg"))}</b> ${esc(t("e_len"))} <input type="number" step="0.1" min="0.1" id="esL" value="${si.L.toFixed(2)}" style="width:80px"> mm
+    ${esc(t("e_fix"))} <select id="esF"><option value="A" ${SEGFIX === "A" ? "selected" : ""}>${esc(t("e_fixA"))}</option><option value="C" ${SEGFIX === "C" ? "selected" : ""}>${esc(t("e_fixC"))}</option><option value="B" ${SEGFIX === "B" ? "selected" : ""}>${esc(t("e_fixB"))}</option></select>
+    · ${esc(t("e_shift"))} <input type="number" step="0.1" id="esM" value="0" style="width:70px"> mm ${esc(t("e_up"))} <button class="btn sm" id="esMb">↵</button>
+    <span style="color:#667085">${esc(t("e_ang"))} ${si.ang.toFixed(1)}°</span>`;
+  const nodesOf = k => { const q = ST.box.paths[E.seg.pi], n = k === "A" ? E.seg.si : E.seg.sj; return linked(E.seg.pi, n); };
+  const moveNodes = (list, dx, dy) => { const seen = new Set(); list.forEach(g => { const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key); const q = ST.box.paths[g.pi].pts[g.ni]; ST.box.paths[g.pi].pts[g.ni] = [Math.round((q[0] + dx) * 100) / 100, Math.round((q[1] + dy) * 100) / 100]; }); };
+  $("esF").onchange = e => { SEGFIX = e.target.value; };
+  $("esL").onchange = () => {
+    const nl = parseFloat($("esL").value), s0 = segInfo(); if (!s0 || !isFinite(nl) || nl <= 0) return;
+    /* end A = left (or lower) end, end B = right (or upper) end, so "fixed" has a visible meaning */
+    const aFirst = s0.A[0] < s0.B[0] - 0.05 || (Math.abs(s0.A[0] - s0.B[0]) <= 0.05 && s0.A[1] <= s0.B[1]); const lo = aFirst ? "A" : "B", hi = aFirst ? "B" : "A";
+    const ux = (s0.B[0] - s0.A[0]) / s0.L, uy = (s0.B[1] - s0.A[1]) / s0.L, d = nl - s0.L;   // along A→B
+    push(); const gA = nodesOf("A"), gB = nodesOf("B");
+    const fix = SEGFIX === "A" ? lo : SEGFIX === "B" ? hi : "C";
+    if (fix === "C") { moveNodes(gA, -ux * d / 2, -uy * d / 2); moveNodes(gB, ux * d / 2, uy * d / 2); }
+    else if (fix === "A") moveNodes(gB, ux * d, uy * d); else moveNodes(gA, -ux * d, -uy * d);
+    syncSoon(); showNodePanel(); render();
+  };
+  const shift = () => {
+    const m = parseFloat($("esM").value), s0 = segInfo(); if (!s0 || !isFinite(m) || !m) return;
+    let nx, ny; if (Math.abs(s0.A[1] - s0.B[1]) < 0.05) { nx = 0; ny = 1; } else if (Math.abs(s0.A[0] - s0.B[0]) < 0.05) { nx = 1; ny = 0; } else { nx = -(s0.B[1] - s0.A[1]) / s0.L; ny = (s0.B[0] - s0.A[0]) / s0.L; }
+    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); $("esM").value = 0; syncSoon(); showNodePanel(); render();
+  };
+  $("esM").onchange = shift; $("esMb").onclick = shift;
+}
 function showNodePanel() {
+  if (E.on && E.seg) { showSegPanel(); return; }
   const p = $("edPanel"); if (!E.on || !E.sel || !ST.box.paths[E.sel.pi] || !ST.box.paths[E.sel.pi].pts[E.sel.ni]) { p.style.display = "none"; return; }
   const q = ST.box.paths[E.sel.pi].pts[E.sel.ni];
   if (p.style.display !== "none" && p.contains(document.activeElement)) return;
@@ -378,6 +440,8 @@ function editorSvg() {
     o += `<${p.closed ? "polygon" : "polyline"} points="${pts}" fill="none" stroke="${col}" stroke-width="${p.g === "cut" ? 2 : 1.6}" ${dash ? 'stroke-dasharray="7 4"' : ""} stroke-linejoin="round"/>`;
   });
   if (E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi], a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) { o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#f59f00" stroke-width="4" stroke-opacity=".7"/>` + TX((sx(a[0]) + sx(b[0])) / 2, (sy(a[1]) + sy(b[1])) / 2 - 8, `${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} mm`, { s: 12, c: "#b54708", w: 700 }); } }
+  { const si = E.tool === "move" ? segInfo() : null; if (si) { const ax = sx(si.A[0]), ay = sy(si.A[1]), bx = sx(si.B[0]), by = sy(si.B[1]);
+      o += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#7c3aed" stroke-width="4" stroke-opacity=".75" stroke-linecap="round"/>` + TX((ax + bx) / 2 + 14, (ay + by) / 2 - 8, `${si.L.toFixed(1)} mm`, { s: 13, c: "#6d28d9", w: 700 }); } }
   if (E.tool === "move" || E.tool === "del") P.forEach((p, pi) => p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; }));
   if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += `<circle cx="${sx(E.cur[0])}" cy="${sy(E.cur[1])}" r="${E.cur[2] ? 7 : 4}" fill="none" stroke="#f59f00" stroke-width="2"/>`; }
   return o;
