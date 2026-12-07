@@ -653,7 +653,7 @@ function renderSheet() {
     L.placements.forEach((p, i) => { const c = cs(p.rot), si = sn(p.rot); w += `<g data-i="${i}" transform="matrix(${c} ${si} ${-si} ${c} ${p.tx} ${p.ty})" style="cursor:${state.tool === "sel" ? "pointer" : "crosshair"}"><use href="#d${p.design}"/></g>`; });
     [state.sel, state.hover].forEach((k, n) => { if (k >= 0 && L.placements[k]) { const p = L.placements[k], c = cs(p.rot), si = sn(p.rot); w += `<g transform="matrix(${c} ${si} ${-si} ${c} ${p.tx} ${p.ty})" style="pointer-events:none" ${n ? 'opacity=".45"' : ""}><use href="#o${p.design}"/></g>`; } });
   } else {
-    state.designs.forEach((d, i) => { if (i === 0) w += `<g transform="translate(${s.ux0} ${s.uy0})" opacity=".8"><use href="#d${i}"/></g>`; });
+    (window.previewItems ? previewItems() : [{ i: 0, x: s.ux0, y: s.uy0 }]).forEach(it => { w += `<g transform="translate(${it.x} ${it.y})" opacity=".8"><use href="#d${it.i}"/></g>`; });
   }
   gWorld.innerHTML = w;
 

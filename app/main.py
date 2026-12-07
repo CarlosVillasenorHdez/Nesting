@@ -992,7 +992,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.2"
+APP_VERSION = "0.9.3"
 
 
 @app.get("/api/health")

@@ -243,3 +243,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.9.2 — un pliego por suaje dibuja cada pliego con su propio suaje
 - En el modo «Un pliego por suaje» cada cálculo se hacía con un solo suaje, así que el servidor lo numeraba como diseño 0 y la pantalla dibujaba en el pliego de B la geometría de A (rojo) y la silueta real de B salía como sombra azul. Ahora cada resultado se expresa con el índice global del suaje (placements, siluetas, ranuras, estadísticas). Prueba: `tests/ui_sep_test.py`.
+
+## v0.9.3 — vista previa de varios suajes en el pliego (sin calcular)
+- Con 2 o más suajes cargados, la pestaña Pliego muestra la barra «Ver en el pliego» con A, B… y «Todas» para alternar entre ellos o verlos juntos en el mismo pliego antes de calcular el nesting. Prueba: `tests/ui_preview_test.py`.
