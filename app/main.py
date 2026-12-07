@@ -174,6 +174,63 @@ class UnitReq(BaseModel):
     unit: Literal["mm", "cm", "m", "in", "pt", "px"]
 
 
+def _snapshot(d):
+    """Complete, self-contained copy of a dieline (JSON). The browser keeps it so the server can be given the dieline back, with the same id,
+    after a restart / cold start / read-only hosting — no original file needed (catalogue, designer and edited designs included)."""
+    return {"v": 1, "id": d.id, "name": d.name, "source": d.source, "unit_mm": float(d.unit_mm), "unit_guess": d.unit_guess, "warnings": list(d.warnings or []),
+            "paths": [{"pts": [[round(float(x), 5), round(float(y), 5)] for x, y in p.pts], "closed": bool(p.closed), "group": p.group} for p in d.paths],
+            "groups": [{"key": g.key, "label": g.label, "color": g.color, "dashed": bool(g.dashed), "role": g.role, "names": g.names, "count": int(g.count),
+                        "length": float(g.length), "locked": bool(g.locked), "kind": g.kind} for g in d.groups.values()]}
+
+
+@app.get("/api/dielines/{did}/snapshot")
+def dieline_snapshot(did: str):
+    return _snapshot(_get_dieline(did))
+
+
+class SnapReq(BaseModel):
+    v: int = 1
+    id: str
+    name: str = Field("dieline", max_length=200)
+    source: str = "svg"
+    unit_mm: float = Field(1.0, gt=0, le=1000)
+    unit_guess: str = ""
+    warnings: list[str] = []
+    paths: list[dict] = Field(min_length=1, max_length=20000)
+    groups: list[dict] = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/dielines/restore")
+def restore_dieline(req: SnapReq):
+    """Re-create a dieline from a browser-held snapshot, under its original id (so layouts, URLs and the open page keep working)."""
+    from .geometry import Dieline, DPath, Group
+    if not re.fullmatch(r"[0-9a-f]{6,32}", req.id):
+        raise HTTPException(400, "Bad dieline id.")
+    paths, npts = [], 0
+    try:
+        for p in req.paths:
+            a = np.array(p["pts"], dtype=float)
+            if a.ndim != 2 or a.shape[1] != 2 or len(a) < 2 or not np.isfinite(a).all():
+                raise ValueError("bad path")
+            npts += len(a)
+            if npts > 600_000:
+                raise ValueError("too many points")
+            paths.append(DPath(pts=a, closed=bool(p.get("closed")), group=str(p["group"])))
+        groups = {}
+        for g in req.groups:
+            groups[str(g["key"])] = Group(key=str(g["key"]), label=str(g.get("label", g["key"])), color=str(g.get("color", "#999999")), dashed=bool(g.get("dashed")),
+                                          role=g.get("role") if g.get("role") in ROLES else "ignore", names=str(g.get("names", "")), count=int(g.get("count", 0)),
+                                          length=float(g.get("length", 0)), locked=bool(g.get("locked")), kind=str(g.get("kind", "")))
+    except (KeyError, ValueError, TypeError) as e:
+        raise HTTPException(400, f"Invalid snapshot: {e}")
+    if any(p.group not in groups for p in paths):
+        raise HTTPException(400, "Invalid snapshot: path with unknown group.")
+    d = Dieline(id=req.id, name=req.name, source=req.source, paths=paths, groups=groups, unit_mm=req.unit_mm, unit_guess=req.unit_guess, warnings=list(req.warnings))
+    DIELINES.put(d.id, d)
+    _persist(d)
+    return _dieline_json(d)
+
+
 @app.get("/api/dielines/{did}")
 def get_dieline(did: str):
     """Same JSON the upload returned (used to restore the session after a page reload)."""
@@ -445,8 +502,51 @@ def run_nest(req: NestReq):
     blocked = _blocked_polys(req.blocked)
     opts = NestOptions(gap=req.gap, sheet_grain=req.sheet_grain, mode=req.mode, effort=req.effort, center=req.center,
                        resolution=req.resolution, rot_step=req.rot_step, blocked=blocked, blocked_clear=req.blocked_clear)
-    _L, _s, resp = _layout(parts, ldesigns, notes, gen, spec, opts, req.price_per_m2, req.profile, req.sheet_label, blocked)
+    gap0 = opts.gap
+    bw = _bleed_widths(ldesigns)
+    has_bleed = any(w > 0 for w in bw)
+    # spacing floor from the design's own bleed: when the spacing is measured from the cut line, the bleed of one carton must not reach the next
+    # one, so the gap is at least the bleed width; with spacing measured from the bleed outline a small floor absorbs the raster tolerance.
+    floor = 0.0
+    if has_bleed:
+        floor = max([w for w, dr in zip(bw, req.designs) if w > 0 and not dr.use_bleed] + [0.0]) or 0.0
+        if any(w > 0 and dr.use_bleed for w, dr in zip(bw, req.designs)):
+            floor = max(floor, 0.5)
+    if opts.gap < floor - 1e-6:
+        opts.gap = round(floor + 0.05, 2)
+    from .verify import build_report
+    for attempt in range(4):
+        _L, _s, resp = _layout(parts, ldesigns, list(notes), gen, spec, opts, req.price_per_m2, req.profile, req.sheet_label, blocked)
+        if not has_bleed or not resp["placements"]:
+            break
+        try:
+            chk = next((c for c in build_report(_L)["checks"] if c["id"] == "bleed"), None)
+        except Exception:  # noqa: BLE001
+            break
+        if not chk or chk["status"] != "fail" or "reaches into" not in chk["detail"] or opts.gap >= 25:
+            break
+        opts.gap = round(max(opts.gap + 1.0, max(bw)), 2)
+    if opts.gap > gap0 + 1e-6:
+        msg = (f"Spacing raised from {gap0:g} to {opts.gap:g} mm so the bleed of one carton does not reach the next one (a smaller spacing would print over the neighbouring box and fail the printability check).")
+        resp["notes"].insert(0, msg); _L.notes.insert(0, msg)
+    resp["gap_used"] = opts.gap; resp["gap_requested"] = gap0
     return resp
+
+
+def _bleed_widths(ldesigns):
+    from .verify import _bleed_geom
+    out = []
+    for ld in ldesigns:
+        try:
+            b = _bleed_geom(ld)
+            if b is None or b.is_empty:
+                out.append(0.0); continue
+            from shapely.geometry import Point
+            geoms = b.geoms if hasattr(b, "geoms") else [b]
+            out.append(max((ld.cut_sil.distance(Point(x, y)) for g in geoms for x, y in g.exterior.segmentize(2.0).coords), default=0.0))
+        except Exception:  # noqa: BLE001
+            out.append(0.0)
+    return out
 
 
 class EditPl(BaseModel):
@@ -1100,7 +1200,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.14"
+APP_VERSION = "0.9.15"
 
 
 @app.get("/api/health")

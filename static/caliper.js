@@ -38,3 +38,5 @@ Object.assign(I18N.es, { t3_note: "Simulación: cada hendido dobla 90° girando 
 Object.assign(I18N.en, { t3_note: "Simulation: every crease folds 90° about the board's mid-plane, so the caliper enlarges the closed size and can cause overlaps (checked on the closed box). Change the caliper on the design card. Click a panel to make it the glue flap." });
 const _renderH3CAL = renderH3;
 renderH3 = function () { _renderH3CAL.apply(this, arguments); const d = state.designs[state.dieIdx], e = $("h3info"); if (d && d.fold && d.fold.panels.length) e.insertAdjacentHTML("beforeend", `<div>${esc(t("cal_title"))}: <b>${esc(calText(d))}</b></div>`); };
+Object.assign(I18N.es, { gap_auto: "Separación subida de {a} a {b} mm: con menos, el sangrado de una caja invadiría a la vecina y la verificación la rechazaría." });
+Object.assign(I18N.en, { gap_auto: "Spacing raised from {a} to {b} mm: with less, one carton's bleed would reach the next one and fail verification." });

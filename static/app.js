@@ -513,7 +513,8 @@ $("go").onclick = async () => {
   busyT = setInterval(() => { $("busytxt").textContent = t("calculating") + " " + Math.round((Date.now() - t0) / 1000) + " s"; }, 500);
   try {
     const res = await api("/api/nest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    res.spec = sp; res.sgrain = body.sheet_grain; res.gap = body.gap; res.names = state.designs.map(d => d.die.name);
+    res.spec = sp; res.sgrain = body.sheet_grain; res.gap = res.gap_used != null ? res.gap_used : body.gap; res.names = state.designs.map(d => d.die.name);
+    if (res.gap_used != null && res.gap_used > body.gap + 0.004) { const gi = $("gap"); if (gi) { gi.value = res.gap_used; gi.dispatchEvent(new Event("change", { bubbles: true })); } toast(t("gap_auto").replace("{a}", body.gap).replace("{b}", res.gap_used)); }
     state.plan = null; if (window.afterNest) afterNest(res);
     state.layout = res; state.stale = false; state.sel = -1; snapCache.key = ""; state.views.sheet.init = false;
     $("stale").style.display = "none"; renderResults(); renderInfo(); setExports(); setTab("sheet"); requestAnimationFrame(fit);

@@ -30,6 +30,14 @@
       const db = await this.open(); if (!db) return null;
       return new Promise(r => { try { const q = db.transaction("files").objectStore("files").get(id); q.onsuccess = () => { const v = q.result; r(v ? new File([v.blob], v.name, { type: v.type }) : null); }; q.onerror = () => r(null); } catch (e) { r(null); } });
     },
+    async putRaw(key, obj) {
+      const db = await this.open(); if (!db) return;
+      await new Promise(r => { try { const tx = db.transaction("files", "readwrite"); tx.objectStore("files").put({ snap: obj, t: Date.now() }, key); tx.oncomplete = tx.onerror = tx.onabort = () => r(); } catch (e) { r(); } });
+    },
+    async getRaw(key) {
+      const db = await this.open(); if (!db) return null;
+      return new Promise(r => { try { const q = db.transaction("files").objectStore("files").get(key); q.onsuccess = () => r(q.result && q.result.snap || null); q.onerror = () => r(null); } catch (e) { r(null); } });
+    },
     async prune(keep = 80) {
       const db = await this.open(); if (!db) return;
       try { const tx = db.transaction("files", "readwrite"), st = tx.objectStore("files"), all = []; st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { all.push([c.key, c.value.t || 0]); c.continue(); } else { all.sort((a, b) => b[1] - a[1]).slice(keep).forEach(([k]) => st.delete(k)); } }; } catch (e) { /* ignore */ }
@@ -42,6 +50,15 @@
   async function jpost(url, body) { const r = await _fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }); if (!r.ok) throw new Error(r.status); return r.json(); }
   const rolesOf = die => Object.fromEntries((die.groups || []).map(g => [g.key, g.role]));
   const keepRoles = (nd, roles) => { (nd.groups || []).forEach(g => { if (roles && roles[g.key]) g.role = roles[g.key]; }); return nd; };
+
+  /* Full geometry snapshot of every dieline on screen, kept in the browser (IndexedDB). It is what makes recovery definitive:
+     the server gets the dieline back under the SAME id even for catalogue / designer / edited designs that have no original file. */
+  const snapped = new Set();
+  async function saveSnap(id) { try { const sn = await jget(`/api/dielines/${id}/snapshot`); await IDB.putRaw("snap:" + id, sn); snapped.add(id); } catch (e) { /* retry next tick */ } }
+  async function restoreSnap(id) {
+    const sn = await IDB.getRaw("snap:" + id); if (!sn) return null;
+    try { const r = await _fetch("/api/dielines/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sn) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  }
 
   /* re-create a dieline on the server from its original file, replaying the unit and the clean-up */
   async function rebuildDie(f, unit, cleaned) {
@@ -64,6 +81,8 @@
         if (!d.die || !d.die.id || d.shape || map[d.die.id]) continue;
         const id = d.die.id;
         try { await jget("/api/dielines/" + id); continue; } catch (e) { /* lost: rebuild below */ }
+        const sn = await restoreSnap(id);
+        if (sn) { keepRoles(sn, rolesOf(d.die)); sn.unit_guess = false; d.die = sn; d.fold = null; d.foldKey = ""; map[id] = id; continue; }
         const f = files()[id] || await IDB.get(id); if (!f) continue;
         try {
           const nd = keepRoles(await rebuildDie(f, d.die.unit, d._cleaned), rolesOf(d.die));
@@ -134,6 +153,7 @@
   api = async function (url, opt) {
     const r = await _api0(url, opt);
     if (url === "/api/nest" && r && r.placements) { try { await syncDrawing(r, opt && opt.body); } catch (e) { /* never block the result */ } }
+    const mu = /^\/api\/dielines\/([0-9a-f]+)\/(units|clean)$/.exec(url || ""); if (mu) { snapped.delete(mu[1]); }
     const m = /^\/api\/dielines\/([0-9a-f]+)\/clean$/.exec(url || "");
     if (m) (state.designs || []).forEach(d => { if (d.die && d.die.id === r.dieline.id) d._cleaned = true; });
     return r;
@@ -165,6 +185,7 @@
       const f = files(); let n = 0;
       Object.keys(f).forEach(id => { if (!f[id]._saved) { f[id]._saved = 1; IDB.put(id, f[id]); n++; } });
       if (n) IDB.prune();
+      (state.designs || []).forEach(d => { const id = d.die && d.die.id; if (id && !d.shape && !snapped.has(id)) { snapped.add(id); saveSnap(id).then(() => IDB.prune()); } });
     } catch (e) { /* ignore */ }
   }, 1200);
 
@@ -176,6 +197,7 @@
       if (it.shape) { out.push(Object.assign(it.d, { fold: null, foldKey: "" })); continue; }
       let die = null;
       try { die = await jget("/api/dielines/" + it.id); } catch (e) { /* maybe lost */ }
+      if (!die) { die = await restoreSnap(it.id); }
       if (!die) { const f = await IDB.get(it.id); if (f) { try { die = await rebuildDie(f, it.unit, it.cleaned); } catch (e) { die = null; } } }
       if (!die) { lost++; continue; }
       keepRoles(die, it.roles); die.unit_guess = false;
