@@ -246,3 +246,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.9.3 — vista previa de varios suajes en el pliego (sin calcular)
 - Con 2 o más suajes cargados, la pestaña Pliego muestra la barra «Ver en el pliego» con A, B… y «Todas» para alternar entre ellos o verlos juntos en el mismo pliego antes de calcular el nesting. Prueba: `tests/ui_preview_test.py`.
+
+## v0.9.4 — acomodo manual del nesting
+- Botón **✋ Acomodar a mano** (pestaña Pliego, con un nesting calculado): arrastra una caja para moverla (con imán a los bordes del área útil y a las cajas vecinas, desactivable; Alt = libre), flechas 1 mm (Shift 10, Alt 0,1), campos X/Y numéricos, **R** gira 90°, **D** copia, **Supr** quita, **Ctrl+Z** deshace.
+- **Detección exacta de colisiones** (geometría real en el servidor, `POST /api/layouts/{id}/edit`): piezas encimadas, fuera del área útil, con separación menor a la mínima y en zonas bloqueadas se pintan en rojo/naranja, con un contador en la barra.
+- Cada cambio se guarda como un layout nuevo (método «manual»): PDF, DXF, plano para el suajero, verificación y CSV usan el acomodo manual. Si quedan colisiones, el veredicto de verificación lo marca y se añade una nota.
+- No disponible en el plan de varios pliegos (sí en «Un pliego por caja»). Prueba: `tests/ui_manual_test.py`.

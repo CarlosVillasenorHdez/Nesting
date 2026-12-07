@@ -448,6 +448,83 @@ def run_nest(req: NestReq):
     return resp
 
 
+class EditPl(BaseModel):
+    design: int = 0
+    rot: float = 0.0
+    tx: float = 0.0
+    ty: float = 0.0
+
+
+class EditReq(BaseModel):
+    placements: list[EditPl]
+    commit: bool = False
+
+
+@app.post("/api/layouts/{lid}/edit")
+def edit_layout(lid: str, req: EditReq):
+    """Manual nesting: exact collision / spacing / margin check of hand-edited placements; commit=True stores it as a new layout
+    (so every export, the verification and the die-maker drawing use the manual arrangement)."""
+    import dataclasses
+    from shapely import affinity
+    from shapely.ops import unary_union
+    from shapely.strtree import STRtree
+    from .nesting import Placement
+
+    L = LAYOUTS.get(lid)
+    if L is None:
+        raise HTTPException(404, "Layout not found. Calculate the nesting again.")
+    if len(req.placements) > 600:
+        raise HTTPException(400, "Too many pieces.")
+    n = len(L.designs)
+    pls = [Placement(p.rot, p.tx, p.ty, p.design) for p in req.placements if 0 <= p.design < n]
+    sils = [d.sil for d in L.designs]
+    polys = [affinity.translate(rot_geom(sils[p.design], p.rot), p.tx, p.ty) for p in pls]
+    ux0, uy0, ux1, uy1 = L.spec.usable()
+    gap, tol = L.opts.gap, 0.02
+    flags = [{"overlap": [], "tight": [], "outside": False, "blocked": False} for _ in pls]
+    B = unary_union(L.blocked) if L.blocked else None
+    for k, g in enumerate(polys):
+        b = g.bounds
+        if b[0] < ux0 - tol or b[1] < uy0 - tol or b[2] > ux1 + tol or b[3] > uy1 + tol:
+            flags[k]["outside"] = True
+        if B is not None and (g.intersects(B) or g.distance(B) < max(L.opts.blocked_clear, 0) - tol):
+            flags[k]["blocked"] = True
+    min_gap = float("inf")
+    if len(polys) > 1:
+        tree = STRtree(polys)
+        reach = max(gap, 0) + 1.0
+        for i, g in enumerate(polys):
+            for j in tree.query(g.buffer(reach)):
+                j = int(j)
+                if j <= i:
+                    continue
+                h = polys[j]
+                if g.intersects(h) and g.intersection(h).area > 0.01:
+                    flags[i]["overlap"].append(j); flags[j]["overlap"].append(i); min_gap = min(min_gap, 0.0)
+                    continue
+                d = g.distance(h)
+                min_gap = min(min_gap, d)
+                if d < gap - tol:
+                    flags[i]["tight"].append(j); flags[j]["tight"].append(i)
+    info = _neighbours(polys, max(30.0, 3 * gap)) if polys else []
+    resp = {
+        "layout_id": L.id,
+        "placements": [dict(design=p.design, rot=round(p.rot, 4), tx=round(p.tx, 4), ty=round(p.ty, 4), **info[i]) for i, p in enumerate(pls)],
+        "flags": flags,
+        "min_gap": None if min_gap == float("inf") else round(min_gap, 3),
+        "n_overlap": sum(1 for f in flags if f["overlap"]), "n_outside": sum(1 for f in flags if f["outside"]),
+        "n_tight": sum(1 for f in flags if f["tight"]), "n_blocked": sum(1 for f in flags if f["blocked"]),
+    }
+    if req.commit:
+        notes = [x for x in L.notes if not x.startswith("Manual edit")]
+        notes.append("Manual edit: the arrangement was changed by hand" + ("" if not (resp["n_overlap"] or resp["n_outside"] or resp["n_tight"]) else " — collisions or spacing problems remain; check before sending to the die maker."))
+        L2 = dataclasses.replace(L, id=uuid.uuid4().hex[:12], placements=pls, method="manual", notes=notes, min_gap=resp["min_gap"])
+        L2.stats = ex.compute_stats(L2)
+        LAYOUTS.put(L2.id, L2)
+        resp.update({"layout_id": L2.id, "stats": L2.stats, "notes": L2.notes, "method": "manual"})
+    return resp
+
+
 @app.post("/api/grain_compare")
 def grain_compare(req: NestReq):
     """Same job on a sheet with the fibre along the width, along the height, and (reference) with no grain rule."""
@@ -992,7 +1069,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.3"
+APP_VERSION = "0.9.4"
 
 
 @app.get("/api/health")
