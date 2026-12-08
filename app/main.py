@@ -724,6 +724,7 @@ class PlanInfo(BaseModel):
     images: list[PlanImg] = Field([], max_length=20)
     inset: bool = False                                                       # closed-box view on the carton detail sheet (die maker)
     customer: bool = False                                                    # extra product-presentation sheet for the customer
+    pose: Literal["closed", "open", "flat", "part"] = "closed"                 # state of the box in the main 3D image
 
 
 @app.post("/api/layouts/{lid}/plan")
@@ -1261,7 +1262,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.6"
+APP_VERSION = "0.10.7"
 
 
 @app.get("/api/health")

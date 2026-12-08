@@ -317,6 +317,8 @@ function capture(o) {
     follow = keep.fol; apply(keep.p); camera.position.copy(keep.pos); controls.target.copy(keep.tg); controls.update(); draw();
   }
 }
+/* Progress at which the body is formed and the flaps (dust / close / tuck) have not started to fold: the "open box". */
+function openP() { if (!M || !M.steps.length) return 1; const i = M.steps.findIndex(s => s.key === "dust" || s.key === "close" || s.key === "tuck"); if (i < 0) return 1; return clamp(i / timing().span, 0, 1); }
 function snapshot() { drawNow(); return renderer.domElement.toDataURL("image/png"); }
 
 /* Collisions of the tuck tongue (and its flat parts) against the rest, sampled along the motion. */
@@ -330,6 +332,6 @@ function sweep(n = 40) {
   }
   apply(keep); return res;
 }
-window.Fold3D = { model: () => M, offs: () => offs, depths: () => colls.map(([a, b, d]) => [M.panels[a].name, M.panels[b].name, +d.toFixed(3)]), sweep, tune: (a, b, c) => { if (a !== undefined) TONGUE.from = a; if (b !== undefined) TONGUE.dur = b; if (c !== undefined) TONGUE.slide = c; },  collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
+window.Fold3D = { model: () => M, offs: () => offs, depths: () => colls.map(([a, b, d]) => [M.panels[a].name, M.panels[b].name, +d.toFixed(3)]), sweep, tune: (a, b, c) => { if (a !== undefined) TONGUE.from = a; if (b !== undefined) TONGUE.dur = b; if (c !== undefined) TONGUE.slide = c; },  collisions: () => colls.map(([a, b]) => [a, b]), opt, dbg: () => ({ meshes, groups, world, THREE }), init, resize, setModel, openP, setProgress, animateTo, stop, view, snapshot, getProgress: () => progress, isReady: () => ready, cb,
   setOptions: o => { Object.assign(opt, o); if (M) setModel(M, {}, true); }, isPlaying: () => !!anim, glueInfo: () => lastGlue, capture };
 window.dispatchEvent(new Event("fold3d-ready"));

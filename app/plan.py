@@ -25,7 +25,7 @@ TXT = {
         "flat": "TAMAÑO DESARROLLADO", "bleedsize": "CON SANGRADO", "gluef": "Pestaña de pegado", "total": "TOTAL", "usable": "ÁREA ÚTIL", "spacing": "SEPARACIÓN ENTRE CAJAS", "page": "de",
         "gen_notes": ["Todas las cotas en milímetros.", "Línea roja: corte. Línea azul discontinua: hendido. Línea turquesa: perforado. Línea verde: sangrado (referencia).",
                       "La fibra del cartón debe correr en el sentido de la flecha morada.", "Verificar con el fabricante el ancho de regla y el calibre antes de fabricar."],
-        "dims_int": "MEDIDAS DEL PRODUCTO", "obs": "OBSERVACIONES", "made": "Generado con NestBox", "view3d": "VISTA 3D — CAJA CERRADA", "title4": "PRESENTACIÓN DEL PRODUCTO", "closed": "MEDIDAS CERRADAS", "approve": "APROBACIÓN DEL CLIENTE", "sign": "Nombre y firma", "ill": "Imagen ilustrativa de la estructura; no incluye arte ni acabados.", "v_main": "Vista isométrica", "v_front": "Frente", "v_side": "Lateral", "v_top": "Superior", "paper": "Papel", "printscale": "impresión al", "postab": "TABLA DE POSICIONES (esquina inferior izquierda de cada caja, desde la esquina inferior izquierda del pliego)", "desig": "Diseños",
+        "dims_int": "MEDIDAS DEL PRODUCTO", "obs": "OBSERVACIONES", "made": "Generado con NestBox", "view3d": "VISTA 3D — CAJA CERRADA", "view3d_open": "VISTA 3D — CAJA ABIERTA", "view3d_flat": "VISTA 3D — CAJA PLANA", "view3d_part": "VISTA 3D — CAJA PARCIALMENTE PLEGADA", "title4": "PRESENTACIÓN DEL PRODUCTO", "closed": "MEDIDAS CERRADAS", "approve": "APROBACIÓN DEL CLIENTE", "sign": "Nombre y firma", "ill": "Imagen ilustrativa de la estructura; no incluye arte ni acabados.", "v_main": "Vista isométrica", "v_front": "Frente", "v_side": "Lateral", "v_top": "Superior", "paper": "Papel", "printscale": "impresión al", "postab": "TABLA DE POSICIONES (esquina inferior izquierda de cada caja, desde la esquina inferior izquierda del pliego)", "desig": "Diseños",
     },
     "en": {
         "client": "CUSTOMER", "product": "PRODUCT", "job": "JOB / PO", "die": "DIE No.", "material": "MATERIAL", "maker": "DIE MAKER",
@@ -39,7 +39,7 @@ TXT = {
         "flat": "FLAT SIZE", "bleedsize": "WITH BLEED", "gluef": "Glue flap", "total": "TOTAL", "usable": "USABLE AREA", "spacing": "SPACING BETWEEN CARTONS", "page": "of",
         "gen_notes": ["All dimensions in millimetres.", "Red: cut. Blue dashed: crease. Teal: perforation. Green: bleed (reference).",
                       "Carton grain must run in the direction of the purple arrow.", "Confirm rule width and board caliper with the die maker before manufacturing."],
-        "dims_int": "PRODUCT DIMENSIONS", "obs": "REMARKS", "made": "Generated with NestBox", "view3d": "3D VIEW — CLOSED BOX", "title4": "PRODUCT PRESENTATION", "closed": "CLOSED SIZE", "approve": "CUSTOMER APPROVAL", "sign": "Name and signature", "ill": "Illustrative image of the structure; artwork and finishes not included.", "v_main": "Isometric view", "v_front": "Front", "v_side": "Side", "v_top": "Top", "paper": "Paper", "printscale": "printed at", "postab": "POSITION TABLE (lower-left corner of each carton, from the lower-left corner of the sheet)", "desig": "Designs",
+        "dims_int": "PRODUCT DIMENSIONS", "obs": "REMARKS", "made": "Generated with NestBox", "view3d": "3D VIEW — CLOSED BOX", "view3d_open": "3D VIEW — OPEN BOX", "view3d_flat": "3D VIEW — FLAT BOX", "view3d_part": "3D VIEW — PARTLY FOLDED BOX", "title4": "PRODUCT PRESENTATION", "closed": "CLOSED SIZE", "approve": "CUSTOMER APPROVAL", "sign": "Name and signature", "ill": "Illustrative image of the structure; artwork and finishes not included.", "v_main": "Isometric view", "v_front": "Front", "v_side": "Side", "v_top": "Top", "paper": "Paper", "printscale": "printed at", "postab": "POSITION TABLE (lower-left corner of each carton, from the lower-left corner of the sheet)", "desig": "Designs",
     },
 }
 
@@ -451,7 +451,7 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
             bx0_, bx1_ = (rx0, rx1) if rx1 - rx0 >= 55 else ((lx0, lx1) if lx1 - lx0 >= 55 else (None, None))
             if bx0_ is not None:
                 by0_, by1_ = 72.0, D.PH - 40.0
-                D.text(bx0_, by1_ + 4, t["view3d"], 6.5, True)
+                D.text(bx0_, by1_ + 4, t.get("view3d_" + str(info.get("pose") or "closed"), t["view3d"]), 6.5, True)
                 r_ = put_img((di, "main"), bx0_, by0_, min(bx1_, bx0_ + 130), by1_ - 2, valign="t")
                 if r_ and info.get("dims"):
                     D.text(bx0_, r_[1] - 5, f"{t['closed']}: {str(info['dims'])[:60]}", 6)

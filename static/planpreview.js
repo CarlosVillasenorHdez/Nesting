@@ -1,7 +1,7 @@
 /* Plano para suajero: campos prellenados con los datos del archivo + vista previa en vivo del PDF antes de generarlo. */
-Object.assign(I18N.es, { pp_3d: "Vista 3D de la caja cerrada", pp_inset: "Mostrarla en el plano de detalle (fabricante de suajes)", pp_cust: "Añadir hoja de presentación para el cliente (isométrica, frente, lateral y superior)", pp_vw: "Vista principal", pp_iso: "Isométrica", pp_front: "Frente", pp_back: "Atrás", pp_side: "Lateral", pp_top: "Superior", pp_az: "Giro horizontal", pp_el: "Elevación", pp_3dwait: "Generando vista 3D…", pp_3derr: "No se pudo generar la vista 3D", pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
+Object.assign(I18N.es, { pp_3d: "Vista 3D de la caja", pp_pose: "Estado de la caja", pp_pose_closed: "Cerrada", pp_pose_open: "Abierta (cuerpo armado, solapas abiertas)", pp_pose_flat: "Plana (desplegada)", pp_pose_part: "Plegado parcial…", pp_fold: "Plegado", pp_pose_note: "El estado y la vista elegidos se aplican a la imagen principal; las vistas de la hoja del cliente (frente, lateral, superior) van con la caja cerrada.", pp_inset: "Mostrarla en el plano de detalle (fabricante de suajes)", pp_cust: "Añadir hoja de presentación para el cliente (isométrica, frente, lateral y superior)", pp_vw: "Vista principal", pp_iso: "Isométrica", pp_front: "Frente", pp_back: "Atrás", pp_side: "Lateral", pp_top: "Superior", pp_az: "Giro horizontal", pp_el: "Elevación", pp_3dwait: "Generando vista 3D…", pp_3derr: "No se pudo generar la vista 3D", pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
   pp_prev: "Vista previa del plano", pp_loading: "Actualizando vista previa…", pp_err: "No se pudo generar la vista previa", pp_auto: "Prellenado con los datos del archivo; edítalo si hace falta.", pp_dims_note: "Medidas estimadas del suaje cerrado (sin solapas de pegado, polvo ni lengüeta)." });
-Object.assign(I18N.en, { pp_3d: "3D view of the closed box", pp_inset: "Show it on the detail drawing (die maker)", pp_cust: "Add a customer presentation sheet (isometric, front, side and top)", pp_vw: "Main view", pp_iso: "Isometric", pp_front: "Front", pp_back: "Back", pp_side: "Side", pp_top: "Top", pp_az: "Horizontal rotation", pp_el: "Elevation", pp_3dwait: "Rendering 3D view…", pp_3derr: "Could not render the 3D view", pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
+Object.assign(I18N.en, { pp_3d: "3D view of the box", pp_pose: "Box state", pp_pose_closed: "Closed", pp_pose_open: "Open (body formed, flaps open)", pp_pose_flat: "Flat (unfolded)", pp_pose_part: "Partly folded…", pp_fold: "Folding", pp_pose_note: "The chosen state and view apply to the main image; the customer-sheet views (front, side, top) show the closed box.", pp_inset: "Show it on the detail drawing (die maker)", pp_cust: "Add a customer presentation sheet (isometric, front, side and top)", pp_vw: "Main view", pp_iso: "Isometric", pp_front: "Front", pp_back: "Back", pp_side: "Side", pp_top: "Top", pp_az: "Horizontal rotation", pp_el: "Elevation", pp_3dwait: "Rendering 3D view…", pp_3derr: "Could not render the 3D view", pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
   pp_prev: "Drawing preview", pp_loading: "Updating preview…", pp_err: "Could not build the preview", pp_auto: "Pre-filled from the file data; edit if needed.", pp_dims_note: "Estimated closed size from the dieline (without glue, dust and tuck flaps)." });
 
 /* closed-pose size of a fold model (every crease 90°, same chain as the 3D view), body + base + closing panels only */
@@ -70,11 +70,16 @@ openPlan = async function () {
   $("plPapHint").insertAdjacentHTML("afterend", `<div class="grainbox" style="grid-column:span 2"><div class="gb-t">${esc(t("pp_3d"))}</div>
     <label class="chk"><input type="checkbox" id="pl_inset" checked><span>${esc(t("pp_inset"))}</span></label>
     <label class="chk"><input type="checkbox" id="pl_cust" checked><span>${esc(t("pp_cust"))}</span></label>
+    <div class="row"><label class="f"><span class="lt">${esc(t("pp_pose"))}</span><select id="pl_pose">${["closed", "open", "flat", "part"].map(k => `<option value="${k}">${esc(t("pp_pose_" + k))}</option>`).join("")}</select></label>
+      <label class="f" id="pl_pfw" style="display:none"><span class="lt">${esc(t("pp_fold"))}: <b id="pl_pfv">60</b>%</span><input type="range" id="pl_pf" min="0" max="100" step="1" value="60"></label></div>
+    <div class="hint" style="margin:-2px 0 2px">${esc(t("pp_pose_note"))}</div>
     <div class="row"><label class="f"><span class="lt">${esc(t("pp_vw"))}</span><select id="pl_vw">${Object.keys(VW).map(k => `<option value="${k}">${esc(t("pp_" + (k === "iso" ? "iso" : k)))}</option>`).join("")}</select></label>
       <label class="f"><span class="lt">${esc(t("pp_az"))}: <b id="pl_azv">33</b>°</span><input type="range" id="pl_az" min="-180" max="180" step="1" value="33"></label>
       <label class="f"><span class="lt">${esc(t("pp_el"))}: <b id="pl_elv">28</b>°</span><input type="range" id="pl_el" min="0" max="89" step="1" value="28"></label></div>
     <img id="plThumb" alt="" style="max-width:100%;max-height:150px;display:none;margin-top:4px;border:1px solid #e4e7ec;border-radius:6px"></div>`);
   $("pl_vw").onchange = () => { const v = VW[$("pl_vw").value]; $("pl_az").value = v[0]; $("pl_el").value = v[1]; $("pl_azv").textContent = v[0]; $("pl_elv").textContent = v[1]; plSchedule(); };
+  $("pl_pose").addEventListener("change", () => { $("pl_pfw").style.display = $("pl_pose").value === "part" ? "" : "none"; });
+  $("pl_pf").addEventListener("input", () => { $("pl_pfv").textContent = $("pl_pf").value; });
   ["pl_az", "pl_el"].forEach(id => $(id).addEventListener("input", () => { $("pl_azv").textContent = $("pl_az").value; $("pl_elv").textContent = $("pl_el").value; }));
   const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = t("pp_auto") + (filled.includes("dims") ? " " + t("pp_dims_note") : ""); form.insertBefore(hint, form.children[1] || null);
   plZ = "fit";
@@ -106,15 +111,18 @@ async function ppImages(info) {
   if (!inset && !cust) return;
   try {
     await loadFold3D(); Fold3D.init($("c3d"));
-    const az = +$("pl_az").value, el = +$("pl_el").value, views = [["main", az, el]]; if (cust) views.push(["front", 0, 0], ["side", 90, 0], ["top", 0, 89]);
+    const az = +$("pl_az").value, el = +$("pl_el").value, pose = $("pl_pose") ? $("pl_pose").value : "closed", views = [["main", az, el]]; if (cust) views.push(["front", 0, 0], ["side", 90, 0], ["top", 0, 89]);
+    info.pose = pose === "part" ? (+$("pl_pf").value >= 99 ? "closed" : +$("pl_pf").value <= 1 ? "flat" : "part") : pose;
     for (let i = 0; i < state.designs.length; i++) {
       const d = state.designs[i]; if (!d || d.shape) continue; await ensureFold(i); if (!d.fold || !d.fold.panels || !d.fold.panels.length) continue;
       const sig = [d.die.id, d.foldKey, calMm(d), d.glueSide || "in"].join("|"); let set = false;
+      const setM = () => { if (!set) { Fold3D.opt.orient = false; Fold3D.setModel(Object.assign({}, d.fold), { thickness: calMm(d), colour: false, grooves: false, glueGlow: false, glueSide: d.glueSide || "in" }, true); set = true; } };
+      let pMain = 1; if (pose === "flat") pMain = 0; else if (pose === "part") pMain = +$("pl_pf").value / 100; else if (pose === "open") { setM(); pMain = Fold3D.openP(); }
       for (const [vk, a, e] of views) {
-        const key = sig + "|" + vk + a + e; let img = PP3D.get(key);
+        const pv = vk === "main" ? pMain : 1, key = sig + "|" + vk + a + e + "|" + pv.toFixed(3); let img = PP3D.get(key);
         if (!img) {
-          if (!set) { Fold3D.opt.orient = false; Fold3D.setModel(Object.assign({}, d.fold), { thickness: calMm(d), colour: false, grooves: false, glueGlow: false, glueSide: d.glueSide || "in" }, true); set = true; }
-          const raw = Fold3D.capture({ az: a, el: e, w: 1000, h: 760 }); img = raw ? await ppCrop(raw) : null; if (img) { PP3D.set(key, img); if (PP3D.size > 40) PP3D.delete(PP3D.keys().next().value); }
+          setM();
+          const raw = Fold3D.capture({ az: a, el: e, w: 1000, h: 760, p: pv }); img = raw ? await ppCrop(raw) : null; if (img) { PP3D.set(key, img); if (PP3D.size > 40) PP3D.delete(PP3D.keys().next().value); }
         }
         if (img) info.images.push({ design: i, view: vk, data: img });
       }

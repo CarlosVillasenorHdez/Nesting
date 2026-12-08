@@ -368,3 +368,7 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - Barra de vistas: Iso, Superior, Frontal, Trasera, Izquierda, Derecha (encuadran la placa completa).
 - Ventana más grande (hasta 1800 px) y botón **Ampliar** que oculta el panel lateral y los resultados para dejar solo la vista; "Reducir" regresa.
 - El encuadre inicial considera la placa completa aunque sea mayor que la mesa.
+
+## v0.10.7 — Plano del suaje: caja abierta / plana / plegado parcial
+- Nuevo selector **Estado de la caja** en el diálogo del plano: Cerrada, Abierta (cuerpo armado y solapas abiertas), Plana (desplegada) o Plegado parcial (con deslizador 0–100 %).
+- Se combina con la vista elegida (isométrica, frente, atrás, lateral, superior o giro/elevación libres). La imagen sale en el recuadro del plano de detalle y como imagen principal de la hoja del cliente; el título del recuadro cambia según el estado ("CAJA ABIERTA", etc.). Las vistas secundarias de la hoja del cliente siguen con la caja cerrada.
