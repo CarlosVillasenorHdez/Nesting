@@ -1,0 +1,31 @@
+# -*- mode: python ; coding: utf-8 -*-
+# Build: pyinstaller lite/NestBoxLite.spec   (run from the repo root, on Windows)
+import os
+block_cipher = None
+root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(SPEC)), ".."))
+
+a = Analysis(
+    [os.path.join(root, "lite", "desktop.py")],
+    pathex=[root],
+    binaries=[],
+    datas=[
+        (os.path.join(root, "static_lite"), "static_lite"),
+    ],
+    hiddenimports=["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"],
+    hookspath=[],
+    runtime_hooks=[],
+    # main.py importa todos los módulos de app/ siempre (las rutas de CNC/plan/verify/stock solo quedan
+    # desactivadas en tiempo de ejecución por NESTBOX_LITE=1 en desktop.py). Van empacados como bytecode
+    # compilado dentro del .exe, no como .py legible — no se puede excluirlos de la build sin romper el import.
+    noarchive=False,
+    cipher=block_cipher,
+)
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+exe = EXE(
+    pyz, a.scripts, a.binaries, a.zipfiles, a.datas, [],
+    name="NestBoxLite",
+    console=False,          # oculta la ventana de consola/servidor
+    onefile=True,
+    icon=None,
+)

@@ -1,0 +1,2 @@
+/* NestBox Lite: hide everything outside upload > design edit > bleed/dims > nesting > PDF/DXF export */
+#cardStock, #goPlan, #tab3d, #vChip, #jpChip { display:none !important; }

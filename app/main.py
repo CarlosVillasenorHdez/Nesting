@@ -26,7 +26,8 @@ from .nesting import NestOptions, Part, SheetSpec, nest, rot_geom, verify
 
 MAX_UPLOAD = 40 * 1024 * 1024
 BASE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(os.path.dirname(BASE), "static")
+NESTBOX_LITE = os.environ.get("NESTBOX_LITE") == "1"                          # engineering-only build: nesting + PDF/DXF export, no CNC/plan/verify/stock
+STATIC = os.path.join(os.path.dirname(BASE), "static_lite" if NESTBOX_LITE else "static")
 
 app = FastAPI(title="NestBox", version="0.1.0")
 app.add_middleware(GZipMiddleware, minimum_size=900, compresslevel=5)
@@ -1264,7 +1265,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.13"
+APP_VERSION = "0.10.14"
 
 
 @app.get("/api/health")
@@ -1341,6 +1342,18 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+if NESTBOX_LITE:
+    # engineering's "lite" build: nesting (upload/edit/bleed/dims/multi-box pack) and PDF/DXF export only.
+    # CNC, die-plan/ficha, defect verification, stock/remnants and job planning stay out — those routes are removed
+    # entirely (not just hidden in the UI), so they can't be reached even by calling the API directly.
+    _LITE_DENY = {
+        "/api/layouts/{lid}/plan", "/api/jobplan", "/api/stock", "/api/stock/{pid}/photo", "/api/stock/{pid}/detect",
+        "/api/plan", "/api/layouts/{lid}/remnants", "/api/layouts/{lid}/camjob", "/api/cam/job",
+        "/api/layouts/{lid}/cam", "/api/layouts/{lid}/verify", "/api/layouts/{lid}/probe",
+        "/api/layouts/{lid}/verify/{fmt}", "/api/layouts/{lid}/remnant",
+    }
+    app.router.routes = [r for r in app.router.routes if getattr(r, "path", None) not in _LITE_DENY]
 
 
 @app.middleware("http")
