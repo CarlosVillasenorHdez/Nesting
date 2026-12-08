@@ -15,14 +15,16 @@ document.body.insertAdjacentHTML("beforeend", `<div class="modal" id="mXp" role=
   <div class="mh"><h3 id="xpTitle"></h3><button class="btn sm" id="xpClose"></button></div>
   <div class="mb2"><div class="hint" id="xpSub"></div><div style="display:grid;gap:10px;margin-top:10px">
     <button class="btn" id="xpPlan" style="text-align:left;white-space:normal;padding:12px 14px"><b id="xpPlanT"></b><br><span id="xpPlanD" style="font-weight:400;color:#667085"></span></button>
-    <button class="btn" id="xpClean" style="text-align:left;white-space:normal;padding:12px 14px"><b id="xpCleanT"></b><br><span id="xpCleanD" style="font-weight:400;color:#667085"></span></button></div></div></div></div>`);
+    <button class="btn" id="xpClean" style="text-align:left;white-space:normal;padding:12px 14px"><b id="xpCleanT"></b><br><span id="xpCleanD" style="font-weight:400;color:#667085"></span></button>
+    <button class="btn" id="xpCnc" style="text-align:left;white-space:normal;padding:12px 14px"><b id="xpCncT"></b><br><span id="xpCncD" style="font-weight:400;color:#667085"></span></button></div></div></div></div>`);
 $("xpClose").onclick = () => $("mXp").classList.remove("on");
 function openXp() {
   if (!state.layout) return;
   $("xpTitle").textContent = t("xp_title"); $("xpClose").textContent = t("close"); $("xpSub").textContent = t("xp_sub");
-  [["xpPlanT", "xp_plan_t"], ["xpPlanD", "xp_plan_d"], ["xpCleanT", "xp_clean_t"], ["xpCleanD", "xp_clean_d"]].forEach(([i, k]) => { $(i).textContent = t(k); });
+  [["xpPlanT", "xp_plan_t"], ["xpPlanD", "xp_plan_d"], ["xpCleanT", "xp_clean_t"], ["xpCleanD", "xp_clean_d"], ["xpCncT", "xp_cnc_t"], ["xpCncD", "xp_cnc_d"]].forEach(([i, k]) => { $(i).textContent = t(k); });
   $("mXp").classList.add("on");
 }
+$("xpCnc").onclick = () => { $("mXp").classList.remove("on"); openCnc(); };
 $("xpPlan").onclick = () => { $("mXp").classList.remove("on"); openPlan(); };
 $("xpClean").onclick = () => {
   $("mXp").classList.remove("on"); const a = document.createElement("a"); a.href = `/api/layouts/${state.layout.layout_id}/export/pdf`; a.download = ""; document.body.appendChild(a); a.click(); a.remove();

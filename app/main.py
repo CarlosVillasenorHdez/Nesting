@@ -12,6 +12,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.gzip import GZipMiddleware
+from .cam import CamProfile
 from pydantic import BaseModel, Field
 
 from . import exporters as ex
@@ -971,6 +972,19 @@ def _safe(name):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name)[:60] or "layout"
 
 
+@app.post("/api/layouts/{lid}/cam")
+def layout_cam(lid: str, prof: CamProfile):
+    """Toolpaths + G-code (GRBL) for the layout with the machine profile given (router or laser), plus verification checks."""
+    from .cam import build
+    L = LAYOUTS.get(lid)
+    if L is None:
+        raise HTTPException(404, "Layout not found. Calculate the nesting again.")
+    try:
+        return build(L, prof)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"No se pudo generar el recorrido: {e}")
+
+
 @app.get("/api/layouts/{lid}/export/{fmt}")
 def export(lid: str, fmt: Literal["pdf", "dxf", "svg", "csv"]):
     L = LAYOUTS.get(lid)
@@ -1225,7 +1239,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.9.20"
+APP_VERSION = "0.10.0"
 
 
 @app.get("/api/health")

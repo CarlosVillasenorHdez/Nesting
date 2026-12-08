@@ -320,3 +320,12 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Plano de detalle (fabricante):** muestra la caja cerrada junto al desarrollado con sus cotas (opción marcada por defecto).
 - **Hoja de presentación para el cliente:** una hoja por diseño con la vista isométrica grande + frente, lateral y superior, medidas cerradas, material, espacio de aprobación con nombre/firma/fecha. Se usa el mismo cuadro de datos (revisión, fecha, hoja n de N).
 - Las imágenes se generan en el navegador con la vista 3D (respeta calibre y solapa de pegado interna/externa), se recortan y viajan en el pedido del PDF; el 3D se carga solo si se piden. Imagen ilustrativa de la estructura, sin arte ni acabados.
+
+## v0.10.0 — Corte CNC (G-code + simulador)
+- Botón **CNC** en la cabecera y opción "G-code para CNC" en *Exportar PDF…*.
+- `POST /api/layouts/{id}/cam` (`app/cam.py`): genera G-code GRBL para **fresadora** (pasadas, puentes de sujeción, compensación de radio, hendidos a poca profundidad) o **láser** (M4/S, kerf, asistencia de aire, marcado vs. corte). Orden: hendidos/perforados → cortes interiores → contorno exterior.
+- Verificaciones: mesa, separación vs. diámetro de herramienta, huecos, esquinas, puentes, pasadas, contornos abiertos, parámetros de láser.
+- Simulador animado en el navegador (play/pausa, velocidad, línea de tiempo, herramienta con su ancho, tiempo estimado).
+- **Modo fabricante**: "Cargar un G-code para revisarlo…" abre cualquier .nc/.gcode ajeno y lo lint-ea contra la mesa y perfil de la máquina (husillo apagado, avance sin definir, rápidos dentro del material, profundidad, S máx.).
+- Aviso: sin probar en máquina real. Hacer siempre corrida en vacío y pruebas en desecho.
+- Tests: `tests/cam_test.py`, `tests/ui_cam_test.py`.
