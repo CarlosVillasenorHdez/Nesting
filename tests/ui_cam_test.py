@@ -20,7 +20,10 @@ with sync_playwright() as p:
     pg.select_option("#cn_preset","card"); assert pg.input_value("#cn_machine")=="laser"
     pg.fill("#cn_bed_w","2000"); pg.fill("#cn_bed_h","2000"); pg.click("#cnGen")
     pg.wait_for_function("CNC.segs.length>10",timeout=20000)
-    assert "M4" in pg.evaluate("CNC.gcode")
+    assert pg.input_value("#cn_mode")=="die"                     # carton nesting -> die board by default
+    assert "M4" in pg.evaluate("CNC.gcode") and "DIE BOARD" in pg.evaluate("CNC.gcode")
+    assert any(k in pg.inner_text("#cnKpis").upper() for k in ("BRIDGES","PUENTES"))
+    pg.click('#cnModeSeg [data-m="parts"]'); pg.click("#cnGen"); pg.wait_for_function("!CNC.gcode.includes('DIE BOARD')&&CNC.segs.length>10",timeout=20000)
     pg.click("#cnPlay"); pg.wait_for_timeout(600); assert pg.evaluate("CNC.T")>0
     pg.click("#cnPlay"); pg.click("#cnRestart"); assert pg.evaluate("CNC.T")==0
     with pg.expect_download() as d: pg.click("#cnDl")

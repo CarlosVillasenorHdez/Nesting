@@ -51,6 +51,15 @@ class CamProfile(BaseModel):
     perf_gap: float = Field(2.0, gt=0.2, le=50)
     use_crease: bool = True
     lang: Literal["es", "en"] = "es"
+    # what is being made: "parts" = cut the outline of every piece (MDF, acrylic, ornaments…); "die" = make the DIE BOARD for a folding-carton
+    # die: a slot (width = steel-rule thickness) along every cut / crease / perforation line, with bridges that keep the board in one piece.
+    mode: Literal["parts", "die"] = "parts"
+    rule_cut: float = Field(0.71, gt=0.1, le=5)             # steel-rule thickness = slot width (0.71 mm = 2 pt, 1.05 mm = 3 pt)
+    rule_crease: float = Field(0.71, gt=0.1, le=5)
+    rule_perf: float = Field(0.71, gt=0.1, le=5)
+    bridge_pitch: float = Field(60.0, ge=10, le=400)        # one bridge about every this many mm of slot
+    bridge_w: float = Field(2.0, ge=0.5, le=10)             # uncut web left in the slot
+    mirror: bool = False                                    # die board seen from the rule side (mirror in X)
 
 
 def _paths(L):
@@ -146,6 +155,8 @@ def build(L, prof: CamProfile) -> dict:
 
 def build_job(job: dict, prof: CamProfile) -> dict:
     J = _norm_job(job)
+    if prof.mode == "die":
+        return build_die(J, prof)
     parts = J["parts"]
     checks, lines = [], []
     r = prof.tool_dia / 2 if prof.machine == "router" else prof.kerf / 2
@@ -388,3 +399,146 @@ def _order_rings(rings, cur):
         item = left.pop(k); out.append(item)
         c = item[1][int(np.argmin(np.hypot(item[1][:, 0] - c[0], item[1][:, 1] - c[1])))]
     return out
+
+
+# ----------------------------------------------------------------------------------------------------------------------------
+# Die-board mode: slots for the steel rules of a flat-bed die (cutting rule, creasing rule, perforating rule)
+# ----------------------------------------------------------------------------------------------------------------------------
+def _bridges(q, pitch, bw):
+    """Split a polyline into the spans that are cut, leaving a bridge of width `bw` about every `pitch` mm (never on a corner)."""
+    from shapely.ops import substring
+    ls = LineString(q); L = ls.length
+    if L < max(4 * bw, 14):
+        return [np.asarray(q, float)], 0
+    n = max(1, int(round(L / pitch)))
+    gaps = [((i + 0.5) * L / n - bw / 2, (i + 0.5) * L / n + bw / 2) for i in range(n)]
+    vd, acc = [], 0.0
+    pts = np.asarray(q, float)
+    for a, b in zip(pts[:-1], pts[1:]):
+        acc += float(np.hypot(*(b - a))); vd.append(acc)
+    vd = vd[:-1] if not np.allclose(pts[0], pts[-1]) else vd[:-1]
+    gaps = [g for g in gaps if all(abs(v - (g[0] + g[1]) / 2) > bw / 2 + 3 for v in vd)]
+    spans, pos = [], 0.0
+    for a, b in gaps + [(L, L)]:
+        if a - pos > 0.05:
+            seg = substring(ls, pos, a)
+            if seg.geom_type == "LineString" and seg.length > 0.05:
+                spans.append(np.array(seg.coords, float))
+        pos = max(pos, b)
+    return spans, len(gaps)
+
+
+def _slot_passes(span, slot, kerf):
+    """A laser beam makes a slot `kerf` wide. When the rule is thicker, run two parallel passes so the slot reaches `slot` mm."""
+    if slot <= kerf + 0.08 or len(span) < 2:
+        return [span]
+    d = (slot - kerf) / 2
+    out = []
+    ls = LineString(span)
+    for sgn in (1, -1):
+        try:
+            o = ls.offset_curve(sgn * d)
+        except Exception:
+            continue
+        for g in (o.geoms if hasattr(o, "geoms") else [o]):
+            if g.geom_type == "LineString" and g.length > 0.05:
+                out.append(np.array(g.coords, float))
+    return out or [span]
+
+
+def build_die(J: dict, prof: CamProfile) -> dict:
+    EN = prof.lang == "en"
+    L = lambda es, en: en if EN else es
+    W = J["w"]; fx = (lambda a: np.column_stack([W - a[:, 0], a[:, 1]])) if prof.mirror else (lambda a: a)
+    kinds = {"perf": [], "crease": [], "hole": [], "open": [], "outer": []}
+    n_bridges = 0; nlines = {"cut": 0, "crease": 0, "perf": 0}
+    all_lines = []                                    # (kind, LineString) for the web check
+    for p in J["parts"]:
+        rings = [Polygon(c) for c in p["cuts"] if len(c) >= 4]
+        rings = [g for g in rings if g.is_valid and g.area > 1e-6] or [g.buffer(0) for g in rings if g.buffer(0).area > 1e-6]
+        rings.sort(key=lambda g: -g.area)
+        outer = rings[0] if rings else None
+        for c in p["cuts"]:
+            if len(c) < 4: continue
+            pg = Polygon(c); kind = "outer" if (outer is not None and abs(pg.area - outer.area) < 1e-6) else "hole"
+            sp, nb = _bridges(fx(np.asarray(c, float)), prof.bridge_pitch, prof.bridge_w); n_bridges += nb
+            kinds[kind].append((prof.rule_cut, sp)); nlines["cut"] += 1; all_lines.append(("cut", LineString(fx(np.asarray(c, float)))))
+        for o in p["opens"]:
+            sp, nb = _bridges(fx(o), prof.bridge_pitch, prof.bridge_w); n_bridges += nb
+            kinds["open"].append((prof.rule_cut, sp)); nlines["cut"] += 1; all_lines.append(("cut", LineString(fx(o))))
+        if prof.use_crease:
+            for q in p["scores"]:
+                sp, nb = _bridges(fx(q), prof.bridge_pitch, prof.bridge_w); n_bridges += nb
+                kinds["crease"].append((prof.rule_crease, sp)); nlines["crease"] += 1; all_lines.append(("crease", LineString(fx(q))))
+            for q in p["perfs"]:
+                sp, nb = _bridges(fx(q), prof.bridge_pitch, prof.bridge_w); n_bridges += nb
+                kinds["perf"].append((prof.rule_perf, sp)); nlines["perf"] += 1; all_lines.append(("perf", LineString(fx(q))))
+
+    sp_ = lambda pw: int(round(prof.laser_smax * pw / 100.0))
+    out = [f"(NestBox DIE BOARD - {''.join(ch if ord(ch) < 128 and ch not in '()' else ' ' for ch in J['name'])})",
+           f"(Board {J['w']:g}x{J['h']:g} mm; slots follow the rule lines; origin = lower-left corner; units mm{'; MIRRORED in X' if prof.mirror else ''})",
+           "G21 G90 G17 G94", "M4 S0"]
+    if prof.air: out.append("M8")
+    cur = np.array([0.0, 0.0]); rap = 0.0; feed_time = 0.0; cutlen = 0.0; xs, ys = [], []; passes_n = 0
+    for kind in ("perf", "crease", "hole", "open", "outer"):
+        items = []
+        for slot, spans in kinds[kind]:
+            for sgm in spans:
+                items += [(slot, pp) for pp in _slot_passes(sgm, slot, prof.kerf)]
+        order = _nn_order([pp for _, pp in items], cur)
+        for q in order:
+            for _ in range(prof.cut_passes):
+                rap += float(np.hypot(*(q[0][:2] - cur))); out.append(f"G0 X{_fmt(q[0][0])} Y{_fmt(q[0][1])}"); cur = q[0][:2].copy(); first = True
+                for pt in q[1:]:
+                    out.append(f"G1 X{_fmt(pt[0])} Y{_fmt(pt[1])}" + (f" F{_fmt(prof.cut_speed)} S{sp_(prof.cut_power)}" if first else "")); first = False
+                    sg = float(np.hypot(*(np.asarray(pt[:2]) - cur))); feed_time += sg / prof.cut_speed; cutlen += sg; cur = np.asarray(pt[:2], float).copy(); xs.append(pt[0]); ys.append(pt[1])
+                passes_n += 1
+    if prof.air: out.append("M9")
+    out += ["M5", "G0 X0 Y0", "M2"]
+
+    checks = []
+    chk = lambda i, st, t, d: checks.append({"id": i, "status": st, "title": t, "detail": d})
+    bx0, by0, bx1, by1 = (min(xs + [0.0]), min(ys + [0.0]), max(xs + [0.0]), max(ys + [0.0])) if xs else (0, 0, 0, 0)
+    over = max(-bx0, -by0, bx1 - prof.bed_w, by1 - prof.bed_h, 0)
+    chk("bed", "fail" if over > 0.01 else "ok", L("Área de trabajo", "Work area"),
+        L(f"El recorrido ocupa {bx1 - bx0:.1f} × {by1 - by0:.1f} mm; la máquina admite {prof.bed_w:g} × {prof.bed_h:g} mm.", f"The toolpath spans {bx1 - bx0:.1f} × {by1 - by0:.1f} mm; the machine bed is {prof.bed_w:g} × {prof.bed_h:g} mm.")
+        + (L(f" Se sale {over:.1f} mm de la mesa.", f" It exceeds the bed by {over:.1f} mm.") if over > 0.01 else ""))
+    if prof.machine != "laser":
+        chk("tool", "fail", L("Máquina", "Machine"), L("Las ranuras de un suaje (0.7–1.05 mm) no se pueden fresar con una fresa normal: usa un láser.", "Die slots (0.7–1.05 mm) cannot be milled with a normal bit: use a laser."))
+    slots = {"cut": prof.rule_cut, "crease": prof.rule_crease, "perf": prof.rule_perf}
+    bad = [k for k, v in slots.items() if nlines[k] and abs(v - prof.kerf) > 0.1 and v < prof.kerf - 0.05]
+    narrow = [k for k, v in slots.items() if nlines[k] and v < prof.kerf - 0.05]
+    two = [k for k, v in slots.items() if nlines[k] and v > prof.kerf + 0.08]
+    names = {"cut": L("corte", "cutting"), "crease": L("hendido", "creasing"), "perf": L("perforado", "perforating")}
+    if narrow:
+        chk("slot", "fail", L("Ancho de ranura", "Slot width"), L("El haz (kerf " + f"{prof.kerf:g} mm) es más ancho que la regla de " + ", ".join(names[k] for k in narrow) + ": la ranura quedaría floja. Reduce el kerf o usa una regla más gruesa.",
+                                                              f"The beam (kerf {prof.kerf:g} mm) is wider than the " + ", ".join(names[k] for k in narrow) + " rule: the slot would be loose. Reduce the kerf or use a thicker rule."))
+    elif two:
+        chk("slot", "warn", L("Ancho de ranura", "Slot width"), L("La regla de " + ", ".join(names[k] for k in two) + f" es más gruesa que el kerf ({prof.kerf:g} mm): se hacen 2 pasadas paralelas para abrir la ranura al ancho de la regla. Verifica el ajuste con una regla de prueba.",
+                                                              "The " + ", ".join(names[k] for k in two) + f" rule is thicker than the kerf ({prof.kerf:g} mm): two parallel passes widen the slot to the rule thickness. Check the fit with a test rule."))
+    else:
+        chk("slot", "ok", L("Ancho de ranura", "Slot width"), L(f"Kerf {prof.kerf:g} mm; reglas de {prof.rule_cut:g} / {prof.rule_crease:g} / {prof.rule_perf:g} mm (corte / hendido / perforado). Haz una prueba con la regla real.", f"Kerf {prof.kerf:g} mm; rules {prof.rule_cut:g} / {prof.rule_crease:g} / {prof.rule_perf:g} mm (cut / crease / perf). Test with the real rule."))
+    # webs: board left between two slots that run close to each other without touching
+    thin, seen = 0.0, 1e9
+    try:
+        for i in range(len(all_lines)):
+            for j in range(i + 1, len(all_lines)):
+                a, b = all_lines[i][1], all_lines[j][1]
+                if a.distance(b) < 1e-6: continue
+                d = a.distance(b)
+                if d < seen: seen = d
+    except Exception:
+        pass
+    wmin = 2.5
+    chk("web", "warn" if seen < wmin else "ok", L("Tabla entre ranuras", "Board between slots"),
+        L(f"Hay ranuras a solo {seen:.2f} mm entre sí (mínimo recomendado {wmin:g} mm): la tabla puede romperse ahí.", f"Some slots are only {seen:.2f} mm apart (recommended minimum {wmin:g} mm): the board may break there.") if seen < wmin else (L(f"La menor distancia libre entre ranuras es {seen:.1f} mm.", f"The smallest free distance between slots is {seen:.1f} mm.") if seen < 1e8 else L("Sin ranuras cercanas.", "No close slots.")))
+    chk("bridges", "ok" if n_bridges else "warn", L("Puentes", "Bridges"),
+        L(f"{n_bridges} puentes de {prof.bridge_w:g} mm (uno cada ≈{prof.bridge_pitch:g} mm). Muesca la regla en cada puente.", f"{n_bridges} bridges of {prof.bridge_w:g} mm (about one every {prof.bridge_pitch:g} mm). Notch the rule at each bridge.") if n_bridges else L("No hay puentes: las piezas internas de la tabla podrían caerse al cortar.", "No bridges: inner board pieces could fall out when cut."))
+    chk("laser", "ok", L("Parámetros del láser", "Laser settings"),
+        L(f"{prof.cut_power:g} % a {prof.cut_speed:g} mm/min × {prof.cut_passes} pasada(s). Debe atravesar todo el espesor de la tabla (triplay de 12–18 mm exige un láser CO2 de alta potencia). Prueba en desecho.",
+          f"{prof.cut_power:g} % at {prof.cut_speed:g} mm/min × {prof.cut_passes} pass(es). It must cut through the whole board (12–18 mm plywood needs a high-power CO2 laser). Test on scrap."))
+    chk("empty", "ok" if xs else "fail", L("Hay recorrido", "Toolpath present"), L(f"{len(out)} líneas de G-code.", f"{len(out)} G-code lines.") if xs else L("No se generó ranura alguna: revisa las líneas de corte/hendido del suaje.", "No slot was generated: check the die's cut/crease lines."))
+    stats = {"minutes": round((feed_time + rap / prof.rapid) * 1.1, 1), "cut_mm": round(cutlen, 1), "score_mm": 0.0, "rapid_mm": round(rap, 1), "parts": len(J["parts"]),
+             "tabs": n_bridges, "passes": passes_n, "lines": len(out), "bbox": [round(bx0, 2), round(by0, 2), round(bx1, 2), round(by1, 2)], "mode": "die"}
+    status = "fail" if any(c["status"] == "fail" for c in checks) else ("warn" if any(c["status"] == "warn" for c in checks) else "ok")
+    return {"gcode": "\n".join(out) + "\n", "stats": stats, "checks": checks, "status": status, "machine": prof.machine}

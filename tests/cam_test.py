@@ -24,3 +24,18 @@ assert not any(x.startswith("M3") for x in lg)
 # unknown layout
 assert requests.post(f"{B}/api/layouts/deadbeef/cam", json={}).status_code in (404, 410)
 print("CAM OK")
+
+# ---- die-board mode (slots for steel rules)
+job = requests.get(B + f"/api/layouts/{lid}/camjob").json()
+def post(body): return requests.post(B + "/api/cam/job", json={"job": job, "profile": body})
+die = {"machine": "laser", "mode": "die", "bed_w": 2000, "bed_h": 2000, "cut_power": 100, "cut_speed": 30, "cut_passes": 1, "kerf": 0.7, "rule_cut": 0.71, "rule_crease": 1.05, "rule_perf": 0.71, "bridge_pitch": 60, "bridge_w": 2.0}
+r = post(die); assert r.status_code == 200, r.text; r = r.json()
+g = r["gcode"]; assert "DIE BOARD" in g and g.count("\n") > 50 and "M4 S0" in g and g.strip().endswith("M2"), g[:200]
+assert r["stats"]["tabs"] > 0 and r["stats"]["mode"] == "die"
+ids = {c["id"]: c["status"] for c in r["checks"]}
+assert ids["slot"] == "warn", ids          # 1.05 crease rule > 0.7 kerf -> two parallel passes
+assert ids["bridges"] == "ok" and ids["bed"] == "ok", ids
+assert {c["id"]: c["status"] for c in post(dict(die, machine="router")).json()["checks"]}["tool"] == "fail"
+assert {c["id"]: c["status"] for c in post(dict(die, kerf=1.2)).json()["checks"]}["slot"] == "fail"
+r4 = post(dict(die, mirror=True)).json(); assert r4["gcode"] != g and "MIRRORED" in r4["gcode"]
+print("DIE MODE OK", r["stats"])

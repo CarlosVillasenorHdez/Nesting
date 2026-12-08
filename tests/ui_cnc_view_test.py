@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg.goto(BASE); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(800)
     pg.set_input_files("#file","tests/samples/rte.dxf"); pg.wait_for_selector(".dcard")
     pg.select_option("#effort","fast"); pg.fill("#gap","0.89"); pg.click("#go"); pg.wait_for_selector("#results .kpi",timeout=90000)
-    pg.click("#btnCnc"); pg.wait_for_selector("#cnGen"); pg.fill("#cn_bed_w","1000"); pg.fill("#cn_bed_h","1000"); pg.click("#cnGen"); pg.wait_for_function("CNC.segs.length>10",timeout=20000)
+    pg.click("#btnCnc"); pg.wait_for_selector("#cnGen"); pg.click('#cnModeSeg [data-m="parts"]'); pg.click('#cnMachSeg [data-m="router"]'); pg.fill("#cn_bed_w","1000"); pg.fill("#cn_bed_h","1000"); pg.click("#cnGen"); pg.wait_for_function("CNC.segs.length>10",timeout=20000)
     # 2D zoom / pan / fit
     s0=pg.evaluate("cnView.s"); pg.click("#cnZin"); s1=pg.evaluate("cnView.s"); assert s1>s0*1.2, (s0,s1)
     pg.click("#cnZfit"); s2=pg.evaluate("cnView.s"); assert abs(s2-s0)<0.03*s0, (s0,s1,s2)

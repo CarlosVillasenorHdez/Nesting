@@ -348,3 +348,11 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Eliminar líneas del suaje**: ✕ por grupo en "Líneas del suaje" (sangrado, perforado, etc.). Se oculta del dibujo, del nesting, de las exportaciones y del 3D; "Restaurar" lo trae de vuelta; persiste en la sesión.
 - El selector "Exportar PDF…" ya no encima el texto de las opciones.
 - Tests: `tests/ui_cnc_view_test.py`, `tests/ui_delline_test.py`.
+
+## v0.10.4 — CNC: dos objetivos (Suaje / Piezas)
+- La ventana CNC ahora pregunta **¿Qué vas a fabricar?**
+  - **Suaje (tabla)**: genera la tabla del suaje. Una ranura del ancho de la regla de acero (corte, hendido y perforado por separado: 0.71 mm = 2 pt, 1.05 mm = 3 pt…) sobre cada línea del suaje, con **puentes** (cada ≈60 mm, 2 mm, nunca en esquinas) para que la tabla no se desarme; opción de **espejo en X**. Si la regla es más gruesa que el kerf se hacen 2 pasadas paralelas; si el haz es más ancho que la regla, falla. Solo láser (una fresa normal no hace ranuras de 0.7 mm). Verificaciones: ancho de ranura, tabla entre ranuras (<2.5 mm), puentes, mesa, parámetros del láser.
+  - **Piezas**: el modo anterior (contorno de cada pieza en MDF/acrílico/adornos; los hendidos solo se marcan).
+- Por defecto: nesting de cartón → Suaje; piezas/otros → Piezas. El modo viaja en el paquete `.nestbox`.
+- Pendiente para el suaje real: contramatriz (zurco), contorno y barrenos de la tabla, muescas de regla, y revisar contra las fotos de suajes reales.
+- Tests: `tests/cam_test.py` (modo suaje), `tests/ui_cam_test.py`.

@@ -21,7 +21,7 @@ with sync_playwright() as p:
     assert any(k in pg2.inner_text("#cnInfo") for k in ("TU perfil","YOUR machine"))
     pg2.fill("#cn_bed_w","2000"); pg2.fill("#cn_bed_h","2000"); pg2.click("#cnGen"); pg2.wait_for_timeout(1500)
     assert pg2.inner_text("#cnChecks").strip()
-    assert pg2.evaluate("CNC.gcode.includes('M3')")
+    assert pg2.evaluate("CNC.gcode.includes('DIE BOARD')")          # the designer's mode travels with the package
     # tampered hash is flagged, invalid file rejected
     pk["hash"]="AAAA-BBBB-CCCC"; json.dump(pk,open("/tmp/bad.nestbox","w"))
     pg2.set_input_files("#cnFile","/tmp/bad.nestbox"); pg2.wait_for_timeout(1500)
