@@ -17,7 +17,10 @@ afterDesigns = function () {
       try {
         const paths = await api(`/api/dielines/${d.die.id}/paths`);
         const r = await api("/api/box/bleed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: d.die.name, paths, mm }) });
-        const nd = mkDesign(r.dieline); Object.assign(nd, { carton_grain: d.carton_grain, quantity: d.quantity, max_up: d.max_up, label: d.label, box_id: d.box_id });
+        const nd = mkDesign(r.dieline);
+        /* keep EVERY setting the user already chose (glue grooves, glue flap, rotation, calibre, quantities…); only the dieline, its fold model and the new bleed lines are new */
+        Object.keys(d).forEach(k => { if (k !== "die" && k !== "fold" && k !== "foldKey") nd[k] = d[k]; });
+        const old = new Map(d.die.groups.map(g => [g.key, g])); nd.die.groups.forEach(g => { const o = old.get(g.key); if (o && g.role !== "bleed") { g.role = o.role; if (o.removed) g.removed = true; } });
         state.designs[i] = nd; state.layout = null; renderDesigns(); renderDSel(); setTab("sheet"); inputChanged(); updateGoHint(); toast(t("bl_done") + " · " + mm + " mm");
       } catch (e) { toast(e.message, true); }
     };

@@ -377,3 +377,6 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Escala automática** que ahora mira ancho *y* alto de la ventana: pantallas grandes se amplían (sin pasar lo que permite el alto), y las chicas o bajitas (p. ej. 1366×650) se reducen hasta 80 % para que nada se amontone. Sigue habiendo A−/A+ y "Auto".
 - **Más lienzo:** con ventana ancha (≥1700 px) los botones de exportar pasan al encabezado y la barra de herramientas queda en una sola fila; en pantallas bajas los controles y el panel de resultados son más compactos. Un clic en la barra de arrastre del panel de resultados lo oculta/muestra.
 - **Corrección:** con escala distinta de 100 % el "Ajustar" recortaba la hoja y el arrastre/medición quedaban desfasados (coordenadas del navegador sin compensar el zoom). Ya se compensa en hoja, editor vectorial y acomodo manual.
+
+## v0.10.9 — "+ Generar sangrado" ya no borra tus ajustes
+- Al generar el sangrado desde la tarjeta del diseño se recreaba el diseño y se perdían los zurcos de pegado y otros ajustes. Ahora se conservan todos (zurcos y su paso/ángulo/margen, solapa de pegado, modo de giro, calibre, cantidades, fibra…) y también los roles de líneas que ya habías cambiado. Prueba de regresión en `ui_bleed_test.py`.

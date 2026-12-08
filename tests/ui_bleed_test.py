@@ -15,8 +15,14 @@ with sync_playwright() as p:
         pg.evaluate("state.designs.length=0; renderDesigns()")
     assert found, "no sample without bleed"; print("sample without bleed:", found)
     pg.locator(".dcard").first.locator("[data-qty]").fill("3000")
+    # settings chosen BEFORE adding bleed must survive it (glue grooves, pitch, glue flap, rotation mode, calibre)
+    pg.locator(".dcard").first.locator("[data-gg]").check(); pg.wait_for_timeout(300)
+    pg.evaluate("Object.assign(state.designs[0], {groove_pitch: 4.5, glue_flap: 'none', rot_mode: 'fixed', cal_mm: 0.55})")
+    before = pg.evaluate("(({grooves,groove_pitch,glue_flap,rot_mode,cal_mm})=>({grooves,groove_pitch,glue_flap,rot_mode,cal_mm}))(state.designs[0])")
     pg.locator("[data-addbleed]").first.click(); pg.wait_for_selector("[data-bleed]", timeout=10000)
     assert pg.locator("[data-addbleed]").count() == 0
+    after = pg.evaluate("(({grooves,groove_pitch,glue_flap,rot_mode,cal_mm})=>({grooves,groove_pitch,glue_flap,rot_mode,cal_mm}))(state.designs[0])")
+    assert after == before and after["grooves"] is True, (before, after); assert pg.locator(".dcard").first.locator("[data-gg]").is_checked(); print("settings kept after adding bleed")
     assert pg.evaluate("state.designs[0].die.groups.some(g=>g.role==='bleed')") and pg.evaluate("state.designs[0].quantity") == 3000
     pg.screenshot(path=f"{OUT}/bleed1.png")
     pg.select_option("#effort", "fast"); pg.click("#go"); pg.wait_for_selector("#vChip", timeout=90000); print("nest with bleed OK")
