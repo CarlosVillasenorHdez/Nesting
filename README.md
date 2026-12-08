@@ -356,3 +356,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - Por defecto: nesting de cartón → Suaje; piezas/otros → Piezas. El modo viaja en el paquete `.nestbox`.
 - Pendiente para el suaje real: contramatriz (zurco), contorno y barrenos de la tabla, muescas de regla, y revisar contra las fotos de suajes reales.
 - Tests: `tests/cam_test.py` (modo suaje), `tests/ui_cam_test.py`.
+
+## v0.10.5 — Vista 3D del CNC: espesor y herramienta
+- Nuevo campo **Espesor del material** (láser / suaje; 15 mm por defecto en modo suaje, 3 mm en piezas) que se dibuja en la placa 3D con cota y etiqueta ("Espesor 15 mm", "Material 700 × 1000 mm"). En fresadora se sigue usando espesor + sobrecorte.
+- La herramienta se ve completa: fresa con su diámetro real, portaherramientas y husillo; o cabezal láser con boquilla y haz que aparece al cortar. Un anillo sobre la superficie marca la posición aunque la fresa mida pocos mm.
+- Casilla **Seguir la herramienta** (cámara cercana que acompaña el corte; "Ajustar" la desactiva).
+- Corrección: la placa del material no se dibujaba en 3D (se leía mal el tamaño de la hoja).

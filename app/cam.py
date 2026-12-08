@@ -28,6 +28,7 @@ class CamProfile(BaseModel):
     # router
     tool_dia: float = Field(3.175, gt=0.1, le=30)
     depth_total: float = Field(3.2, gt=0, le=60)            # material thickness + small overcut
+    thick: float = Field(3.0, gt=0, le=60)                  # material thickness (laser / die board); drawn in the 3D view
     pass_depth: float = Field(1.0, gt=0.05, le=30)
     feed: float = Field(800, gt=10, le=20000)
     plunge: float = Field(250, gt=5, le=5000)
