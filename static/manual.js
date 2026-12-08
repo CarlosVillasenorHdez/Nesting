@@ -106,18 +106,18 @@ Object.assign(I18N.en, {
     const el = e.target.closest && e.target.closest("[data-i]"); if (!el) return;
     const i = +el.dataset.i, p = L().placements[i]; if (!p) return;
     e.stopImmediatePropagation(); svgEl.setPointerCapture(e.pointerId);
-    state.sel = i; const r = svgEl.getBoundingClientRect();
-    MN.drag = { i, wx: wx(e.clientX - r.left), wy: wy(e.clientY - r.top), ox: p.tx, oy: p.ty, moved: false, pid: e.pointerId };
+    state.sel = i; const r = gbr(svgEl);
+    MN.drag = { i, wx: wx((e.clientX - r.left) / r.k), wy: wy((e.clientY - r.top) / r.k), ox: p.tx, oy: p.ty, moved: false, pid: e.pointerId };
     try { renderInfo(); } catch (er) { /* ignore */ } render();
   }, true);
   svgEl.addEventListener("pointermove", e => {
     const d = MN.drag; if (!d) return; e.stopImmediatePropagation();
-    const r = svgEl.getBoundingClientRect(), p = L().placements[d.i]; if (!p) return;
-    const dx = wx(e.clientX - r.left) - d.wx, dy = wy(e.clientY - r.top) - d.wy;
+    const r = gbr(svgEl), p = L().placements[d.i]; if (!p) return;
+    const dx = wx((e.clientX - r.left) / r.k) - d.wx, dy = wy((e.clientY - r.top) / r.k) - d.wy;
     if (!d.moved && Math.hypot(dx, dy) * V().s < 3) return;
     if (!d.moved) { d.moved = true; push(); state.remn = []; }
-    snapMove(p, d.ox, d.oy, dx, dy, e.altKey); refresh(p); state.cursor = [e.clientX - r.left, e.clientY - r.top];
-    $("coords").textContent = `x ${wx(e.clientX - r.left).toFixed(1)} · y ${wy(e.clientY - r.top).toFixed(1)} mm`;
+    snapMove(p, d.ox, d.oy, dx, dy, e.altKey); refresh(p); state.cursor = [(e.clientX - r.left) / r.k, (e.clientY - r.top) / r.k];
+    $("coords").textContent = `x ${wx((e.clientX - r.left) / r.k).toFixed(1)} · y ${wy((e.clientY - r.top) / r.k).toFixed(1)} mm`;
     scheduleRender(); clearTimeout(MN.tc); MN.tc = setTimeout(() => check(false), 90);
   }, true);
   svgEl.addEventListener("pointerup", e => {

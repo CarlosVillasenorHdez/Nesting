@@ -331,7 +331,7 @@ function linked(pi, ni) { const q = ST.box.paths[pi].pts[ni], out = []; ST.box.p
 
 svg.addEventListener("pointerdown", e => {
   if (!E.on || state.tab !== "die" || e.button !== 0) return;
-  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (e.target.closest && e.target.closest("#edPanel")) return;
   const hn = hitNode(px, py), hs = hitSeg(px, py);
   if (E.tool === "move") {
@@ -353,7 +353,7 @@ svg.addEventListener("pointerdown", e => {
 }, true);
 svg.addEventListener("pointermove", e => {
   if (!E.on || state.tab !== "die") return;
-  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (E.drag && E.drag.seg) {
     const d = E.drag; let dx = wx(px) - d.w0[0], dy = wy(py) - d.w0[1];
     if (!d.moved && Math.hypot(dx, dy) * V().s < 3) { e.stopImmediatePropagation(); return; }

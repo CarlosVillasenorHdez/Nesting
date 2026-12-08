@@ -250,3 +250,20 @@ kbd{border-radius:4px}
 .mbox.cnc.cnc-big .cnc-body{grid-template-columns:minmax(0,1fr)}
 .mbox.cnc.cnc-big .cnc-side{display:none}
 .mbox.cnc.cnc-big .cnc-info,.mbox.cnc.cnc-big .cnc-kpis,.mbox.cnc.cnc-big .cnc-checks{display:none}
+
+/* ---- adapt to the window: wide screens move exports to the header; short screens use tighter chrome ---- */
+header .ex{display:flex;gap:6px;margin:0 8px 0 0;flex:none}
+header .ex .btn{height:30px;min-height:30px;padding:0 11px;font-size:12.5px;background:transparent;border:1px solid #2f3a4d;color:#d6dbe5;box-shadow:none;border-radius:var(--r-sm)}
+header .ex .btn:hover{background:#1f2937;color:#fff}
+header .ex .btn.dis{opacity:.38}
+@media (max-height:900px){
+  .tb{padding:5px 10px;gap:6px;row-gap:5px}
+  .tb .ex .btn,.tb .ib,.tb .tg{height:28px}
+  .results{padding:7px 12px}
+  .kpi{padding:5px 10px;min-width:100px}.kpi b{font-size:16px}.kpi small{font-size:10px}
+  .kpis{gap:6px}
+  .results{max-height:min(36%,210px)}
+}
+.results.collapsed{display:none!important}
+#resGrip.shut{background:#dfe6f5}
+@media (max-height:800px){.results{max-height:min(36%,150px)}}

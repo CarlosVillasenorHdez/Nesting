@@ -151,7 +151,9 @@ const SP = () => (state.layout ? state.layout.spec : spec());
 
 /* ------------------------------------------------------------------ view / zoom */
 const svg = $("view"), gBg = $("bg"), gWorld = $("world"), gOv = $("ovl");
-function csize() { const r = svg.getBoundingClientRect(); return [r.width, r.height]; }
+/* bounding rect in layout px: with a CSS zoom on <html> Chrome reports client coordinates scaled; k = that scale */
+function gbr(el) { const r = el.getBoundingClientRect(), w = el.clientWidth || r.width, k = (w ? r.width / w : 1) || 1; return { left: r.left, top: r.top, width: r.width / k, height: r.height / k, k }; }
+function csize() { const r = gbr(svg); return [r.width, r.height]; }
 function sx(x) { const v = V(); return x * v.s + v.tx; }
 function sy(y) { const v = V(); return v.ty - y * v.s; }
 function wx(px) { const v = V(); return (px - v.tx) / v.s; }
@@ -180,18 +182,18 @@ $("zfit").onclick = fit;
 $("z100").onclick = () => { const [w, h] = csize(); zoomAt(w / 2, h / 2, (96 / 25.4) / V().s); };
 function zoomToBox(b) { fitBox(b, 140); render(); }
 
-svg.addEventListener("wheel", e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))); }, { passive: false });
+svg.addEventListener("wheel", e => { e.preventDefault(); const r = gbr(svg); zoomAt((e.clientX - r.left) / r.k, (e.clientY - r.top) / r.k, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))); }, { passive: false });
 svg.addEventListener("dblclick", e => { if (state.tool === "sel") fit(); });
 
 const ptrs = new Map(); let drag = null, pinch = null;
 svg.addEventListener("pointerdown", e => {
   svg.setPointerCapture(e.pointerId);
-  const r = svg.getBoundingClientRect(); ptrs.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]);
+  const r = gbr(svg); ptrs.set(e.pointerId, [(e.clientX - r.left) / r.k, (e.clientY - r.top) / r.k]);
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; drag = null; return; }
   drag = { x: e.clientX, y: e.clientY, tx: V().tx, ty: V().ty, moved: false, target: e.target };
 });
 svg.addEventListener("pointermove", e => {
-  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [px, py]);
   if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch.d); pinch.d = d; return; }
   state.cursor = [px, py];
@@ -209,7 +211,7 @@ svg.addEventListener("pointerup", e => {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; svg.classList.remove("drag");
   if (!drag) return; const d = drag; drag = null;
   if (d.moved) return;
-  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (state.tool === "meas") {
     const p = (state.snap = snapAt(px, py, e.shiftKey)) || [wx(px), wy(py)];
     if (!state.pend) state.pend = p; else { state.meas.push({ tab: state.tab, d: state.dieIdx, p: state.pend, q: p }); state.pend = null; $("clrMeas").style.display = ""; }

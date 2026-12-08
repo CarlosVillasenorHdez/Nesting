@@ -372,3 +372,8 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 ## v0.10.7 — Plano del suaje: caja abierta / plana / plegado parcial
 - Nuevo selector **Estado de la caja** en el diálogo del plano: Cerrada, Abierta (cuerpo armado y solapas abiertas), Plana (desplegada) o Plegado parcial (con deslizador 0–100 %).
 - Se combina con la vista elegida (isométrica, frente, atrás, lateral, superior o giro/elevación libres). La imagen sale en el recuadro del plano de detalle y como imagen principal de la hoja del cliente; el título del recuadro cambia según el estado ("CAJA ABIERTA", etc.). Las vistas secundarias de la hoja del cliente siguen con la caja cerrada.
+
+## v0.10.8 — Ajuste a la resolución de pantalla
+- **Escala automática** que ahora mira ancho *y* alto de la ventana: pantallas grandes se amplían (sin pasar lo que permite el alto), y las chicas o bajitas (p. ej. 1366×650) se reducen hasta 80 % para que nada se amontone. Sigue habiendo A−/A+ y "Auto".
+- **Más lienzo:** con ventana ancha (≥1700 px) los botones de exportar pasan al encabezado y la barra de herramientas queda en una sola fila; en pantallas bajas los controles y el panel de resultados son más compactos. Un clic en la barra de arrastre del panel de resultados lo oculta/muestra.
+- **Corrección:** con escala distinta de 100 % el "Ajustar" recortaba la hoja y el arrastre/medición quedaban desfasados (coordenadas del navegador sin compensar el zoom). Ya se compensa en hoja, editor vectorial y acomodo manual.
