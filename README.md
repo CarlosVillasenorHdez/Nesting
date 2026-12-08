@@ -388,3 +388,9 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - **Recargar la página:** se conservan también la caja del catálogo de origen (`box_id`) y la etiqueta del diseño.
 - Las notas del acomodo que escribe el servidor ("Compared methods…", "spacing is measured…", etc.) ahora se muestran en español cuando la interfaz está en español.
 - Nueva prueba `tests/ui_keepsettings_test.py`.
+
+## v0.10.11 — Plano del suaje: vista 3D en vivo
+- Nueva **vista previa 3D en vivo** en el diálogo del plano (pegada arriba mientras mueves los controles): giro, elevación, vista, estado de la caja y plegado la redibujan al instante (~0.25 s), sin esperar al PDF.
+- **Arrastra sobre la imagen para girar** la caja; los deslizadores se actualizan solos.
+- El PDF ya no se regenera mientras arrastras: se marca como "cambios pendientes…" (atenuado) y se actualiza al soltar. Los demás datos del formulario se siguen actualizando solos tras una pausa.
+- Prueba `tests/ui_planlive_test.py`.

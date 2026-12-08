@@ -1,7 +1,7 @@
 /* Plano para suajero: campos prellenados con los datos del archivo + vista previa en vivo del PDF antes de generarlo. */
-Object.assign(I18N.es, { pp_3d: "Vista 3D de la caja", pp_pose: "Estado de la caja", pp_pose_closed: "Cerrada", pp_pose_open: "Abierta (cuerpo armado, solapas abiertas)", pp_pose_flat: "Plana (desplegada)", pp_pose_part: "Plegado parcial…", pp_fold: "Plegado", pp_pose_note: "El estado y la vista elegidos se aplican a la imagen principal; las vistas de la hoja del cliente (frente, lateral, superior) van con la caja cerrada.", pp_inset: "Mostrarla en el plano de detalle (fabricante de suajes)", pp_cust: "Añadir hoja de presentación para el cliente (isométrica, frente, lateral y superior)", pp_vw: "Vista principal", pp_iso: "Isométrica", pp_front: "Frente", pp_back: "Atrás", pp_side: "Lateral", pp_top: "Superior", pp_az: "Giro horizontal", pp_el: "Elevación", pp_3dwait: "Generando vista 3D…", pp_3derr: "No se pudo generar la vista 3D", pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
+Object.assign(I18N.es, { pp_3d: "Vista 3D de la caja", pp_pose: "Estado de la caja", pp_pose_closed: "Cerrada", pp_pose_open: "Abierta (cuerpo armado, solapas abiertas)", pp_pose_flat: "Plana (desplegada)", pp_pose_part: "Plegado parcial…", pp_fold: "Plegado", pp_live: "Vista previa 3D en vivo", pp_live_hint: "Arrastra sobre la imagen para girar la caja. Se actualiza al instante; el PDF se regenera al soltar.", pp_stale: "cambios pendientes…", pp_now: "Actualizar PDF ahora", pp_pose_note: "El estado y la vista elegidos se aplican a la imagen principal; las vistas de la hoja del cliente (frente, lateral, superior) van con la caja cerrada.", pp_inset: "Mostrarla en el plano de detalle (fabricante de suajes)", pp_cust: "Añadir hoja de presentación para el cliente (isométrica, frente, lateral y superior)", pp_vw: "Vista principal", pp_iso: "Isométrica", pp_front: "Frente", pp_back: "Atrás", pp_side: "Lateral", pp_top: "Superior", pp_az: "Giro horizontal", pp_el: "Elevación", pp_3dwait: "Generando vista 3D…", pp_3derr: "No se pudo generar la vista 3D", pp_paper: "Formato de papel del plano", pp_postab: "Tabla de posiciones", pp_tab_same: "En la misma hoja del pliego", pp_tab_page: "En hoja aparte", pp_scalewarn: "El plano se reduce al {k} % de su tamaño A3; las cotas y notas quedan pequeñas. Para taller conviene Doble carta o A3.", pp_zoom: "Zoom", pp_fit: "Ajustar", pp_full: "⛶ Ampliar", pp_back: "← Volver al formulario",
   pp_prev: "Vista previa del plano", pp_loading: "Actualizando vista previa…", pp_err: "No se pudo generar la vista previa", pp_auto: "Prellenado con los datos del archivo; edítalo si hace falta.", pp_dims_note: "Medidas estimadas del suaje cerrado (sin solapas de pegado, polvo ni lengüeta)." });
-Object.assign(I18N.en, { pp_3d: "3D view of the box", pp_pose: "Box state", pp_pose_closed: "Closed", pp_pose_open: "Open (body formed, flaps open)", pp_pose_flat: "Flat (unfolded)", pp_pose_part: "Partly folded…", pp_fold: "Folding", pp_pose_note: "The chosen state and view apply to the main image; the customer-sheet views (front, side, top) show the closed box.", pp_inset: "Show it on the detail drawing (die maker)", pp_cust: "Add a customer presentation sheet (isometric, front, side and top)", pp_vw: "Main view", pp_iso: "Isometric", pp_front: "Front", pp_back: "Back", pp_side: "Side", pp_top: "Top", pp_az: "Horizontal rotation", pp_el: "Elevation", pp_3dwait: "Rendering 3D view…", pp_3derr: "Could not render the 3D view", pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
+Object.assign(I18N.en, { pp_3d: "3D view of the box", pp_pose: "Box state", pp_pose_closed: "Closed", pp_pose_open: "Open (body formed, flaps open)", pp_pose_flat: "Flat (unfolded)", pp_pose_part: "Partly folded…", pp_fold: "Folding", pp_live: "Live 3D preview", pp_live_hint: "Drag on the image to rotate the box. It updates instantly; the PDF is rebuilt when you let go.", pp_stale: "changes pending…", pp_now: "Update PDF now", pp_pose_note: "The chosen state and view apply to the main image; the customer-sheet views (front, side, top) show the closed box.", pp_inset: "Show it on the detail drawing (die maker)", pp_cust: "Add a customer presentation sheet (isometric, front, side and top)", pp_vw: "Main view", pp_iso: "Isometric", pp_front: "Front", pp_back: "Back", pp_side: "Side", pp_top: "Top", pp_az: "Horizontal rotation", pp_el: "Elevation", pp_3dwait: "Rendering 3D view…", pp_3derr: "Could not render the 3D view", pp_paper: "Drawing paper size", pp_postab: "Position table", pp_tab_same: "On the layout sheet", pp_tab_page: "On its own page", pp_scalewarn: "The drawing is reduced to {k} % of its A3 size; dimensions and notes get small. For the shop floor use Tabloid or A3.", pp_zoom: "Zoom", pp_fit: "Fit", pp_full: "⛶ Enlarge", pp_back: "← Back to the form",
   pp_prev: "Drawing preview", pp_loading: "Updating preview…", pp_err: "Could not build the preview", pp_auto: "Pre-filled from the file data; edit if needed.", pp_dims_note: "Estimated closed size from the dieline (without glue, dust and tuck flaps)." });
 
 /* closed-pose size of a fold model (every crease 90°, same chain as the 3D view), body + base + closing panels only */
@@ -68,6 +68,9 @@ openPlan = async function () {
   papHint(); $("pl_paper").addEventListener("change", papHint);
   const VW = { iso: [33, 28], front: [0, 0], back: [180, 0], side: [90, 0], top: [0, 89] };
   $("plPapHint").insertAdjacentHTML("afterend", `<div class="grainbox" style="grid-column:span 2"><div class="gb-t">${esc(t("pp_3d"))}</div>
+    <div class="pl-live" style="position:sticky;top:-1px;z-index:3;background:var(--card,#f8fafc);padding:4px 0 6px;margin-bottom:4px"><div class="lt" style="margin:2px 0 3px"><b>${esc(t("pp_live"))}</b></div>
+      <img id="plThumb" alt="" draggable="false" style="display:none;margin:0 auto;width:100%;max-height:230px;object-fit:contain;border:1px solid #e4e7ec;border-radius:8px;background:#fff;cursor:grab;touch-action:none;user-select:none">
+      <div class="hint" style="margin-top:3px">${esc(t("pp_live_hint"))}</div></div>
     <label class="chk"><input type="checkbox" id="pl_inset" checked><span>${esc(t("pp_inset"))}</span></label>
     <label class="chk"><input type="checkbox" id="pl_cust" checked><span>${esc(t("pp_cust"))}</span></label>
     <div class="row"><label class="f"><span class="lt">${esc(t("pp_pose"))}</span><select id="pl_pose">${["closed", "open", "flat", "part"].map(k => `<option value="${k}">${esc(t("pp_pose_" + k))}</option>`).join("")}</select></label>
@@ -76,17 +79,25 @@ openPlan = async function () {
     <div class="row"><label class="f"><span class="lt">${esc(t("pp_vw"))}</span><select id="pl_vw">${Object.keys(VW).map(k => `<option value="${k}">${esc(t("pp_" + (k === "iso" ? "iso" : k)))}</option>`).join("")}</select></label>
       <label class="f"><span class="lt">${esc(t("pp_az"))}: <b id="pl_azv">33</b>°</span><input type="range" id="pl_az" min="-180" max="180" step="1" value="33"></label>
       <label class="f"><span class="lt">${esc(t("pp_el"))}: <b id="pl_elv">28</b>°</span><input type="range" id="pl_el" min="0" max="89" step="1" value="28"></label></div>
-    <img id="plThumb" alt="" style="max-width:100%;max-height:150px;display:none;margin-top:4px;border:1px solid #e4e7ec;border-radius:6px"></div>`);
-  $("pl_vw").onchange = () => { const v = VW[$("pl_vw").value]; $("pl_az").value = v[0]; $("pl_el").value = v[1]; $("pl_azv").textContent = v[0]; $("pl_elv").textContent = v[1]; plSchedule(); };
-  $("pl_pose").addEventListener("change", () => { $("pl_pfw").style.display = $("pl_pose").value === "part" ? "" : "none"; });
-  $("pl_pf").addEventListener("input", () => { $("pl_pfv").textContent = $("pl_pf").value; });
-  ["pl_az", "pl_el"].forEach(id => $(id).addEventListener("input", () => { $("pl_azv").textContent = $("pl_az").value; $("pl_elv").textContent = $("pl_el").value; }));
+</div>`);
+  const setAE = (a, e) => { $("pl_az").value = a; $("pl_el").value = e; $("pl_azv").textContent = Math.round(a); $("pl_elv").textContent = Math.round(e); };
+  $("pl_vw").onchange = () => { const v = VW[$("pl_vw").value]; setAE(v[0], v[1]); plLive(); plSchedule(); };
+  $("pl_pose").addEventListener("change", () => { $("pl_pfw").style.display = $("pl_pose").value === "part" ? "" : "none"; plLive(); });
+  $("pl_pf").addEventListener("input", () => { $("pl_pfv").textContent = $("pl_pf").value; plLive(); });
+  ["pl_az", "pl_el"].forEach(id => $(id).addEventListener("input", () => { $("pl_azv").textContent = $("pl_az").value; $("pl_elv").textContent = $("pl_el").value; plLive(); }));
+  /* drag on the live image = orbit (azimuth / elevation) */
+  { const th = $("plThumb"); let dr = null;
+    th.addEventListener("pointerdown", e => { dr = { x: e.clientX, y: e.clientY, a: +$("pl_az").value, e: +$("pl_el").value }; th.setPointerCapture(e.pointerId); th.style.cursor = "grabbing"; });
+    th.addEventListener("pointermove", e => { if (!dr) return; let a = dr.a - (e.clientX - dr.x) * 0.5, el = dr.e + (e.clientY - dr.y) * 0.4; a = ((a + 180) % 360 + 360) % 360 - 180; el = Math.max(0, Math.min(89, el)); setAE(a, el); plLive(); });
+    const up = () => { if (!dr) return; dr = null; th.style.cursor = "grab"; plSchedule(); }; th.addEventListener("pointerup", up); th.addEventListener("pointercancel", up); }
   const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = t("pp_auto") + (filled.includes("dims") ? " " + t("pp_dims_note") : ""); form.insertBefore(hint, form.children[1] || null);
   plZ = "fit";
   pv.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { plZ = b.dataset.z; plShow(); });
   $("plBig").onclick = () => { const big = body.dataset.big !== "1"; body.dataset.big = big ? "1" : ""; form.style.display = big ? "none" : ""; body.style.gridTemplateColumns = big ? "1fr" : "minmax(360px,440px) 1fr"; $("plFrame").style.height = big ? "80vh" : "62vh"; $("plBig").textContent = big ? t("pp_back") : t("pp_full"); };
-  form.addEventListener("input", plSchedule); form.addEventListener("change", plSchedule);
-  plSchedule(0);
+  /* the 3D controls redraw the live image at once; the PDF is rebuilt only when the change is released */
+  const LIVE = new Set(["pl_az", "pl_el", "pl_pf"]);
+  form.addEventListener("input", e => { if (!LIVE.has(e.target.id)) plSchedule(); else plStale(); }); form.addEventListener("change", () => plSchedule());
+  plLive(); plSchedule(0);
 };
 let plTimer = null, plSeq = 0, plUrl = null, plZ = "fit";
 function plShow() { if (plUrl) $("plFrame").src = plUrl + "#toolbar=1&navpanes=0&zoom=" + (plZ === "fit" ? "page-fit" : plZ); }
@@ -127,8 +138,8 @@ async function ppImages(info) {
         if (img) info.images.push({ design: i, view: vk, data: img });
       }
     }
-    if (state.tab === "3d") load3D();
-    const th = $("plThumb"), m0 = info.images.find(x => x.view === "main"); if (th) { th.style.display = m0 ? "" : "none"; if (m0) th.src = "data:image/jpeg;base64," + m0.data; }
+    if (state.tab === "3d") load3D(); Fold3D.liveStamp = "";
+    const th = $("plThumb"), m0 = info.images.find(x => x.view === "main"); if (th && th.dataset.live !== "1") { th.style.display = m0 ? "" : "none"; if (m0) th.src = "data:image/jpeg;base64," + m0.data; }
   } catch (e) { info.images = []; info.inset = false; info.customer = false; try { toast(t("pp_3derr"), true); } catch (er) { } }
 }
 window.ppExtra = ppImages;
@@ -136,7 +147,31 @@ function plInfo() {
   const info = {}; PLF.forEach(([k]) => info[k] = ($("pl_" + k).value || "").trim()); info.notes = $("pl_notes").value; info.lang = $("pl_lang").value; info.paper = $("pl_paper") ? $("pl_paper").value : "a3"; info.pos_table = $("pl_postab") ? $("pl_postab").value : "same";
   if (!info.client) info.client = "—"; if (!info.product) info.product = "—"; return info;
 }
-function plSchedule(ms) { clearTimeout(plTimer); plTimer = setTimeout(plPreview, ms === 0 ? 50 : 900); }
+function plSchedule(ms) {
+  clearTimeout(plTimer); plTimer = setTimeout(plPreview, ms === 0 ? 50 : 900);
+  if (ms !== 0) plStale();
+}
+function plStale() { const st = $("plPvSt"), fr = $("plFrame"); if (st) st.textContent = "· " + t("pp_stale"); if (fr) fr.style.opacity = ".5"; }
+/* ---- live 3D preview: same camera/pose as the PDF image, drawn straight away at low resolution (no PDF round trip) ---- */
+let liveRaf = 0, liveSig = "", liveBusy = false, livePending = false;
+function plPose() { const pose = $("pl_pose") ? $("pl_pose").value : "closed"; return pose === "flat" ? 0 : pose === "part" ? +$("pl_pf").value / 100 : 1; }
+function plLive() {
+  if (liveRaf) return; liveRaf = requestAnimationFrame(async () => {
+    liveRaf = 0; if (liveBusy) { livePending = true; return; } liveBusy = true;
+    try {
+      const th = $("plThumb"); if (!th || !$("mPlan").classList.contains("on")) return;
+      await loadFold3D(); Fold3D.init($("c3d"));
+      let i = state.dieIdx; if (!state.designs[i] || state.designs[i].shape) i = state.designs.findIndex(d => d && !d.shape); if (i < 0) return;
+      const d = state.designs[i]; await ensureFold(i); if (!d.fold || !d.fold.panels || !d.fold.panels.length) return;
+      const sig = [d.die.id, d.foldKey, calMm(d), d.glueSide || "in"].join("|");
+      if (sig !== liveSig || Fold3D.liveStamp !== liveSig) { Fold3D.opt.orient = false; Fold3D.setModel(Object.assign({}, d.fold), { thickness: calMm(d), colour: false, grooves: false, glueGlow: false, glueSide: d.glueSide || "in" }, true); liveSig = sig; Fold3D.liveStamp = sig; }
+      const pose = $("pl_pose").value; let p = plPose(); if (pose === "open") p = Fold3D.openP();
+      const raw = Fold3D.capture({ az: +$("pl_az").value, el: +$("pl_el").value, w: 560, h: 420, p });
+      if (raw) { th.src = raw; th.style.display = ""; th.dataset.live = "1"; }
+    } catch (e) { /* the PDF path reports 3D errors */ }
+    finally { liveBusy = false; if (livePending) { livePending = false; plLive(); } }
+  });
+}
 async function plPreview() {
   if (!$("mPlan").classList.contains("on") || !state.layout) return;
   const my = ++plSeq, st = $("plPvSt"); if (st) st.textContent = "· " + t("pp_loading");
@@ -146,7 +181,7 @@ async function plPreview() {
     if (!r.ok) throw new Error(r.status);
     const blob = await r.blob(); if (my !== plSeq) return;
     const old = plUrl; plUrl = URL.createObjectURL(blob); plShow(); if (old) setTimeout(() => URL.revokeObjectURL(old), 3000);
-    if (st) st.textContent = "";
-  } catch (e) { if (my === plSeq && st) st.textContent = "· " + t("pp_err"); }
+    if (st) st.textContent = ""; $("plFrame").style.opacity = "";
+  } catch (e) { if (my === plSeq) { if (st) st.textContent = "· " + t("pp_err"); $("plFrame").style.opacity = ""; } }
 }
-$("plClose").addEventListener("click", () => { plSeq++; clearTimeout(plTimer); });
+$("plClose").addEventListener("click", () => { plSeq++; clearTimeout(plTimer); liveSig = ""; });
