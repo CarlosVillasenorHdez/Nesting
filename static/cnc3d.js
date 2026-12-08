@@ -19,6 +19,9 @@ export function init(container) {
   const d = new THREE.DirectionalLight(0xffffff, 1.1); d.position.set(300, -400, 700); scene.add(d);
   controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = true;
   controls.addEventListener("change", () => { need = true; });
+  renderer.autoClear = false; buildGizmo();
+  let dn = null; renderer.domElement.addEventListener("pointerdown", e => { dn = [e.clientX, e.clientY]; }, true);
+  renderer.domElement.addEventListener("pointerup", e => { if (dn && Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) < 4 && gizClick(e) && el.onviewchange) el.onviewchange(); dn = null; });
   ro = new ResizeObserver(resize); ro.observe(el);
   ready = true; resize(); loop();
 }
@@ -27,7 +30,34 @@ function resize() {
   if (!ready) return; const w = el.clientWidth || 800, h = el.clientHeight || 480;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); need = true;
 }
-function loop() { raf = requestAnimationFrame(loop); if (controls.update() || need) { renderer.render(scene, camera); need = false; } }
+const AXC = { x: "#e5484d", y: "#30a46c", z: "#3e63dd" }, GS = 150;
+let gscene, gcam, gtips = {};
+function buildGizmo() {
+  gscene = new THREE.Scene(); gcam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); gscene.add(new THREE.AmbientLight(0xffffff, 1.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(3, -4, 6); gscene.add(dl);
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: "#667085" })); gscene.add(disc);
+  [["x", [1, 0, 0]], ["y", [0, 1, 0]], ["z", [0, 0, 1]]].forEach(([k, v]) => {
+    const dir = new THREE.Vector3(...v), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), mat = new THREE.MeshStandardMaterial({ color: AXC[k], roughness: .5 });
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 12), mat); sh.position.copy(dir.clone().multiplyScalar(0.5)); sh.quaternion.copy(q); gscene.add(sh);
+    const hd = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.38, 16), mat); hd.position.copy(dir.clone().multiplyScalar(1.15)); hd.quaternion.copy(q); gscene.add(hd);
+    const lb = label(k.toUpperCase(), AXC[k]); lb.scale.set(0.62 * lb.userData.ar, 0.62, 1); lb.position.copy(dir.clone().multiplyScalar(1.6)); gscene.add(lb);
+    gtips[k] = dir.clone().multiplyScalar(1.6);
+  });
+}
+function gizRect() { const w = el.clientWidth, h = el.clientHeight; return { x: w - GS - 14, y: h - GS - 52, w: GS, h: GS }; }   // css px, origin top-left
+function draw() {
+  renderer.clear(); renderer.render(scene, camera);
+  if (!gscene) return; const r = gizRect(), w = el.clientWidth, h = el.clientHeight;
+  gcam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(8.2); gcam.up.copy(camera.up); gcam.lookAt(0, 0, 0);
+  renderer.setScissorTest(true); renderer.setViewport(r.x, h - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, h - r.y - r.h, r.w, r.h); renderer.clearDepth(); renderer.render(gscene, gcam);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
+}
+function loop() { raf = requestAnimationFrame(loop); if (controls.update() || need) { draw(); need = false; } }
+/* click on an axis of the gizmo snaps the camera to look along it */
+function gizClick(ev) {
+  const b = renderer.domElement.getBoundingClientRect(), r = gizRect(), px = ev.clientX - b.left - r.x, py = ev.clientY - b.top - r.y; if (px < 0 || py < 0 || px > r.w || py > r.h) return false;
+  let best = null, bd = 26; for (const k of ["x", "y", "z"]) { const v = gtips[k].clone().project(gcam), sx = (v.x + 1) / 2 * r.w, sy = (1 - v.y) / 2 * r.h, d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = k; } }
+  if (best) setView({ x: "right", y: "back", z: "top" }[best]); return true;
+}
 
 function clear() {
   [slab, grid, cutLines, rapLines, ribbons, tool, bedBox, dimObj].forEach(o => { if (!o) return; scene.remove(o); o.traverse(c => { c.geometry && c.geometry.dispose(); if (c.material) { c.material.map && c.material.map.dispose(); c.material.dispose(); } }); });
@@ -46,13 +76,13 @@ const fmt = v => (Math.round(v * 100) / 100).toString();
 
 /* segs: [{x0,y0,z0,x1,y1,z1,rp,cut,t0,t1}], opt: {w,h,thick,dia,laser,bedW,bedH} */
 export function load(segs, opt) {
-  if (!ready) return; clear(); S = segs; const pb = bounds, pk = pb.w + "x" + pb.h + "x" + THK; bounds = { w: opt.bedW || opt.w, h: opt.bedH || opt.h };
+  if (!ready) return; clear(); S = segs; const pb = bounds, pk = pb.w + "x" + pb.h + "x" + THK; const bedW = opt.bedW || opt.w, bedH = opt.bedH || opt.h; bounds = { w: Math.max(bedW, opt.w), h: Math.max(bedH, opt.h) };
   const thick = Math.max(0.1, opt.thick || 3); THK = thick; const dia = Math.max(0.2, opt.dia || 3);
   // stock slab with its edges
   const sg = new THREE.BoxGeometry(opt.w, opt.h, thick); sg.translate(opt.w / 2, opt.h / 2, -thick / 2);
   slab = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: "#e8d9b5", roughness: .9, transparent: true, opacity: .55, depthWrite: false }));
   slab.add(new THREE.LineSegments(new THREE.EdgesGeometry(sg), new THREE.LineBasicMaterial({ color: "#a58f5c" }))); scene.add(slab);
-  const bg = new THREE.PlaneGeometry(bounds.w, bounds.h); bg.translate(bounds.w / 2, bounds.h / 2, -thick - 0.2);
+  const bg = new THREE.PlaneGeometry(bedW, bedH); bg.translate(bedW / 2, bedH / 2, -thick - 0.2);
   bedBox = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide })); bedBox.add(new THREE.LineSegments(new THREE.EdgesGeometry(bg), new THREE.LineBasicMaterial({ color: "#98a2b3" }))); scene.add(bedBox);
   // index tables: how many cut / rapid / ribbon segments precede each segment
   const n = segs.length; idxCut = new Uint32Array(n + 1); idxRap = new Uint32Array(n + 1); idxRib = new Uint32Array(n + 1);
@@ -85,6 +115,14 @@ export function load(segs, opt) {
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(lp, 3)); const dl = new THREE.LineSegments(lg, lm); dl.renderOrder = 9; dimObj.add(dl);
   const tl = label((opt.L ? opt.L.thick : "Thickness") + " " + fmt(thick) + " mm", "#0f172a"); const th = R * 0.045; tl.scale.set(th * tl.userData.ar, th, 1); tl.position.set(dx + tk + th * tl.userData.ar / 2, dy, -thick / 2); dimObj.add(tl);
   const sl = label((opt.L ? opt.L.stock : "Stock") + " " + fmt(opt.w) + " × " + fmt(opt.h) + " mm", "#a58f5c"); sl.scale.set(th * 0.8 * sl.userData.ar, th * 0.8, 1); sl.position.set(opt.w * 0.3, dy - th * 0.3, 0); dimObj.add(sl);
+  // machine axes at work zero (X red, Y green, Z blue)
+  { const L = R * 0.09, rr = Math.max(0.35, R * 0.0022);
+    [["x", [1, 0, 0]], ["y", [0, 1, 0]], ["z", [0, 0, 1]]].forEach(([k, v]) => {
+      const dir = new THREE.Vector3(...v), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), mat = new THREE.MeshBasicMaterial({ color: AXC[k], depthTest: false });
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, L, 8), mat); sh.position.copy(dir.clone().multiplyScalar(L / 2)); sh.quaternion.copy(q); sh.renderOrder = 7; dimObj.add(sh);
+      const hd = new THREE.Mesh(new THREE.ConeGeometry(rr * 3, rr * 8, 12), mat); hd.position.copy(dir.clone().multiplyScalar(L + rr * 4)); hd.quaternion.copy(q); hd.renderOrder = 7; dimObj.add(hd);
+      const lb = label(k.toUpperCase(), AXC[k]), hh = R * 0.028; lb.scale.set(hh * lb.userData.ar, hh, 1); lb.position.copy(dir.clone().multiplyScalar(L + rr * 8 + hh * 0.7)); dimObj.add(lb); });
+    const o = label("0", "#344054"), hh = R * 0.02; o.scale.set(hh * o.userData.ar, hh, 1); o.position.set(-hh, -hh, 0); dimObj.add(o); }
   scene.add(dimObj);
   // the tool: a real bit (true diameter) with collet and spindle for a router; a nozzle with its beam for a laser. Group origin = tool tip.
   tool = new THREE.Group();
@@ -111,7 +149,20 @@ export function load(segs, opt) {
 
 export function home() {
   if (!ready) return; const w = bounds.w, h = bounds.h, r = Math.max(w, h);
-  follow = false; camera.near = r / 200; controls.target.set(w / 2, h / 2, -1); camera.position.set(w / 2 - r * .4, h / 2 - r * 1.35, r * 1.05); camera.far = r * 30; camera.updateProjectionMatrix(); controls.update(); need = true;
+  follow = false; camera.near = r / 200;  controls.target.set(w / 2, h / 2, -1); camera.position.set(w / 2 - r * .3, h / 2 - r * 1.0, r * .8); camera.far = r * 30; camera.updateProjectionMatrix(); controls.update(); need = true;
+}
+/* preset views: iso | top | front | back | left | right. Camera looks at the stock centre, framed to fit. */
+export function setView(name) {
+  if (!ready) return; follow = false; const w = bounds.w, h = bounds.h, c = new THREE.Vector3(w / 2, h / 2, -THK / 2), asp = camera.aspect, th = Math.tan(camera.fov * Math.PI / 360);
+  const fitD = (a, b) => Math.max(b / 2 / th, a / 2 / (th * asp)) * 1.12;   // a = horizontal extent, b = vertical extent
+  if (name === "iso") { home(); return; }
+  let dir, d; const e = 1e-3;
+  if (name === "top") { dir = new THREE.Vector3(0, -e, 1); d = fitD(w, h); }
+  else if (name === "front") { dir = new THREE.Vector3(0, -1, e); d = fitD(w, Math.max(THK * 6, h * 0.06)); }
+  else if (name === "back") { dir = new THREE.Vector3(0, 1, e); d = fitD(w, Math.max(THK * 6, h * 0.06)); }
+  else if (name === "left") { dir = new THREE.Vector3(-1, 0, e); d = fitD(h, Math.max(THK * 6, w * 0.06)); }
+  else { dir = new THREE.Vector3(1, 0, e); d = fitD(h, Math.max(THK * 6, w * 0.06)); }
+  camera.near = Math.max(0.5, d / 400); controls.target.copy(c); camera.position.copy(c).add(dir.normalize().multiplyScalar(d)); camera.updateProjectionMatrix(); controls.update(); need = true;
 }
 export function zoom(f) { if (!ready) return; const v = camera.position.clone().sub(controls.target).multiplyScalar(f); camera.position.copy(controls.target).add(v); controls.update(); need = true; }
 

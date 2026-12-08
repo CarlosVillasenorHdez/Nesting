@@ -362,3 +362,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - La herramienta se ve completa: fresa con su diámetro real, portaherramientas y husillo; o cabezal láser con boquilla y haz que aparece al cortar. Un anillo sobre la superficie marca la posición aunque la fresa mida pocos mm.
 - Casilla **Seguir la herramienta** (cámara cercana que acompaña el corte; "Ajustar" la desactiva).
 - Corrección: la placa del material no se dibujaba en 3D (se leía mal el tamaño de la hoja).
+
+## v0.10.6 — Vista 3D del CNC: ejes, vistas y pantalla grande
+- Triedro XYZ (X rojo, Y verde, Z azul) en la esquina; al hacer clic en un eje la cámara mira a lo largo de él. Ejes también en el cero de trabajo de la máquina.
+- Barra de vistas: Iso, Superior, Frontal, Trasera, Izquierda, Derecha (encuadran la placa completa).
+- Ventana más grande (hasta 1800 px) y botón **Ampliar** que oculta el panel lateral y los resultados para dejar solo la vista; "Reducir" regresa.
+- El encuadre inicial considera la placa completa aunque sea mayor que la mesa.
