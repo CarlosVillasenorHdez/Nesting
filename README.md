@@ -341,3 +341,10 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - Ventana **CNC** rediseñada como estación de trabajo: panel de parámetros por secciones, simulador al centro, KPIs (tiempo, corte, marcado, líneas, estado) y lista de verificaciones ordenada por gravedad. Mensajes de verificación en español e inglés según el idioma activo.
 - Panel de información 3D ya no se encima con la barra superior cuando ésta se parte en varias filas.
 - Aviso "Dieline not found": si varias solicitudes se cruzaban durante la recuperación (o el host respondía desde otra instancia sin el suaje), la segunda mostraba el error aunque el suaje ya se había restaurado. Ahora se reintenta hasta 3 veces restaurando de nuevo (`tests/ui_heal_parallel_test.py`).
+
+## v0.10.3 — CNC: zoom, vista 3D, selección de fresa; eliminar grupos de líneas
+- Ventana CNC: **zoom y desplazamiento** en 2D (rueda, arrastrar, +/−/Ajustar, doble clic) y **vista 3D** del recorrido (`static/cnc3d.js`, carga diferida): placa de material, cortes a su profundidad real (pasadas, puentes), rápidos, cinta de corte y herramienta animada; órbita con el ratón.
+- **Selector de fresa** (1, 1.5, 2, 3, 1/8″, 4, 6, 1/4″, 8 mm u otro diámetro). El aviso de separación compara el nesting con el diámetro de la fresa y el botón **"Ajustar el nesting a la fresa"** recalcula con separación = Ø + 0.2 mm y regresa a la ventana. (La profundidad "espesor + sobrecorte" es el eje Z; no interviene en la separación.)
+- **Eliminar líneas del suaje**: ✕ por grupo en "Líneas del suaje" (sangrado, perforado, etc.). Se oculta del dibujo, del nesting, de las exportaciones y del 3D; "Restaurar" lo trae de vuelta; persiste en la sesión.
+- El selector "Exportar PDF…" ya no encima el texto de las opciones.
+- Tests: `tests/ui_cnc_view_test.py`, `tests/ui_delline_test.py`.

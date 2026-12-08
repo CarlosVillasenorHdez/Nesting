@@ -48,8 +48,8 @@
   /* ---------- helpers ---------- */
   async function jget(url) { const r = await _fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
   async function jpost(url, body) { const r = await _fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }); if (!r.ok) throw new Error(r.status); return r.json(); }
-  const rolesOf = die => Object.fromEntries((die.groups || []).map(g => [g.key, g.role]));
-  const keepRoles = (nd, roles) => { (nd.groups || []).forEach(g => { if (roles && roles[g.key]) g.role = roles[g.key]; }); return nd; };
+  const rolesOf = die => Object.fromEntries((die.groups || []).map(g => [g.key, g.removed ? "removed" : g.role]));
+  const keepRoles = (nd, roles) => { (nd.groups || []).forEach(g => { const r = roles && roles[g.key]; if (r === "removed") { g.role = "ignore"; g.removed = true; } else if (r) g.role = r; }); return nd; };
 
   /* Full geometry snapshot of every dieline on screen, kept in the browser (IndexedDB). It is what makes recovery definitive:
      the server gets the dieline back under the SAME id even for catalogue / designer / edited designs that have no original file. */

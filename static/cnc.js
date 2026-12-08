@@ -1,7 +1,7 @@
 /* Corte CNC (v0.10): G-code GRBL para fresadora / láser a partir del acomodo + simulador animado + revisión de un G-code ajeno.
    El diseñador prepara el trabajo; el fabricante lo abre, lo revisa con SU perfil de máquina y lo verifica antes de correrlo. */
-Object.assign(I18N.es, { xp_cnc_t: "G-code para CNC (fresadora / láser)", xp_cnc_d: "Recorrido de corte del acomodo, simulación y verificación para enviarlo al fabricante.", cnc_btn: "CNC", cnc_title: "Corte CNC — G-code y simulación", cnc_machine: "Máquina", cnc_router: "Fresadora (router)", cnc_laser: "Láser", cnc_preset: "Perfil rápido", cnc_bed: "Mesa de la máquina (mm)", cnc_tool: "Ø fresa (mm)", cnc_depth: "Espesor + sobrecorte (mm)", cnc_pass: "Profundidad por pasada (mm)", cnc_feed: "Avance de corte (mm/min)", cnc_plunge: "Avance de bajada (mm/min)", cnc_rpm: "RPM", cnc_crease: "Profundidad de hendidos (mm)", cnc_tabs: "Puentes de sujeción", cnc_tabn: "Cantidad", cnc_tabw: "Ancho (mm)", cnc_tabh: "Alto (mm)", cnc_cutp: "Potencia de corte (%)", cnc_cuts: "Velocidad de corte (mm/min)", cnc_cutn: "Pasadas de corte", cnc_scorep: "Potencia de marcado (%)", cnc_scores: "Velocidad de marcado (mm/min)", cnc_kerf: "Ancho de corte / kerf (mm)", cnc_smax: "S máx. (GRBL $30)", cnc_air: "Asistencia de aire (M8)", cnc_crs: "Cortar también hendidos y perforados (marcados)", cnc_gen: "Generar y simular", cnc_dl: "Descargar G-code", cnc_load: "Cargar un G-code para revisarlo…", cnc_nolayout: "Calcula un nesting para generar el G-code, o carga un archivo para revisarlo.", cnc_play: "Reproducir", cnc_pause: "Pausa", cnc_restart: "↺", cnc_speed: "Velocidad", cnc_checks: "Verificación", cnc_time: "Tiempo estimado", cnc_cut: "Corte", cnc_score: "Marcado", cnc_lines: "líneas", cnc_warn: "Antes de cortar: haz una corrida en vacío (sin material y con el husillo/láser apagado) y prueba parámetros en material de desecho. Esta verificación no sustituye la revisión del operador.", cnc_src_gen: "Generado desde el acomodo actual", cnc_src_file: "Archivo cargado", cnc_empty: "Aún no hay recorrido.", cnc_pr_mdf3: "MDF 3 mm · fresa 3.175", cnc_pr_mdf6: "MDF 6 mm · fresa 3.175", cnc_pr_card: "Cartón / cartulina · láser", cnc_pr_acr: "Acrílico 3 mm · láser", cnc_pr_ply: "Triplay 3 mm · láser", cnc_note_tool: "La herramienta se dibuja con el diámetro indicado.", pk_sec: "Paquete para el fabricante", pk_job: "Nombre del trabajo", pk_from: "De (diseñador / empresa)", pk_contact: "Contacto", pk_mat: "Material y notas para el fabricante", pk_save: "Guardar paquete (.nestbox)", pk_open: "Abrir paquete o G-code…", pk_in: "Paquete recibido", pk_sug: "Perfil sugerido por el diseñador", pk_use: "Usar el sugerido", pk_hash: "Huella del trabajo", pk_hash_h: "Si ambos ven la misma huella, están revisando exactamente la misma geometría.", pk_bad: "El archivo no es un paquete NestBox válido.", pk_needgen: "Genera primero el recorrido para guardar el paquete.", pk_proc: "El paquete se procesó con TU perfil de máquina (no el del diseñador).", cnc_machine_lbl: "Revisión del G-code", cnc_open: "Abrir…", cnc_bed_t: "Mesa de la máquina", cnc_bedx: "Ancho X (mm)", cnc_bedy: "Largo Y (mm)", cnc_n_fail: "fallo(s)", cnc_n_warn: "aviso(s)", cnc_n_ok: "correcto(s)", cnc_path: "Recorrido", cnc_status: "Estado", cnc_st_ok: "Listo", cnc_st_warn: "Con avisos", cnc_st_fail: "Con fallos" });
-Object.assign(I18N.en, { xp_cnc_t: "G-code for CNC (router / laser)", xp_cnc_d: "Cutting toolpath from the layout, simulation and verification to send to the manufacturer.", cnc_btn: "CNC", cnc_title: "CNC cutting — G-code and simulation", cnc_machine: "Machine", cnc_router: "Router", cnc_laser: "Laser", cnc_preset: "Quick profile", cnc_bed: "Machine bed (mm)", cnc_tool: "Tool Ø (mm)", cnc_depth: "Thickness + overcut (mm)", cnc_pass: "Depth per pass (mm)", cnc_feed: "Cutting feed (mm/min)", cnc_plunge: "Plunge feed (mm/min)", cnc_rpm: "RPM", cnc_crease: "Score depth (mm)", cnc_tabs: "Holding tabs", cnc_tabn: "Count", cnc_tabw: "Width (mm)", cnc_tabh: "Height (mm)", cnc_cutp: "Cut power (%)", cnc_cuts: "Cut speed (mm/min)", cnc_cutn: "Cut passes", cnc_scorep: "Score power (%)", cnc_scores: "Score speed (mm/min)", cnc_kerf: "Kerf (mm)", cnc_smax: "S max (GRBL $30)", cnc_air: "Air assist (M8)", cnc_crs: "Also mark creases and perforations", cnc_gen: "Generate and simulate", cnc_dl: "Download G-code", cnc_load: "Load a G-code to review it…", cnc_nolayout: "Calculate a nesting to generate G-code, or load a file to review it.", cnc_play: "Play", cnc_pause: "Pause", cnc_restart: "↺", cnc_speed: "Speed", cnc_checks: "Verification", cnc_time: "Estimated time", cnc_cut: "Cut", cnc_score: "Score", cnc_lines: "lines", cnc_warn: "Before cutting: do a dry run (no material, spindle/laser off) and test settings on scrap. This check does not replace the operator's review.", cnc_src_gen: "Generated from the current layout", cnc_src_file: "Loaded file", cnc_empty: "No toolpath yet.", cnc_pr_mdf3: "MDF 3 mm · 3.175 bit", cnc_pr_mdf6: "MDF 6 mm · 3.175 bit", cnc_pr_card: "Card / paperboard · laser", cnc_pr_acr: "Acrylic 3 mm · laser", cnc_pr_ply: "Plywood 3 mm · laser", cnc_note_tool: "The tool is drawn with the diameter given.", pk_sec: "Package for the manufacturer", pk_job: "Job name", pk_from: "From (designer / company)", pk_contact: "Contact", pk_mat: "Material and notes for the manufacturer", pk_save: "Save package (.nestbox)", pk_open: "Open package or G-code…", pk_in: "Received package", pk_sug: "Profile suggested by the designer", pk_use: "Use the suggested one", pk_hash: "Job fingerprint", pk_hash_h: "If both sides see the same fingerprint, you are reviewing exactly the same geometry.", pk_bad: "The file is not a valid NestBox package.", pk_needgen: "Generate the toolpath first to save the package.", pk_proc: "The package was processed with YOUR machine profile (not the designer's).", cnc_machine_lbl: "G-code review", cnc_open: "Open…", cnc_bed_t: "Machine bed", cnc_bedx: "Width X (mm)", cnc_bedy: "Length Y (mm)", cnc_n_fail: "failed", cnc_n_warn: "warning(s)", cnc_n_ok: "passed", cnc_path: "Toolpath", cnc_status: "Status", cnc_st_ok: "Ready", cnc_st_warn: "Warnings", cnc_st_fail: "Failures" });
+Object.assign(I18N.es, { xp_cnc_t: "G-code para CNC (fresadora / láser)", xp_cnc_d: "Recorrido de corte del acomodo, simulación y verificación para enviarlo al fabricante.", cnc_btn: "CNC", cnc_title: "Corte CNC — G-code y simulación", cnc_machine: "Máquina", cnc_router: "Fresadora (router)", cnc_laser: "Láser", cnc_preset: "Perfil rápido", cnc_bed: "Mesa de la máquina (mm)", cnc_tool: "Ø fresa (mm)", cnc_depth: "Espesor + sobrecorte (mm)", cnc_pass: "Profundidad por pasada (mm)", cnc_feed: "Avance de corte (mm/min)", cnc_plunge: "Avance de bajada (mm/min)", cnc_rpm: "RPM", cnc_crease: "Profundidad de hendidos (mm)", cnc_tabs: "Puentes de sujeción", cnc_tabn: "Cantidad", cnc_tabw: "Ancho (mm)", cnc_tabh: "Alto (mm)", cnc_cutp: "Potencia de corte (%)", cnc_cuts: "Velocidad de corte (mm/min)", cnc_cutn: "Pasadas de corte", cnc_scorep: "Potencia de marcado (%)", cnc_scores: "Velocidad de marcado (mm/min)", cnc_kerf: "Ancho de corte / kerf (mm)", cnc_smax: "S máx. (GRBL $30)", cnc_air: "Asistencia de aire (M8)", cnc_crs: "Cortar también hendidos y perforados (marcados)", cnc_gen: "Generar y simular", cnc_dl: "Descargar G-code", cnc_load: "Cargar un G-code para revisarlo…", cnc_nolayout: "Calcula un nesting para generar el G-code, o carga un archivo para revisarlo.", cnc_play: "Reproducir", cnc_pause: "Pausa", cnc_restart: "↺", cnc_speed: "Velocidad", cnc_checks: "Verificación", cnc_time: "Tiempo estimado", cnc_cut: "Corte", cnc_score: "Marcado", cnc_lines: "líneas", cnc_warn: "Antes de cortar: haz una corrida en vacío (sin material y con el husillo/láser apagado) y prueba parámetros en material de desecho. Esta verificación no sustituye la revisión del operador.", cnc_src_gen: "Generado desde el acomodo actual", cnc_src_file: "Archivo cargado", cnc_empty: "Aún no hay recorrido.", cnc_pr_mdf3: "MDF 3 mm · fresa 3.175", cnc_pr_mdf6: "MDF 6 mm · fresa 3.175", cnc_pr_card: "Cartón / cartulina · láser", cnc_pr_acr: "Acrílico 3 mm · láser", cnc_pr_ply: "Triplay 3 mm · láser", cnc_note_tool: "La herramienta se dibuja con el diámetro indicado.", pk_sec: "Paquete para el fabricante", pk_job: "Nombre del trabajo", pk_from: "De (diseñador / empresa)", pk_contact: "Contacto", pk_mat: "Material y notas para el fabricante", pk_save: "Guardar paquete (.nestbox)", pk_open: "Abrir paquete o G-code…", pk_in: "Paquete recibido", pk_sug: "Perfil sugerido por el diseñador", pk_use: "Usar el sugerido", pk_hash: "Huella del trabajo", pk_hash_h: "Si ambos ven la misma huella, están revisando exactamente la misma geometría.", pk_bad: "El archivo no es un paquete NestBox válido.", pk_needgen: "Genera primero el recorrido para guardar el paquete.", pk_proc: "El paquete se procesó con TU perfil de máquina (no el del diseñador).", cnc_machine_lbl: "Revisión del G-code", cnc_open: "Abrir…", cnc_gap_lt: "menor que la fresa: las cajas se cortarían entre sí", cnc_fit: "Ajustar", cnc_hint2: "Rueda = zoom · arrastrar = mover · doble clic = ajustar", cnc_hint3: "Arrastrar = girar · Mayús/clic derecho = mover · rueda = zoom", cnc_tool_t: "Fresa", cnc_tool_custom: "Otro diámetro…", cnc_fixgap: "Ajustar el nesting a la fresa", cnc_fixgap_h: "Recalcula el acomodo con una separación entre cajas mayor que el diámetro de la fresa.", cnc_gap_now: "Separación del nesting", cnc_bed_t: "Mesa de la máquina", cnc_bedx: "Ancho X (mm)", cnc_bedy: "Largo Y (mm)", cnc_n_fail: "fallo(s)", cnc_n_warn: "aviso(s)", cnc_n_ok: "correcto(s)", cnc_path: "Recorrido", cnc_status: "Estado", cnc_st_ok: "Listo", cnc_st_warn: "Con avisos", cnc_st_fail: "Con fallos" });
+Object.assign(I18N.en, { xp_cnc_t: "G-code for CNC (router / laser)", xp_cnc_d: "Cutting toolpath from the layout, simulation and verification to send to the manufacturer.", cnc_btn: "CNC", cnc_title: "CNC cutting — G-code and simulation", cnc_machine: "Machine", cnc_router: "Router", cnc_laser: "Laser", cnc_preset: "Quick profile", cnc_bed: "Machine bed (mm)", cnc_tool: "Tool Ø (mm)", cnc_depth: "Thickness + overcut (mm)", cnc_pass: "Depth per pass (mm)", cnc_feed: "Cutting feed (mm/min)", cnc_plunge: "Plunge feed (mm/min)", cnc_rpm: "RPM", cnc_crease: "Score depth (mm)", cnc_tabs: "Holding tabs", cnc_tabn: "Count", cnc_tabw: "Width (mm)", cnc_tabh: "Height (mm)", cnc_cutp: "Cut power (%)", cnc_cuts: "Cut speed (mm/min)", cnc_cutn: "Cut passes", cnc_scorep: "Score power (%)", cnc_scores: "Score speed (mm/min)", cnc_kerf: "Kerf (mm)", cnc_smax: "S max (GRBL $30)", cnc_air: "Air assist (M8)", cnc_crs: "Also mark creases and perforations", cnc_gen: "Generate and simulate", cnc_dl: "Download G-code", cnc_load: "Load a G-code to review it…", cnc_nolayout: "Calculate a nesting to generate G-code, or load a file to review it.", cnc_play: "Play", cnc_pause: "Pause", cnc_restart: "↺", cnc_speed: "Speed", cnc_checks: "Verification", cnc_time: "Estimated time", cnc_cut: "Cut", cnc_score: "Score", cnc_lines: "lines", cnc_warn: "Before cutting: do a dry run (no material, spindle/laser off) and test settings on scrap. This check does not replace the operator's review.", cnc_src_gen: "Generated from the current layout", cnc_src_file: "Loaded file", cnc_empty: "No toolpath yet.", cnc_pr_mdf3: "MDF 3 mm · 3.175 bit", cnc_pr_mdf6: "MDF 6 mm · 3.175 bit", cnc_pr_card: "Card / paperboard · laser", cnc_pr_acr: "Acrylic 3 mm · laser", cnc_pr_ply: "Plywood 3 mm · laser", cnc_note_tool: "The tool is drawn with the diameter given.", pk_sec: "Package for the manufacturer", pk_job: "Job name", pk_from: "From (designer / company)", pk_contact: "Contact", pk_mat: "Material and notes for the manufacturer", pk_save: "Save package (.nestbox)", pk_open: "Open package or G-code…", pk_in: "Received package", pk_sug: "Profile suggested by the designer", pk_use: "Use the suggested one", pk_hash: "Job fingerprint", pk_hash_h: "If both sides see the same fingerprint, you are reviewing exactly the same geometry.", pk_bad: "The file is not a valid NestBox package.", pk_needgen: "Generate the toolpath first to save the package.", pk_proc: "The package was processed with YOUR machine profile (not the designer's).", cnc_machine_lbl: "G-code review", cnc_open: "Open…", cnc_gap_lt: "smaller than the bit: cartons would cut into each other", cnc_fit: "Fit", cnc_hint2: "Wheel = zoom · drag = pan · double-click = fit", cnc_hint3: "Drag = orbit · Shift/right-click = pan · wheel = zoom", cnc_tool_t: "Bit", cnc_tool_custom: "Other diameter…", cnc_fixgap: "Adjust nesting to the bit", cnc_fixgap_h: "Recalculates the layout with a spacing between cartons larger than the bit diameter.", cnc_gap_now: "Nesting spacing", cnc_bed_t: "Machine bed", cnc_bedx: "Width X (mm)", cnc_bedy: "Length Y (mm)", cnc_n_fail: "failed", cnc_n_warn: "warning(s)", cnc_n_ok: "passed", cnc_path: "Toolpath", cnc_status: "Status", cnc_st_ok: "Ready", cnc_st_warn: "Warnings", cnc_st_fail: "Failures" });
 
 const CNC = { gcode: "", segs: [], T: 0, total: 0, playing: false, speed: 20, src: "", prof: null, server: [], raf: 0, last: 0, cursor: 0 };
 const CNC_PRESETS = {
@@ -20,9 +20,12 @@ document.body.insertAdjacentHTML("beforeend", `<div class="modal" id="mCnc" role
       <div class="cnc-foot"><button class="btn pri" id="cnGen"></button><div class="two"><button class="btn" id="cnDl"></button><button class="btn" id="cnLoad"></button></div><input type="file" id="cnFile" accept=".nestbox,.json,.nc,.gcode,.gc,.ngc,.tap,.txt,.cnc" hidden></div></div>
     <div class="cnc-main">
       <div class="cnc-bar"><button class="btn sm" id="cnPlay"></button><button class="btn sm" id="cnRestart"></button>
-        <span class="spd"><span id="cnSpeedL"></span><input type="range" id="cnSpeed" min="1" max="300" value="20" style="width:130px"><b id="cnSpeedV">20×</b></span><span class="sp"></span><span class="cnc-clock" id="cnClock">00:00 / 00:00</span></div>
+        <span class="spd"><span id="cnSpeedL"></span><input type="range" id="cnSpeed" min="1" max="300" value="20" style="width:130px"><b id="cnSpeedV">20×</b></span><span class="sp"></span>
+        <div class="seg h" id="cnViewSeg" style="width:auto"><button data-v="2d" class="on">2D</button><button data-v="3d">3D</button></div>
+        <span class="zgrp"><button class="ib" id="cnZout" title="−">−</button><button class="ib" id="cnZin" title="+">+</button><button class="ib" id="cnZfit"></button></span>
+        <span class="cnc-clock" id="cnClock">00:00 / 00:00</span></div>
       <div class="cnc-scrub"><input type="range" id="cnScrub" min="0" max="1000" value="0"></div>
-      <div class="cnc-view"><canvas id="cnCv"></canvas></div>
+      <div class="cnc-view"><canvas id="cnCv"></canvas><div id="cn3d" hidden></div><div class="cnc-hint" id="cnViewHint"></div></div>
       <div class="cnc-info" id="cnInfo"></div><div class="cnc-kpis" id="cnKpis"></div><div class="cnc-checks" id="cnChecks"></div>
     </div></div></div></div>`);
 
@@ -37,7 +40,8 @@ function cnBuildForm() {
       <label class="f"><span class="lt">${esc(t("cnc_preset"))}</span><select id="cn_preset"><option value="">—</option>${["mdf3", "mdf6", "card", "acr", "ply"].map(k => `<option value="${k}">${esc(t("cnc_pr_" + k))}</option>`).join("")}</select></label></div>
     <div class="cnc-sec"><div class="st">${esc(t("cnc_bed_t"))}</div><div class="row">${lbl("bed_w", "cnc_bedx", 1)}${lbl("bed_h", "cnc_bedy", 1)}</div></div>
     <div class="cnc-sec" id="cnRouter"><div class="st">${esc(t("cnc_router"))}</div>
-      <div class="row">${lbl("tool_dia", "cnc_tool", 0.001)}${lbl("rpm", "cnc_rpm", 100)}</div>
+      <label class="f"><span class="lt">${esc(t("cnc_tool_t"))}</span><select id="cn_tool_sel">${[[1, "Ø 1 mm"], [1.5, "Ø 1.5 mm"], [2, "Ø 2 mm"], [3, "Ø 3 mm"], [3.175, "1/8″ · 3.175 mm"], [4, "Ø 4 mm"], [6, "Ø 6 mm"], [6.35, "1/4″ · 6.35 mm"], [8, "Ø 8 mm"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}<option value="custom">${esc(t("cnc_tool_custom"))}</option></select></label>
+      <div class="row">${lbl("tool_dia", "cnc_tool", 0.001)}${lbl("rpm", "cnc_rpm", 100)}</div><div class="hint" id="cnGapHint" style="margin:-4px 0 0"></div>
       <div class="row">${lbl("depth_total", "cnc_depth", 0.1)}${lbl("pass_depth", "cnc_pass", 0.1)}</div>
       <div class="row">${lbl("feed", "cnc_feed", 10)}${lbl("plunge", "cnc_plunge", 10)}</div>
       <div class="row">${lbl("crease_depth", "cnc_crease", 0.1)}</div>
@@ -62,6 +66,9 @@ function cnBuildForm() {
   document.querySelectorAll("#cnMachSeg button").forEach(b => { b.onclick = () => { $("cn_machine").value = b.dataset.m; show(); if (CNC.segs.length) cnRedraw(true); }; });
   $("cn_machine").onchange = show; show();
   $("cn_preset").onchange = () => { const p = CNC_PRESETS[$("cn_preset").value]; if (p) { apply(p); $("cn_machine").value = p.machine; show(); } };
+  const syncTool = () => { const v = +$("cn_tool_dia").value, o = [...$("cn_tool_sel").options].find(x => x.value !== "custom" && Math.abs(+x.value - v) < 1e-6); $("cn_tool_sel").value = o ? o.value : "custom";
+    const g = parseFloat(($("gap") || {}).value), h = $("cnGapHint"); if (h && isFinite(g)) { const bad = g < v - 1e-6; h.innerHTML = `${esc(t("cnc_gap_now"))}: <b>${g} mm</b> ${bad ? `· <span style="color:var(--bad)">${esc(t("cnc_gap_lt"))}</span>` : "✓"}`; } };
+  $("cn_tool_sel").onchange = () => { if ($("cn_tool_sel").value !== "custom") $("cn_tool_dia").value = $("cn_tool_sel").value; syncTool(); }; $("cn_tool_dia").oninput = syncTool; $("cn_preset").addEventListener("change", syncTool); syncTool();
   $("pkSave").onclick = pkSave; pkShowIn();
   const has = !!(state.layout || CNC.job); $("cnGen").disabled = !has; $("cnSub").textContent = has ? "" : t("cnc_nolayout");
 }
@@ -135,7 +142,7 @@ function cnLint(P, prof) {
 }
 function cnLoadText(txt) {
   CNC.gcode = txt; const rapid = (CNC.prof && CNC.prof.rapid) || 3000; CNC.P = cnParse(txt, rapid); CNC.segs = CNC.P.segs; CNC.total = CNC.P.total; CNC.T = 0; CNC.playing = false; CNC.cursor = 0;
-  cnRenderChecks(); cnFit(); cnRedraw(true); cnUi();
+  cnRenderChecks(); cnFit(); cnRedraw(true); cn3dLoad(); cnUi();
   $("cnInfo").innerHTML = `<span class="src">${esc(CNC.src.split(" — ")[0])}</span>` + (CNC.src.includes(" — ") ? `<span>${esc(CNC.src.split(" — ").slice(1).join(" — "))}</span>` : "");
 }
 function cnRenderChecks() {
@@ -144,7 +151,8 @@ function cnRenderChecks() {
   const n = k => all.filter(c => c.status === k).length, worst = n("fail") ? "fail" : n("warn") ? "warn" : "ok";
   const order = { fail: 0, warn: 1, ok: 2 }; all.sort((a, b) => order[a.status] - order[b.status]);
   $("cnChecks").innerHTML = `<div class="cnc-checks-h" style="font-weight:650;margin-bottom:4px;font-size:13px">${esc(t("cnc_checks"))} <span class="hint" style="margin:0 0 0 6px">${n("fail") ? n("fail") + " " + esc(t("cnc_n_fail")) + " · " : ""}${n("warn") ? n("warn") + " " + esc(t("cnc_n_warn")) + " · " : ""}${n("ok")} ${esc(t("cnc_n_ok"))}</span></div><div class="vgrid2">` +
-    all.map(c => `<div class="vchk st-${c.status}"><i>${ico[c.status]}</i><div><b>${esc(c.title)}</b><span>${esc(c.detail)}</span></div></div>`).join("") + "</div>";
+    all.map(c => `<div class="vchk st-${c.status}"><i>${ico[c.status]}</i><div><b>${esc(c.title)}</b><span>${esc(c.detail)}</span>${c.id === "gap" && c.status === "fail" && state.layout && !CNC.job ? `<br><button class="btn sm" data-fixgap title="${esc(t("cnc_fixgap_h"))}" style="margin-top:5px">${esc(t("cnc_fixgap"))}</button>` : ""}</div></div>`).join("") + "</div>";
+  const fg = $("cnChecks").querySelector("[data-fixgap]"); if (fg) fg.onclick = cnFixGap;
   CNC.worst = worst; cnKpis();
 }
 function cnKpis() {
@@ -160,9 +168,35 @@ function cnFit() {
   const cv = $("cnCv"), dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth || 800, h = cv.clientHeight || 480; cv.width = w * dpr; cv.height = h * dpr;
   const bw = CNC.prof ? CNC.prof.bed_w : +$("cn_bed_w").value || 400, bh = CNC.prof ? CNC.prof.bed_h : +$("cn_bed_h").value || 400; let x1 = bw, y1 = bh;
   CNC.segs.forEach(s => { x1 = Math.max(x1, s.x1); y1 = Math.max(y1, s.y1); }); const pad = 24, sc = Math.min((w - 2 * pad) / x1, (h - 2 * pad) / y1);
-  cnView = { s: sc * dpr, ox: Math.max(pad, (w - x1 * sc) / 2) * dpr, oy: pad * dpr, w: w * dpr, h: h * dpr, dpr, bw, bh }; cnCut = document.createElement("canvas"); cnCut.width = cv.width; cnCut.height = cv.height;
+  cnView = { s0: sc * dpr, s: sc * dpr, ox: Math.max(pad, (w - x1 * sc) / 2) * dpr, oy: pad * dpr, w: w * dpr, h: h * dpr, dpr, bw, bh }; cnCut = document.createElement("canvas"); cnCut.width = cv.width; cnCut.height = cv.height;
 }
 const cnX = x => cnView.ox + x * cnView.s, cnY = y => cnView.h - (cnView.oy + y * cnView.s);
+function cnZoomAt(cx, cy, f) {
+  const v = cnView, wx = (cx - v.ox) / v.s, wy = (v.h - cy - v.oy) / v.s, s2 = Math.min(Math.max(v.s * f, v.s0 * 0.5), v.s0 * 60);
+  v.ox = cx - wx * s2; v.oy = v.h - cy - wy * s2; v.s = s2; cnRedraw(true);
+}
+function cnZoomBtn(f) { if (CNC.view === "3d") { if (CNC.m3) CNC.m3.zoom(f > 1 ? 0.8 : 1.25); } else cnZoomAt(cnView.w / 2, cnView.h / 2, f); }
+function cnZoomFit() { if (CNC.view === "3d") { if (CNC.m3) CNC.m3.home(); } else { cnFit(); cnRedraw(true); } }
+(function () {
+  const cv = $("cnCv"); let drag = null;
+  cv.addEventListener("wheel", e => { e.preventDefault(); const r = cv.getBoundingClientRect(), k = cv.width / r.width; cnZoomAt((e.clientX - r.left) * k, (e.clientY - r.top) * k, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+  cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, ox: cnView.ox, oy: cnView.oy }; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+  cv.addEventListener("pointermove", e => { if (!drag) return; const r = cv.getBoundingClientRect(), k = cv.width / r.width; cnView.ox = drag.ox + (e.clientX - drag.x) * k; cnView.oy = drag.oy - (e.clientY - drag.y) * k; cnRedraw(true); });
+  cv.addEventListener("pointerup", e => { drag = null; cv.style.cursor = "grab"; });
+  cv.addEventListener("dblclick", () => cnZoomFit()); cv.style.cursor = "grab";
+})();
+async function cnSetView(v) {
+  CNC.view = v; document.querySelectorAll("#cnViewSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  $("cnCv").style.display = v === "2d" ? "" : "none"; $("cn3d").hidden = v !== "3d"; $("cnViewHint").textContent = t(v === "3d" ? "cnc_hint3" : "cnc_hint2");
+  if (v === "3d") { try { if (!CNC.m3) CNC.m3 = await import("/static/cnc3d.js"); CNC.m3.init($("cn3d")); cn3dLoad(); } catch (e) { toast(String(e.message || e), true); CNC.view = "2d"; cnSetView("2d"); } } else { cnFit(); cnRedraw(true); }
+}
+function cn3dLoad() {
+  if (!CNC.m3 || !CNC.segs.length) return; const pr = CNC.prof || {}, laser = CNC.P && CNC.P.laser, sh = CNC.job ? CNC.job.sheet : (state.layout && state.layout.spec ? { w: state.layout.spec.width, h: state.layout.spec.height } : null);
+  let x1 = 0, y1 = 0; CNC.segs.forEach(s => { x1 = Math.max(x1, s.x1); y1 = Math.max(y1, s.y1); });
+  CNC.m3.load(CNC.segs, { w: sh ? sh.w : x1, h: sh ? sh.h : y1, bedW: pr.bed_w || +$("cn_bed_w").value || x1, bedH: pr.bed_h || +$("cn_bed_h").value || y1, thick: laser ? 3 : Math.max(0.5, (pr.depth_total || +$("cn_depth_total").value || 3) - 0.3), dia: cnTool(), laser });
+  cn3dSync();
+}
+function cn3dSync() { if (CNC.view !== "3d" || !CNC.m3) return; const p = cnPos(CNC.T); CNC.m3.setProgress(CNC.T <= 0 ? 0 : p.i, CNC.T <= 0 ? { x: 0, y: 0, z: 5 } : p); }
 function cnTool() { const e = $("cn_tool_dia"), k = $("cn_kerf"); const lasr = CNC.P && CNC.P.laser; return lasr ? Math.max(0.1, +(k && k.value) || 0.15) : Math.max(0.5, +(e && e.value) || 3.175); }
 function cnDrawSeg(g, s) {
   const dia = cnTool();
@@ -177,6 +211,7 @@ function cnPos(T) {
   const s = S[lo], f = s.t1 > s.t0 ? Math.min(1, Math.max(0, (T - s.t0) / (s.t1 - s.t0))) : 1; return { x: s.x0 + (s.x1 - s.x0) * f, y: s.y0 + (s.y1 - s.y0) * f, z: s.z0 + (s.z1 - s.z0) * f, i: lo, s };
 }
 function cnRedraw(full) {
+  if (CNC.view === "3d") { cn3dSync(); cnUi(); return; }
   const cv = $("cnCv"), g = cv.getContext("2d"); if (!cnCut) cnFit();
   if (full || CNC.cursor > 0 && CNC.cursor > CNC.segs.length) { cnCut.getContext("2d").clearRect(0, 0, cnCut.width, cnCut.height); CNC.cursor = 0; }
   const p = cnPos(CNC.T), cg = cnCut.getContext("2d"); const target = CNC.T <= 0 ? 0 : p.i;
@@ -191,7 +226,7 @@ function cnRedraw(full) {
   g.strokeStyle = "rgba(2,132,199,.28)"; g.lineWidth = Math.max(1, cnView.dpr * .8); g.beginPath(); CNC.segs.forEach(s => { if (!s.rp) { g.moveTo(cnX(s.x0), cnY(s.y0)); g.lineTo(cnX(s.x1), cnY(s.y1)); } }); g.stroke();
   g.drawImage(cnCut, 0, 0);
   if (CNC.segs.length) { const dia = cnTool(); g.strokeStyle = "#1d4ed8"; g.fillStyle = "rgba(29,78,216,.18)"; g.lineWidth = 1.5 * cnView.dpr; g.beginPath(); g.arc(cnX(p.x), cnY(p.y), Math.max(4 * cnView.dpr, dia * cnView.s / 2), 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(cnX(p.x) - 8 * cnView.dpr, cnY(p.y)); g.lineTo(cnX(p.x) + 8 * cnView.dpr, cnY(p.y)); g.moveTo(cnX(p.x), cnY(p.y) - 8 * cnView.dpr); g.lineTo(cnX(p.x), cnY(p.y) + 8 * cnView.dpr); g.stroke(); }
-  cnUi();
+  cn3dSync(); cnUi();
 }
 function cnUi() {
   const m = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -204,10 +239,11 @@ function cnTick(ts) {
 }
 function cnOpen(mode) {
   $("cnTitle").textContent = t("cnc_title"); $("cnClose").textContent = t("close"); $("cnSpeedL").textContent = t("cnc_speed"); $("cnRestart").textContent = t("cnc_restart");
-  $("cnGen").textContent = t("cnc_gen"); $("cnDl").textContent = t("cnc_dl"); $("cnLoad").textContent = t("cnc_open"); $("cnLoad").title = t("pk_open"); cnBuildForm(); $("mCnc").classList.add("on");
+  $("cnZfit").textContent = t("cnc_fit"); $("cnViewHint").textContent = t(CNC.view === "3d" ? "cnc_hint3" : "cnc_hint2"); $("cnGen").textContent = t("cnc_gen"); $("cnDl").textContent = t("cnc_dl"); $("cnLoad").textContent = t("cnc_open"); $("cnLoad").title = t("pk_open"); cnBuildForm(); $("mCnc").classList.add("on");
   if (!CNC.segs.length) $("cnInfo").innerHTML = `<span>${esc(t("cnc_empty"))}</span>`;
   setTimeout(() => { cnFit(); cnRedraw(true); }, 60); cnUi();
 }
+document.querySelectorAll("#cnViewSeg button").forEach(b => b.onclick = () => cnSetView(b.dataset.v)); $("cnZin").onclick = () => cnZoomBtn(1.3); $("cnZout").onclick = () => cnZoomBtn(1 / 1.3); $("cnZfit").onclick = () => cnZoomFit();
 $("cnGen").onclick = () => cnGenerate(); $("cnDl").onclick = () => cnDownload(); $("cnLoad").onclick = () => $("cnFile").click();
 $("cnFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; const txt = await f.text(); e.target.value = ""; if (/^\s*\{/.test(txt)) { await pkOpen(txt, f.name); return; } CNC.src = t("cnc_src_file") + ": " + f.name; CNC.name = f.name.replace(/\.[^.]+$/, ""); CNC.server = []; CNC.serverStats = null; CNC.job = null; CNC.pk = null; cnLoadText(txt); };
 $("cnClose").onclick = () => { CNC.playing = false; cancelAnimationFrame(CNC.raf); $("mCnc").classList.remove("on"); };
@@ -215,7 +251,7 @@ $("cnPlay").onclick = () => { if (!CNC.segs.length) return; if (CNC.T >= CNC.tot
 $("cnRestart").onclick = () => { CNC.T = 0; CNC.cursor = 0; cnRedraw(true); };
 $("cnSpeed").oninput = e => { CNC.speed = +e.target.value; $("cnSpeedV").textContent = CNC.speed + "×"; };
 $("cnScrub").oninput = e => { CNC.T = CNC.total * (+e.target.value / 1000); cnRedraw(false); };
-window.addEventListener("resize", () => { if ($("mCnc").classList.contains("on")) { cnFit(); cnRedraw(true); } });
+window.addEventListener("resize", () => { if ($("mCnc").classList.contains("on") && CNC.view !== "3d") { cnFit(); cnRedraw(true); } });
 // entry points: header button + export chooser
 (function () {
   const g = $("btnGuide"); if (g) { const b = document.createElement("button"); b.className = "hb"; b.id = "btnCnc"; g.parentNode.insertBefore(b, g); b.onclick = () => cnOpen(); const pt = () => { b.textContent = t("cnc_btn"); b.title = t("cnc_title"); }; pt(); const _al = applyLang; applyLang = function () { _al.apply(this, arguments); pt(); }; }
@@ -251,4 +287,13 @@ function pkShowIn() {
   const ok = !p.hash0 || !p.hash || p.hash0 === p.hash;
   e.innerHTML = `<div class="cnc-pk"><b>${esc(t("pk_in"))}:</b> ${esc(p.name)}<br>${p.from ? esc(p.from) + (p.contact ? " · " + esc(p.contact) : "") + "<br>" : ""}${p.notes ? "<i>" + esc(p.notes) + "</i><br>" : ""}<span title="${esc(t("pk_hash_h"))}">${esc(t("pk_hash"))}: <b>${esc(p.hash || "—")}</b> ${ok ? "✓" : "<b style='color:var(--bad)'>✕ ≠ " + esc(p.hash0) + "</b>"}</span><br>${p.sug ? `<button class="btn sm" id="pkUse" style="margin-top:4px">${esc(t("pk_use"))}</button>` : ""}</div>`;
   const u = $("pkUse"); if (u) u.onclick = () => { const o = p.sug, ap = k => { const el = $("cn_" + k); if (!el || o[k] === undefined) return; if (el.type === "checkbox") el.checked = !!o[k]; else el.value = o[k]; }; Object.keys(CNC_FIELDS).forEach(ap); ["machine", "tabs", "air"].forEach(k => { const el = $("cn_" + k); if (el && o[k] !== undefined) { if (el.type === "checkbox") el.checked = !!o[k]; else el.value = o[k]; } }); $("cn_machine").dispatchEvent(new Event("change")); };
+}
+
+/* the bit is wider than the gap between cartons: re-nest with a spacing that fits the bit, then come back here */
+async function cnFixGap() {
+  const dia = +$("cn_tool_dia").value || 3.175, gap = Math.ceil((dia + 0.2) * 10) / 10, sleep = ms => new Promise(r => setTimeout(r, ms));
+  CNC.playing = false; cancelAnimationFrame(CNC.raf); $("mCnc").classList.remove("on");
+  $("gap").value = gap; toast((lang === "es" ? "Separación del nesting: " : "Nesting spacing: ") + gap + " mm · " + (lang === "es" ? "recalculando…" : "recalculating…"));
+  $("go").click(); const t0 = Date.now(); await sleep(900); while (state.busy && Date.now() - t0 < 240000) await sleep(400);
+  if (state.layout) { cnOpen(); setTimeout(() => cnGenerate(), 350); }
 }

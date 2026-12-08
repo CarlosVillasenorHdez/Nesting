@@ -399,14 +399,15 @@ function renderDesigns() {
     if (d.shape) return shapeCard(d, i);
     const die = d.die, hasBleed = die.groups.some(g => g.role === "bleed"), col = COLORS[i % 6];
     const warn = [...(die.warnings || [])].concat(die.unit_guess ? [t("unit_guess")] : []).map(w => `<div class="warn">${esc(w)}</div>`).join("");
-    const rows = die.groups.map(g => {
+    const nRem = die.groups.filter(g => g.removed).length;
+    const rows = die.groups.filter(g => !g.removed).map(g => {
       const sug = KIND_ROLE[g.kind], showSug = !g.locked && sug && sug !== g.role;
       return `<tr data-k="${esc(g.key)}"><td style="width:48px">${thumb(d, g)}</td>
         <td><div class="glabel"><span class="sw" style="background:${esc(g.color || "#999")}"></span>${esc(g.label)}</div>
         <div class="gmeta">${g.count} ${t("paths")} · ${fmt(g.length_mm)} mm${g.dashed ? " · ┄" : ""}</div>
         ${g.kind && g.kind !== "mixed" ? `<div class="gmeta" title="${esc(t("k_" + g.kind))}">${esc(t("k_" + g.kind))}</div>` : (g.kind === "mixed" ? `<div class="gmeta" style="color:var(--warn)">${esc(t("k_mixed"))}</div>` : "")}
         ${showSug ? `<span class="chip" data-sug="${sug}">${esc(t("sug"))}: ${esc(t("r_" + sug))}</span>` : ""}</td>
-        <td style="width:92px"><select data-role>${["cut", "crease", "perf", "bleed", "groove", "ignore"].map(r => `<option value="${r}" ${g.role === r ? "selected" : ""}>${esc(t("r_" + r))}</option>`).join("")}</select></td></tr>`;
+        <td style="width:92px"><select data-role>${["cut", "crease", "perf", "bleed", "groove", "ignore"].map(r => `<option value="${r}" ${g.role === r ? "selected" : ""}>${esc(t("r_" + r))}</option>`).join("")}</select></td><td style="width:26px"><button class="x" data-del title="${esc(t("del_line"))}" aria-label="${esc(t("del_line"))}">✕</button></td></tr>`;
     }).join("");
     const sz = dieBBox(d, ["cut"]);
     return `<div class="dcard ${state.tab === "die" && i === state.dieIdx ? "act" : ""}" data-i="${i}">
@@ -430,7 +431,7 @@ function renderDesigns() {
       </div>
       <div class="lt" style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted)">${esc(t("layers"))}${qb("cut")}</div>
       <div class="hint">${esc(t("roles_hint"))}</div>
-      <table class="lay">${rows}</table>
+      <table class="lay">${rows}</table>${nRem ? `<div class="hint" style="margin-top:4px">${nRem} ${esc(t("lines_removed"))} · <a href="#" data-restore style="color:var(--accent)">${esc(t("restore_lines"))}</a></div>` : ""}
       ${glueSection(d, i)}
       ${hasBleed ? `<label class="chk" style="margin-top:6px"><input type="checkbox" data-bleed ${d.use_bleed ? "checked" : ""}><span>${esc(t("use_bleed"))}</span></label>` : ""}
       <button class="btn sm" data-view style="margin-top:6px">${esc(t("view_die"))}</button></div>`;
@@ -454,11 +455,13 @@ function renderDesigns() {
     const gf = card.querySelector("[data-gf]"); if (gf) gf.onchange = () => { d.glue_flap = gf.value; d.foldKey = ""; inputChanged(); ensureFold(i); };
     const gg = card.querySelector("[data-gg]"); if (gg) gg.onchange = () => { d.grooves = gg.checked; d.foldKey = ""; renderDesigns(); inputChanged(); ensureFold(i); };
     [["gp", "groove_pitch"], ["ga", "groove_angle"], ["gm", "groove_margin"]].forEach(([a, k]) => { const e = card.querySelector(`[data-${a}]`); if (e) e.onchange = () => { d[k] = parseFloat(e.value) || 0; d.foldKey = ""; inputChanged(); ensureFold(i); }; });
+    const rs = card.querySelector("[data-restore]"); if (rs) rs.onclick = e => { e.preventDefault(); d.die.groups.forEach(g => { if (g.removed) { g.removed = false; } }); d.foldKey = ""; snapCache.key = ""; renderDesigns(); inputChanged(); };
     const bl = card.querySelector("[data-bleed]"); if (bl) bl.onchange = () => { d.use_bleed = bl.checked; inputChanged(); };
     card.querySelectorAll("tr[data-k]").forEach(tr => {
       const g = d.die.groups.find(x => x.key === tr.dataset.k);
       tr.onmouseenter = () => { state.hl = { i, key: g.key }; scheduleRender(); };
       tr.onmouseleave = () => { state.hl = null; scheduleRender(); };
+      const dl = tr.querySelector("[data-del]"); if (dl) dl.onclick = e => { e.stopPropagation(); g.role = "ignore"; g.removed = true; g.locked = true; state.hl = null; d.foldKey = ""; snapCache.key = ""; renderDesigns(); inputChanged(); toast(t("line_removed")); };
       tr.querySelector("[data-role]").onchange = e => { g.role = e.target.value; g.locked = true; snapCache.key = ""; renderDesigns(); inputChanged(); };
       const ch = tr.querySelector("[data-sug]"); if (ch) ch.onclick = () => { g.role = ch.dataset.sug; g.locked = true; snapCache.key = ""; renderDesigns(); inputChanged(); };
     });
@@ -601,7 +604,7 @@ function defsFor(i, des, layout) {
   if (layout && layout.outlines[i]) s += `<path d="${layout.outlines[i]}" fill="${col}" fill-opacity=".09" stroke="none"/>`;
   for (const role of ["ignore", "bleed", "perf", "crease", "groove", "cut"]) {
     if (role === "ignore" && state.tab === "sheet") continue;
-    des.die.groups.filter(g => g.role === role).forEach(g => {
+    des.die.groups.filter(g => g.role === role && !g.removed).forEach(g => {
       const st = ROLE_STYLE[role], on = hl === g.key, dim = hl && !on;
       const c = on ? "#f59f00" : st[0], w = on ? 3.4 : st[2];
       s += `<path d="${g.d}" fill="none" stroke="${c}" stroke-width="${w}" ${st[1] ? `stroke-dasharray="${st[1]}"` : ""} ${dim ? 'opacity=".18"' : ""} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;

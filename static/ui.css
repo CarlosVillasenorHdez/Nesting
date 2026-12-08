@@ -37,10 +37,10 @@ header .lang button.on{background:#2b3445;color:#fff}
 
 /* ---------- controls ---------- */
 .btn,.ib,.dsel button,.seg button,.tabs button{transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
-.btn,.ib,.tg{height:var(--h);min-height:var(--h);padding:0 12px;border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:var(--r-sm);font-weight:500;font-size:13px;box-shadow:var(--sh1);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;line-height:1}
+.btn,.ib,.tg{min-height:var(--h);padding:5px 12px;border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:var(--r-sm);font-weight:500;font-size:13px;box-shadow:var(--sh1);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;line-height:1}
 .btn:hover,.ib:hover,.tg:hover{background:var(--hover);border-color:#b9c1cd}
 .btn:active,.ib:active{background:var(--press)}
-.btn.sm{height:28px;min-height:28px;padding:0 10px;font-size:12.5px}
+.btn.sm{min-height:28px;padding:3px 10px;font-size:12.5px}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(31,79,207,.35)}
 .btn.pri:hover{background:var(--accent-h);border-color:var(--accent-h)}
 .btn[disabled],.btn.dis,.ib[disabled]{opacity:.45;pointer-events:none;box-shadow:none}
@@ -226,3 +226,13 @@ kbd{border-radius:4px}
 .hlogo i{position:relative}.hlogo i:after{content:"";position:absolute;inset:6px;border:1.8px solid #fff;border-radius:2px}
 .mh h3{white-space:nowrap}
 .h3info{top:calc(var(--h3top-h,32px) + 18px)}
+
+.ib{height:var(--h)}.tg{height:30px}.tb .ex .btn{height:30px}
+#mXp .btn{text-align:left;justify-content:flex-start;line-height:1.4}
+#mXp .btn b{display:block;margin-bottom:2px}
+
+.cnc-view canvas{touch-action:none}
+.cnc-view #cn3d{position:absolute;inset:0}
+.cnc-hint{position:absolute;left:10px;bottom:8px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 9px;pointer-events:none}
+.cnc-bar .zgrp{display:inline-flex}.cnc-bar .zgrp .ib{height:30px;min-height:30px;border-radius:0;margin-left:-1px;box-shadow:none;padding:0 10px}
+.cnc-bar .zgrp .ib:first-child{border-radius:var(--r-sm) 0 0 var(--r-sm);margin-left:0}.cnc-bar .zgrp .ib:last-child{border-radius:0 var(--r-sm) var(--r-sm) 0}
