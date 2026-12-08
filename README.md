@@ -399,3 +399,6 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - El plano PDF incluye una hoja «Ficha técnica del suaje» con los campos de la etiqueta del suajero (corte, doblez, medio corte, glue flap, perforado A/B/C, precorte, calibre, madera, pinza, sacabocados) y los metros de regla por tipo y diseño.
 - Se edita en el diálogo del plano (se puede omitir); corte, doblez y madera se recuerdan entre trabajos.
 - Los metros son longitud de trazo del dibujo (no incluyen muescas ni puentes).
+
+## v0.10.13 — Valores por defecto de la prensa Eticom
+- Pliego 750 × 530 mm (preset «750 × 530 (Eticom)»), pinza 10, cola 10, izquierda 5, derecha 5. Quien ya tenga valores guardados en su navegador conserva los suyos.
