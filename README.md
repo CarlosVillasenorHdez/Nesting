@@ -329,3 +329,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - **Modo fabricante**: "Cargar un G-code para revisarlo…" abre cualquier .nc/.gcode ajeno y lo lint-ea contra la mesa y perfil de la máquina (husillo apagado, avance sin definir, rápidos dentro del material, profundidad, S máx.).
 - Aviso: sin probar en máquina real. Hacer siempre corrida en vacío y pruebas en desecho.
 - Tests: `tests/cam_test.py`, `tests/ui_cam_test.py`.
+
+## v0.10.1 — Paquete para el fabricante (.nestbox)
+- En *CNC*: sección "Paquete para el fabricante" (nombre del trabajo, de/contacto, material y notas) → **Guardar paquete (.nestbox)**.
+- El paquete es un trabajo **neutro y autocontenido** (geometría ya en coordenadas de hoja + perfil sugerido + huella SHA-256). No necesita el suaje ni el nesting.
+- El fabricante abre el `.nestbox` en su NestBox (botón CNC → "Abrir paquete o G-code…"), ve las notas, el recorrido se procesa con **su propio perfil de máquina** (`POST /api/cam/job`) y puede aplicar el perfil sugerido. La huella permite confirmar que ambos ven la misma geometría.
+- Tests: `tests/ui_pack_test.py`.

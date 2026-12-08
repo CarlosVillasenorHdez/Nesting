@@ -972,6 +972,28 @@ def _safe(name):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name)[:60] or "layout"
 
 
+@app.get("/api/layouts/{lid}/camjob")
+def layout_camjob(lid: str):
+    from .cam import job_from_layout
+    L = LAYOUTS.get(lid)
+    if L is None: raise HTTPException(404, "Layout not found. Calculate the nesting again.")
+    return job_from_layout(L)
+
+
+@app.post("/api/cam/job")
+def cam_job(req: dict):
+    """Manufacturer side: process a neutral job (from a NestBox package) with the manufacturer's own machine profile."""
+    from .cam import build_job
+    try:
+        prof = CamProfile(**(req.get("profile") or {}))
+        job = req.get("job") or {}
+        if not job.get("parts"): raise ValueError("el paquete no trae piezas")
+        if sum(len(p.get("cuts", [])) + len(p.get("opens", [])) for p in job["parts"]) > 5000: raise ValueError("demasiados contornos")
+        return build_job(job, prof)
+    except HTTPException: raise
+    except Exception as e: raise HTTPException(400, f"No se pudo procesar el paquete: {e}")
+
+
 @app.post("/api/layouts/{lid}/cam")
 def layout_cam(lid: str, prof: CamProfile):
     """Toolpaths + G-code (GRBL) for the layout with the machine profile given (router or laser), plus verification checks."""
@@ -1239,7 +1261,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.0"
+APP_VERSION = "0.10.1"
 
 
 @app.get("/api/health")

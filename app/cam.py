@@ -123,8 +123,29 @@ def _fmt(v):
     return "0" if s in ("-0", "") else s
 
 
+def job_from_layout(L) -> dict:
+    """Neutral, self-contained cutting job: sheet size + every part's paths in sheet coordinates (mm). It no longer
+    needs the dieline or the layout, so it can be saved, sent to a manufacturer and re-processed with their machine profile."""
+    names = " + ".join(d.name for d in L.designs)[:60]
+    parts = [{"label": p["label"], **{k: [np.round(np.asarray(q), 3).tolist() for q in p[k]] for k in ("cuts", "opens", "scores", "perfs")}} for p in _paths(L)]
+    return {"name": names, "sheet": {"w": float(L.spec.width), "h": float(L.spec.height)}, "parts": parts}
+
+
+def _norm_job(job: dict) -> dict:
+    parts = []
+    for p in job.get("parts", []):
+        parts.append({"label": str(p.get("label", ""))[:20], **{k: [np.asarray(q, float) for q in p.get(k, []) if len(q) >= 2] for k in ("cuts", "opens", "scores", "perfs")}})
+    sh = job.get("sheet", {})
+    return {"name": str(job.get("name", "job"))[:60], "w": float(sh.get("w", 0)), "h": float(sh.get("h", 0)), "parts": parts}
+
+
 def build(L, prof: CamProfile) -> dict:
-    parts = _paths(L)
+    return build_job(job_from_layout(L), prof)
+
+
+def build_job(job: dict, prof: CamProfile) -> dict:
+    J = _norm_job(job)
+    parts = J["parts"]
     checks, lines = [], []
     r = prof.tool_dia / 2 if prof.machine == "router" else prof.kerf / 2
     outer_polys, tool_outer, tool_holes, opens = [], [], [], []
@@ -178,9 +199,9 @@ def build(L, prof: CamProfile) -> dict:
         nonlocal cur, rap_len
         rap_len += float(np.hypot(x - cur[0], y - cur[1])); G(f"G0 X{_fmt(x)} Y{_fmt(y)}"); cur = np.array([x, y]); track((x, y))
 
-    title = " + ".join(d.name for d in L.designs)[:60]
+    title = J["name"]
     G(f"(NestBox CAM - {prof.machine} - {''.join(ch if ord(ch) < 128 and ch not in '()' else ' ' for ch in title)})")
-    G(f"(Stock {L.spec.width:g}x{L.spec.height:g} mm, {len(L.placements)} parts; origin = lower-left corner of the stock; units mm)")
+    G(f"(Stock {J['w']:g}x{J['h']:g} mm, {len(parts)} parts; origin = lower-left corner of the stock; units mm)")
     G("G21 G90 G17 G94")
 
     if prof.machine == "router":
@@ -293,7 +314,7 @@ def build(L, prof: CamProfile) -> dict:
     bx0, by0, bx1, by1 = (min(allx), min(ally), max(allx), max(ally)) if xs else (0, 0, 0, 0)
     over = max(-bx0, -by0, bx1 - prof.bed_w, by1 - prof.bed_h, 0)
     chk("bed", "fail" if over > 0.01 else "ok", "Área de trabajo", f"El recorrido ocupa {bx1 - bx0:.1f} × {by1 - by0:.1f} mm; la máquina admite {prof.bed_w:g} × {prof.bed_h:g} mm." + (f" Se sale {over:.1f} mm de la mesa." if over > 0.01 else ""))
-    stock_out = max(-bx0, -by0, bx1 - L.spec.width, by1 - L.spec.height, 0)
+    stock_out = max(-bx0, -by0, bx1 - J['w'], by1 - J['h'], 0)
     chk("stock", "warn" if stock_out > 0.01 else "ok", "Recorrido dentro del material", "El recorrido de la herramienta sale del material por {:.1f} mm (las piezas están muy cerca del borde).".format(stock_out) if stock_out > 0.01 else "Todo el recorrido queda dentro del material.")
     if prof.machine == "router":
         worst = 1e9; wp = None
