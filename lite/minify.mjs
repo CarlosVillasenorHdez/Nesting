@@ -4,8 +4,9 @@
 import { minify } from "terser";
 import { readFile, writeFile } from "fs/promises";
 import path from "path";
+import { fileURLToPath } from "url";
 
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = path.join(ROOT, "static_lite");
 const ORDER = ["config.js", "help.js", "app.js", "parts.js", "studio.js", "ux.js", "bleed.js", "sets.js",
   "grainsel.js", "layoutfit.js", "session.js", "caliper.js", "exportpdf.js", "preview.js", "manual.js", "lite.js"];
