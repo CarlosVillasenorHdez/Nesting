@@ -3,13 +3,13 @@
    layout, so the exports, the verification and the die-maker drawing use the manual arrangement. */
 const MN = { on: false, hist: [], flags: null, L: null, seq: 0, raw: {}, drag: null, t: 0, tc: 0 };
 Object.assign(I18N.es, {
-  mn_btn: "✋ Acomodar a mano", mn_exit: "✔ Terminar acomodo", mn_hint: "Arrastra una caja para moverla · flechas = 1 mm (Shift 10, Alt 0.1) · R gira 90° · D copia · Supr quita · Ctrl+Z deshace",
+  mn_btn: "Acomodar a mano", mn_exit: "Terminar acomodo", mn_hint: "Arrastra una caja para moverla · flechas = 1 mm (Shift 10, Alt 0.1) · R gira 90° · D copia · Supr quita · Ctrl+Z deshace",
   mn_undo: "Deshacer", mn_rot: "Girar 90°", mn_dup: "Copiar", mn_del: "Quitar", mn_ok: "✔ Sin colisiones", mn_busy: "revisando…",
   mn_col: "colisión(es)", mn_out: "fuera del área útil", mn_tight: "con separación menor a la mínima", mn_blk: "en zona bloqueada",
   mn_off_plan: "El acomodo manual no está disponible en el plan de varios pliegos; cálculo por pliego individual sí.", mn_none: "Primero calcula el nesting.", mn_snap: "Imán", mn_nosel: "", mn_add: "Añadir caja:",
 });
 Object.assign(I18N.en, {
-  mn_btn: "✋ Arrange by hand", mn_exit: "✔ Finish arranging", mn_hint: "Drag a carton to move it · arrows = 1 mm (Shift 10, Alt 0.1) · R rotates 90° · D copies · Del removes · Ctrl+Z undoes",
+  mn_btn: "Arrange by hand", mn_exit: "Finish arranging", mn_hint: "Drag a carton to move it · arrows = 1 mm (Shift 10, Alt 0.1) · R rotates 90° · D copies · Del removes · Ctrl+Z undoes",
   mn_undo: "Undo", mn_rot: "Rotate 90°", mn_dup: "Copy", mn_del: "Remove", mn_ok: "✔ No collisions", mn_busy: "checking…",
   mn_col: "collision(s)", mn_out: "outside the usable area", mn_tight: "closer than the minimum spacing", mn_blk: "in a blocked zone",
   mn_off_plan: "Manual arrangement is not available in the multi-sheet plan; single-sheet results are.", mn_none: "Calculate the nesting first.", mn_snap: "Snap", mn_add: "Add carton:",
@@ -146,7 +146,7 @@ Object.assign(I18N.en, {
     const bad = [];
     if (f.n_overlap) bad.push(`${f.n_overlap} ${t("mn_col")}`); if (f.n_outside) bad.push(`${f.n_outside} ${t("mn_out")}`);
     if (f.n_tight) bad.push(`${f.n_tight} ${t("mn_tight")}`); if (f.n_blocked) bad.push(`${f.n_blocked} ${t("mn_blk")}`);
-    return bad.length ? `<b style="color:#d92d20">⛔ ${bad.join(" · ")}</b>` : `<b style="color:#079455">${t("mn_ok")}</b>` + (f.min_gap != null ? ` <span style="color:#667085">min ${f.min_gap.toFixed(2)} mm</span>` : "");
+    return bad.length ? `<b style="color:#d92d20">✕ ${bad.join(" · ")}</b>` : `<b style="color:#079455">${t("mn_ok")}</b>` + (f.min_gap != null ? ` <span style="color:#667085">min ${f.min_gap.toFixed(2)} mm</span>` : "");
   }
   function paint() {
     const ok = !!L() && state.tab === "sheet" && state.mode === "carton";
@@ -156,7 +156,7 @@ Object.assign(I18N.en, {
     if (foc) { const st = bar.querySelector("#mnSt"); if (st) st.innerHTML = statusText(); return; }
     const b = p && p.bbox;
     bar.innerHTML = `<button class="btn sm pri" data-a="exit">${t("mn_exit")}</button><button class="btn sm" data-a="undo" ${MN.hist.length ? "" : "disabled"}>↶ ${t("mn_undo")}</button>
-      <button class="btn sm" data-a="rot" ${p ? "" : "disabled"}>⟳ ${t("mn_rot")}</button><button class="btn sm" data-a="dup" ${p ? "" : "disabled"}>⎘ ${t("mn_dup")}</button><button class="btn sm" data-a="del" ${p ? "" : "disabled"}>🗑 ${t("mn_del")}</button>
+      <button class="btn sm" data-a="rot" ${p ? "" : "disabled"}>${t("mn_rot")}</button><button class="btn sm" data-a="dup" ${p ? "" : "disabled"}>${t("mn_dup")}</button><button class="btn sm" data-a="del" ${p ? "" : "disabled"}>🗑 ${t("mn_del")}</button>
       ${L().sepIdx === undefined && state.designs.length ? `<span style="color:#667085">${t("mn_add")}</span>` + state.designs.map((d, i) => `<button class="btn sm" data-add="${i}"><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]}</button>`).join("") : ""}
       <label class="chk" style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="mnSnap" ${SNAP.on ? "checked" : ""}>${t("mn_snap")}</label>
       ${p ? `<span>X <input type="number" id="mnX" step="0.5" value="${b[0].toFixed(1)}" style="width:68px"> Y <input type="number" id="mnY" step="0.5" value="${b[1].toFixed(1)}" style="width:68px"> ${p.rot.toFixed(0)}°</span>` : ""}

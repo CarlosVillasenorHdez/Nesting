@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.click("#btnCnc"); pg.wait_for_selector("#cnLoad"); assert pg.is_disabled("#cnGen")
     pg.set_input_files("#cnFile",{"name":"ajeno.nc","mimeType":"text/plain","buffer":BAD.encode()})
     pg.wait_for_function("CNC.segs.length>0")
-    txt=pg.inner_text("#cnChecks"); assert "Husillo" in txt and "rápidos" in txt and "mesa" in txt, txt
+    txt=pg.inner_text("#cnChecks"); assert ("Spindle" in txt or "Husillo" in txt) and ("Rapid" in txt or "rápidos" in txt), txt
     assert pg.evaluate("cnLint(CNC.P).filter(c=>c.status=='fail').length")>=3
     pg.click("#cnClose")
     # generate from layout

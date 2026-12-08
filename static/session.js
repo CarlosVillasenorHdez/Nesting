@@ -73,14 +73,14 @@
 
   /* ---------- self-healing ---------- */
   let healing = null;
-  function heal() {
+  function heal(force) {
     if (healing) return healing;
     healing = (async () => {
       const map = {};
       for (const d of (state.designs || [])) {
         if (!d.die || !d.die.id || d.shape || map[d.die.id]) continue;
         const id = d.die.id;
-        try { await jget("/api/dielines/" + id); continue; } catch (e) { /* lost: rebuild below */ }
+        if (!force) { try { await jget("/api/dielines/" + id); continue; } catch (e) { /* lost: rebuild below */ } }
         const sn = await restoreSnap(id);
         if (sn) { keepRoles(sn, rolesOf(d.die)); sn.unit_guess = false; d.die = sn; d.fold = null; d.foldKey = ""; map[id] = id; continue; }
         const f = files()[id] || await IDB.get(id); if (!f) continue;
@@ -118,10 +118,18 @@
       return _fetch(input.split(r[0]).join(r[1]), Object.assign({}, init || {}, body === undefined ? {} : { body }));
     }
     if (!/Dieline not found/i.test(txt)) return res;
-    const map = await heal(), ids = Object.keys(map); if (!ids.length) return res;
-    let url = input, body = init && init.body;
-    ids.forEach(k => { url = url.split(k).join(map[k]); if (typeof body === "string") body = body.split(k).join(map[k]); });
-    return _fetch(url, Object.assign({}, init || {}, body === undefined ? {} : { body }));
+    /* Another request may have restored the dieline a moment ago, or the host may serve us from an instance that does not have it
+       yet (serverless): restore + replay, up to three times, before giving up. */
+    let url = input, body = init && init.body, map = await heal(), r2;
+    for (let k = 0; k < 3; k++) {
+      Object.keys(map).forEach(id => { if (map[id] !== id) { url = url.split(id).join(map[id]); if (typeof body === "string") body = body.split(id).join(map[id]); } });
+      r2 = await _fetch(url, Object.assign({}, init || {}, body === undefined ? {} : { body }));
+      if (r2.status !== 404) return r2;
+      let t2 = ""; try { t2 = await r2.clone().text(); } catch (e) { /* ignore */ }
+      if (!/Dieline not found/i.test(t2)) return r2;
+      map = await heal(true); if (!Object.keys(map).length) return r2;
+    }
+    return r2;
   };
   /* What is drawn must be what the server nested. If a drawn dieline does not match the server's geometry (stale units,
      another tab changed it, restored copy…), reload it from the server before the layout is painted. */

@@ -40,7 +40,7 @@ const _afterResults2 = afterResults;
 afterResults = function (box) {
   _afterResults2(box);
   const kp = box.querySelector(".kpis"); if (!state.layout || !kp || state.mode !== "carton" || state.designs.length < 2) return;
-  kp.insertAdjacentHTML("beforeend", `<button class="kpi vchip st-wait" id="jpChip" title="${esc(t("jp_sub"))}"><small>${esc(t("jp_btn"))}</small><b>⚖ ${state.designs.length}</b></button>`);
+  kp.insertAdjacentHTML("beforeend", `<button class="kpi vchip st-wait" id="jpChip" title="${esc(t("jp_sub"))}"><small>${esc(t("jp_btn"))}</small><b>${state.designs.length}</b></button>`);
   $("jpChip").onclick = openJob;
 };
 function openJob() {

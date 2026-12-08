@@ -138,7 +138,7 @@ renderDesigner = function (keep) {
     $("dPdf").onclick = downloadPdf;
   }
   if (!$("dCmp") && $("dSend")) {
-    $("dSend").insertAdjacentHTML("beforebegin", `<button class="btn" id="dCmp" style="width:100%;margin-top:6px">📐 ${esc(t("cmp"))}</button>`);
+    $("dSend").insertAdjacentHTML("beforebegin", `<button class="btn" id="dCmp" style="width:100%;margin-top:6px">${esc(t("cmp"))}</button>`);
     $("dCmp").onclick = openCompare;
   }
 };

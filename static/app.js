@@ -405,7 +405,7 @@ function renderDesigns() {
         <td><div class="glabel"><span class="sw" style="background:${esc(g.color || "#999")}"></span>${esc(g.label)}</div>
         <div class="gmeta">${g.count} ${t("paths")} · ${fmt(g.length_mm)} mm${g.dashed ? " · ┄" : ""}</div>
         ${g.kind && g.kind !== "mixed" ? `<div class="gmeta" title="${esc(t("k_" + g.kind))}">${esc(t("k_" + g.kind))}</div>` : (g.kind === "mixed" ? `<div class="gmeta" style="color:var(--warn)">${esc(t("k_mixed"))}</div>` : "")}
-        ${showSug ? `<span class="chip" data-sug="${sug}">💡 ${esc(t("sug"))}: ${esc(t("r_" + sug))}</span>` : ""}</td>
+        ${showSug ? `<span class="chip" data-sug="${sug}">${esc(t("sug"))}: ${esc(t("r_" + sug))}</span>` : ""}</td>
         <td style="width:92px"><select data-role>${["cut", "crease", "perf", "bleed", "groove", "ignore"].map(r => `<option value="${r}" ${g.role === r ? "selected" : ""}>${esc(t("r_" + r))}</option>`).join("")}</select></td></tr>`;
     }).join("");
     const sz = dieBBox(d, ["cut"]);
@@ -568,7 +568,7 @@ function renderInfo() {
     <table>${row(t("e_l"), fmt(b[0] - s.ux0) + " mm")}${row(t("e_r"), fmt(s.ux1 - b[2]) + " mm")}${row(t("e_b"), fmt(b[1] - s.uy0) + " mm")}${row(t("e_t"), fmt(s.uy1 - b[3]) + " mm")}</table>
     <div class="sub">${esc(t("nearest"))}</div>
     <table>${p.nn.length ? p.nn.slice(0, 5).map(n => row(cartonLabel(n.j), n.d.toFixed(2) + " mm")).join("") : `<tr><td colspan=2 style="color:var(--muted)">${esc(t("nn_none"))}</td></tr>`}</table>
-    <button class="btn sm" id="zoomSel" style="margin-top:8px">🔍 ${esc(t("zoom_to"))}</button>`;
+    <button class="btn sm" id="zoomSel" style="margin-top:8px">${esc(t("zoom_to"))}</button>`;
   e.style.display = "block"; $("zoomSel").onclick = () => zoomToBox(b);
 }
 

@@ -50,6 +50,7 @@ class CamProfile(BaseModel):
     perf_dash: float = Field(3.0, gt=0.2, le=50)
     perf_gap: float = Field(2.0, gt=0.2, le=50)
     use_crease: bool = True
+    lang: Literal["es", "en"] = "es"
 
 
 def _paths(L):
@@ -307,15 +308,24 @@ def build_job(job: dict, prof: CamProfile) -> dict:
         G("M5"); G("G0 X0 Y0"); G("M2")
 
     # ---------------- checks
+    EN = prof.lang == "en"
+
+    def L(es, en):
+        return en if EN else es
+
     def chk(i, st, title, detail):
         checks.append({"id": i, "status": st, "title": title, "detail": detail})
 
     allx = xs + [0.0]; ally = ys + [0.0]
     bx0, by0, bx1, by1 = (min(allx), min(ally), max(allx), max(ally)) if xs else (0, 0, 0, 0)
     over = max(-bx0, -by0, bx1 - prof.bed_w, by1 - prof.bed_h, 0)
-    chk("bed", "fail" if over > 0.01 else "ok", "Área de trabajo", f"El recorrido ocupa {bx1 - bx0:.1f} × {by1 - by0:.1f} mm; la máquina admite {prof.bed_w:g} × {prof.bed_h:g} mm." + (f" Se sale {over:.1f} mm de la mesa." if over > 0.01 else ""))
+    chk("bed", "fail" if over > 0.01 else "ok", L("Área de trabajo", "Work area"),
+        L(f"El recorrido ocupa {bx1 - bx0:.1f} × {by1 - by0:.1f} mm; la máquina admite {prof.bed_w:g} × {prof.bed_h:g} mm.", f"The toolpath spans {bx1 - bx0:.1f} × {by1 - by0:.1f} mm; the machine bed is {prof.bed_w:g} × {prof.bed_h:g} mm.")
+        + ((L(f" Se sale {over:.1f} mm de la mesa.", f" It exceeds the bed by {over:.1f} mm.")) if over > 0.01 else ""))
     stock_out = max(-bx0, -by0, bx1 - J['w'], by1 - J['h'], 0)
-    chk("stock", "warn" if stock_out > 0.01 else "ok", "Recorrido dentro del material", "El recorrido de la herramienta sale del material por {:.1f} mm (las piezas están muy cerca del borde).".format(stock_out) if stock_out > 0.01 else "Todo el recorrido queda dentro del material.")
+    chk("stock", "warn" if stock_out > 0.01 else "ok", L("Recorrido dentro del material", "Toolpath inside the stock"),
+        L(f"El recorrido de la herramienta sale del material por {stock_out:.1f} mm (las piezas están muy cerca del borde).", f"The tool path leaves the stock by {stock_out:.1f} mm (parts are very close to the edge).") if stock_out > 0.01 else L("Todo el recorrido queda dentro del material.", "The whole toolpath stays inside the stock."))
+    T_GAP = L("Separación entre piezas", "Spacing between parts")
     if prof.machine == "router":
         worst = 1e9; wp = None
         for a in range(len(outer_polys)):
@@ -324,24 +334,40 @@ def build_job(job: dict, prof: CamProfile) -> dict:
                 if d < worst:
                     worst, wp = d, (outer_polys[a][0], outer_polys[b][0])
         if wp is None:
-            chk("gap", "ok", "Separación entre piezas", "Una sola pieza.")
+            chk("gap", "ok", T_GAP, L("Una sola pieza.", "A single part."))
         elif worst < prof.tool_dia - 1e-6:
-            chk("gap", "fail", "Separación entre piezas", f"{wp[0]} y {wp[1]} están a {worst:.2f} mm; la fresa de Ø{prof.tool_dia:g} mm necesita al menos esa distancia entre piezas o cortará la vecina.")
+            chk("gap", "fail", T_GAP, L(f"{wp[0]} y {wp[1]} están a {worst:.2f} mm; la fresa de Ø{prof.tool_dia:g} mm necesita al menos esa distancia entre piezas o cortará la vecina.", f"{wp[0]} and {wp[1]} are {worst:.2f} mm apart; a Ø{prof.tool_dia:g} mm bit needs at least that between parts or it will cut the neighbour."))
         else:
-            chk("gap", "ok", "Separación entre piezas", f"La menor separación es {worst:.2f} mm (fresa Ø{prof.tool_dia:g} mm).")
-        chk("holes", "fail" if bad_holes else "ok", "Huecos que la fresa puede cortar", ("; ".join(f"{a}: hueco ≈ Ø{d} mm" for a, d in bad_holes[:5]) + f" no cabe la fresa Ø{prof.tool_dia:g} mm.") if bad_holes else "Todos los huecos admiten la fresa.")
-        chk("corners", "warn" if corner_loss > 0.5 else "ok", "Esquinas interiores", f"Las esquinas interiores quedarán redondeadas (radio {r:g} mm); se pierden ≈{corner_loss:.1f} mm² en los huecos." if corner_loss > 0.5 else "Sin pérdida apreciable en esquinas interiores.")
-        chk("tabs", "warn" if short_tabs else ("ok" if prof.tabs else "warn"), "Puentes de sujeción", (f"{n_tabs} puentes de {prof.tab_w:g} × {prof.tab_h:g} mm." if prof.tabs and not short_tabs else ("Contornos muy cortos para llevar puentes; la pieza puede moverse al terminar el corte." if prof.tabs else "Sin puentes: la pieza queda suelta al terminar; sujétala con cinta/vacío o actívalos.")))
-        chk("passes", "warn" if prof.pass_depth > prof.tool_dia else "ok", "Profundidad por pasada", f"{prof.pass_depth:g} mm por pasada ({len(depths)} pasadas hasta {prof.depth_total:g} mm)." + (" Es mayor que el diámetro de la fresa: exigente; baja la pasada o el avance." if prof.pass_depth > prof.tool_dia else ""))
+            chk("gap", "ok", T_GAP, L(f"La menor separación es {worst:.2f} mm (fresa Ø{prof.tool_dia:g} mm).", f"Smallest spacing is {worst:.2f} mm (Ø{prof.tool_dia:g} mm bit)."))
+        chk("holes", "fail" if bad_holes else "ok", L("Huecos que la fresa puede cortar", "Holes the bit can cut"),
+            (L("; ".join(f"{a}: hueco ≈ Ø{d} mm" for a, d in bad_holes[:5]) + f" no cabe la fresa Ø{prof.tool_dia:g} mm.", "; ".join(f"{a}: hole ≈ Ø{d} mm" for a, d in bad_holes[:5]) + f" is too small for the Ø{prof.tool_dia:g} mm bit.")) if bad_holes else L("Todos los huecos admiten la fresa.", "All holes admit the bit."))
+        chk("corners", "warn" if corner_loss > 0.5 else "ok", L("Esquinas interiores", "Inside corners"),
+            L(f"Las esquinas interiores quedarán redondeadas (radio {r:g} mm); se pierden ≈{corner_loss:.1f} mm² en los huecos.", f"Inside corners will be rounded (radius {r:g} mm); ≈{corner_loss:.1f} mm² is lost in the holes.") if corner_loss > 0.5 else L("Sin pérdida apreciable en esquinas interiores.", "No appreciable loss in inside corners."))
+        if prof.tabs and not short_tabs:
+            td = L(f"{n_tabs} puentes de {prof.tab_w:g} × {prof.tab_h:g} mm.", f"{n_tabs} tabs of {prof.tab_w:g} × {prof.tab_h:g} mm.")
+        elif prof.tabs:
+            td = L("Contornos muy cortos para llevar puentes; la pieza puede moverse al terminar el corte.", "Contours too short to carry tabs; the part may shift when the cut finishes.")
+        else:
+            td = L("Sin puentes: la pieza queda suelta al terminar; sujétala con cinta/vacío o actívalos.", "No tabs: the part comes loose at the end; hold it with tape/vacuum or enable them.")
+        chk("tabs", "warn" if short_tabs else ("ok" if prof.tabs else "warn"), L("Puentes de sujeción", "Holding tabs"), td)
+        chk("passes", "warn" if prof.pass_depth > prof.tool_dia else "ok", L("Profundidad por pasada", "Depth per pass"),
+            L(f"{prof.pass_depth:g} mm por pasada ({len(depths)} pasadas hasta {prof.depth_total:g} mm).", f"{prof.pass_depth:g} mm per pass ({len(depths)} passes down to {prof.depth_total:g} mm).")
+            + (L(" Es mayor que el diámetro de la fresa: exigente; baja la pasada o el avance.", " It is larger than the bit diameter: demanding; lower the pass depth or the feed.") if prof.pass_depth > prof.tool_dia else ""))
     else:
         worst = 1e9
         for a in range(len(outer_polys)):
             for b in range(a + 1, len(outer_polys)):
                 worst = min(worst, outer_polys[a][1].distance(outer_polys[b][1]))
-        chk("gap", "warn" if worst < max(2 * prof.kerf, 0.5) else "ok", "Separación entre piezas", "La separación mínima es de {:.2f} mm; con el ancho de corte del láser puede quemar la pieza vecina.".format(worst) if worst < max(2 * prof.kerf, 0.5) else ("Separación suficiente." if worst < 1e8 else "Una sola pieza."))
-        chk("laser", "ok", "Parámetros del láser", f"Corte {prof.cut_power:g} % a {prof.cut_speed:g} mm/min × {prof.cut_passes} pasada(s); marcado {prof.score_power:g} % a {prof.score_speed:g} mm/min. Haz una prueba de potencia/velocidad en material de desecho.")
-    chk("open", "warn" if opens else "ok", "Contornos de corte cerrados", f"{len(opens)} línea(s) de corte abiertas: se cortan sin compensar la herramienta." if opens else "Todos los contornos de corte están cerrados.")
-    chk("empty", "fail" if not out_has_motion(out) else "ok", "Hay recorrido", "No se generó ningún recorrido: revisa que el diseño tenga líneas de corte." if not out_has_motion(out) else f"{len(out)} líneas de G-code.")
+        tight = worst < max(2 * prof.kerf, 0.5)
+        chk("gap", "warn" if tight else "ok", T_GAP,
+            L(f"La separación mínima es de {worst:.2f} mm; con el ancho de corte del láser puede quemar la pieza vecina.", f"Minimum spacing is {worst:.2f} mm; with the laser kerf it may burn the neighbouring part.") if tight else (L("Separación suficiente.", "Enough spacing.") if worst < 1e8 else L("Una sola pieza.", "A single part.")))
+        chk("laser", "ok", L("Parámetros del láser", "Laser settings"),
+            L(f"Corte {prof.cut_power:g} % a {prof.cut_speed:g} mm/min × {prof.cut_passes} pasada(s); marcado {prof.score_power:g} % a {prof.score_speed:g} mm/min. Haz una prueba de potencia/velocidad en material de desecho.",
+              f"Cut {prof.cut_power:g} % at {prof.cut_speed:g} mm/min × {prof.cut_passes} pass(es); score {prof.score_power:g} % at {prof.score_speed:g} mm/min. Run a power/speed test on scrap material."))
+    chk("open", "warn" if opens else "ok", L("Contornos de corte cerrados", "Closed cutting contours"),
+        L(f"{len(opens)} línea(s) de corte abiertas: se cortan sin compensar la herramienta.", f"{len(opens)} open cut line(s): they are cut without tool compensation.") if opens else L("Todos los contornos de corte están cerrados.", "All cutting contours are closed."))
+    chk("empty", "fail" if not out_has_motion(out) else "ok", L("Hay recorrido", "Toolpath present"),
+        L("No se generó ningún recorrido: revisa que el diseño tenga líneas de corte.", "No toolpath was generated: check that the design has cut lines.") if not out_has_motion(out) else L(f"{len(out)} líneas de G-code.", f"{len(out)} G-code lines."))
 
     feeds_time = feed_time + rap_len / prof.rapid
     stats = {"minutes": round(feeds_time * 1.1, 1), "cut_mm": round(cut_len, 1), "score_mm": round(score_len, 1), "rapid_mm": round(rap_len, 1), "parts": len(parts),

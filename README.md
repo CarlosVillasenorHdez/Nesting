@@ -335,3 +335,9 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 - El paquete es un trabajo **neutro y autocontenido** (geometría ya en coordenadas de hoja + perfil sugerido + huella SHA-256). No necesita el suaje ni el nesting.
 - El fabricante abre el `.nestbox` en su NestBox (botón CNC → "Abrir paquete o G-code…"), ve las notas, el recorrido se procesa con **su propio perfil de máquina** (`POST /api/cam/job`) y puede aplicar el perfil sugerido. La huella permite confirmar que ambos ven la misma geometría.
 - Tests: `tests/ui_pack_test.py`.
+
+## v0.10.2 — Capa de interfaz unificada + corrección del aviso "Dieline not found"
+- `static/ui.css` (se carga al final): un solo sistema de diseño — tokens de color/espaciado/radios, controles (botones, campos, selectores, segmentados, toggles), tarjetas, tablas, modales, barra de herramientas, KPIs, estados (ok/aviso/fallo). Sobrio y de baja saturación; sin emojis decorativos (íconos de línea en el inicio).
+- Ventana **CNC** rediseñada como estación de trabajo: panel de parámetros por secciones, simulador al centro, KPIs (tiempo, corte, marcado, líneas, estado) y lista de verificaciones ordenada por gravedad. Mensajes de verificación en español e inglés según el idioma activo.
+- Panel de información 3D ya no se encima con la barra superior cuando ésta se parte en varias filas.
+- Aviso "Dieline not found": si varias solicitudes se cruzaban durante la recuperación (o el host respondía desde otra instancia sin el suaje), la segunda mostraba el error aunque el suaje ya se había restaurado. Ahora se reintenta hasta 3 veces restaurando de nuevo (`tests/ui_heal_parallel_test.py`).

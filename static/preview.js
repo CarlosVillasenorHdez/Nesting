@@ -1,7 +1,7 @@
 /* Sheet preview before nesting: choose which design(s) to look at (A, B … or all together on the sheet). */
 const PV = { sel: "all" };
-Object.assign(I18N.es, { pv_all: "Todas", pv_lbl: "Ver en el pliego", pv_man: "✋ Acomodar a mano", pv_lbl_sep: "Pliego de la caja" });
-Object.assign(I18N.en, { pv_all: "All", pv_lbl: "Show on sheet", pv_man: "✋ Arrange by hand", pv_lbl_sep: "Sheet of carton" });
+Object.assign(I18N.es, { pv_all: "Todas", pv_lbl: "Ver en el pliego", pv_man: "Acomodar a mano", pv_lbl_sep: "Pliego de la caja" });
+Object.assign(I18N.en, { pv_all: "All", pv_lbl: "Show on sheet", pv_man: "Arrange by hand", pv_lbl_sep: "Sheet of carton" });
 function previewBox() {
   let b = null;
   previewItems().forEach(it => { const q = dieBBox(state.designs[it.i], ["cut", "bleed"]) || dieBBox(state.designs[it.i], null); if (!q) return;

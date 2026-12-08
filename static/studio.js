@@ -13,7 +13,7 @@ Object.assign(I18N.en, {
   mode_design: "Design box",
   d_title: "Box designer", d_template: "Template", d_name: "Name", d_param: "Parameter", d_inner: "L × W × H are the inner dimensions. Board thickness only adds lid depth and fit clearances.",
   d_param_chip: "Parametric — change the numbers", d_edited_chip: "Edited by hand — parameters are locked", d_reset: "Back to parametric (discard edits)",
-  d_save: "💾 Save to catalogue", d_save_new: "Save as new", d_open_cat: "📂 Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "↗ Send to nesting", d_load: "📤 Load a file to edit",
+  d_save: "Save to catalogue", d_save_new: "Save as new", d_open_cat: "Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "Send to nesting", d_load: "Load a file to edit",
   d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
   e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove",
@@ -35,7 +35,7 @@ Object.assign(I18N.es, {
   mode_design: "Diseñar caja",
   d_title: "Diseñador de cajas", d_template: "Plantilla", d_name: "Nombre", d_param: "Parámetro", d_inner: "L × A × H son medidas interiores. El espesor del cartón solo suma profundidad a tapas y holguras de ajuste.",
   d_param_chip: "Paramétrica — cambia los números", d_edited_chip: "Editada a mano — parámetros bloqueados", d_reset: "Volver a paramétrica (descartar ediciones)",
-  d_save: "💾 Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "📂 Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "↗ Enviar a nesting", d_load: "📤 Cargar un archivo para editar",
+  d_save: "Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "Enviar a nesting", d_load: "Cargar un archivo para editar",
   d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
   e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco",
@@ -541,7 +541,7 @@ setTab = function (tab) { if (E.on && tab !== "die") endEdit(); _setTab(tab); EL
 
 /* ------------------------------------------------------------------ home */
 document.body.insertAdjacentHTML("beforeend", `<div id="home" style="display:none"></div>`);
-const TILES = [["design", "🎨", "hm_design"], ["boxes", "📦", "hm_boxes"], ["carton", "🧩", "hm_carton"], ["labels", "🏷️", "hm_labels"], ["parts", "🪚", "hm_parts"], ["stock", "🪵", "hm_stock"]];
+const TILES = [["design", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>', "hm_design"], ["boxes", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>', "hm_boxes"], ["carton", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>', "hm_carton"], ["labels", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>', "hm_labels"], ["parts", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L20 4"/><path d="M4 14l6 6M8 10l6 6M12 6l6 6"/></svg>', "hm_parts"], ["stock", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M3 14h18"/></svg>', "hm_stock"]];
 function renderHome() {
   const h = $("home"); if (!h) return;
   h.innerHTML = `<div class="hwrap"><div class="hlogo"><i></i>NestBox</div><h1>${esc(t("home_h"))}</h1><p>${esc(t("home_sub"))}</p>

@@ -4,7 +4,7 @@
 
 Object.assign(I18N.en, {
   mode_carton: "Cartons", mode_labels: "Labels", mode_parts: "Parts (MDF · acrylic · wood)",
-  s_stock: "Planks / stock", open_stock: "📚 Open plank catalogue", stock_hint: "Planks with photos and unusable zones (knots, cracks). The nesting avoids those zones.", s_margin: "Board margin", edge_margin: "Edge margin (mm)",
+  s_stock: "Planks / stock", open_stock: "Open plank catalogue", stock_hint: "Planks with photos and unusable zones (knots, cracks). The nesting avoids those zones.", s_margin: "Board margin", edge_margin: "Edge margin (mm)",
   margin_hint: "Free strip around the board edge. No gripper/tail/colour bar here — it is a cutting job.", calc_plan: "Production plan (several sheets)", tog_remn: "Remnants",
   gap_parts: "Kerf / spacing between parts (mm)", add_piece: "Add part:", k_rect: "Rectangle", k_rrect: "Rounded", k_circle: "Circle", k_slot: "Slot", k_ellipse: "Ellipse", piece_name: "Name",
   pw: "Width", ph: "Height", pr: "Corner radius", p_grain: "Part grain", plan_need_qty: "Enter the quantity needed for at least one part.", plan_hint: "Enter quantities to plan several sheets.",
@@ -21,7 +21,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.es, {
   mode_carton: "Cartón", mode_labels: "Etiquetas", mode_parts: "Piezas (MDF · acrílico · madera)",
-  s_stock: "Planchas / inventario", open_stock: "📚 Abrir catálogo de planchas", stock_hint: "Planchas con foto y zonas no útiles (nudos, grietas). El acomodo evita esas zonas.", s_margin: "Margen del tablero", edge_margin: "Margen de borde (mm)",
+  s_stock: "Planchas / inventario", open_stock: "Abrir catálogo de planchas", stock_hint: "Planchas con foto y zonas no útiles (nudos, grietas). El acomodo evita esas zonas.", s_margin: "Margen del tablero", edge_margin: "Margen de borde (mm)",
   margin_hint: "Franja libre alrededor del borde. Aquí no hay pinza/cola/franja de color: es un trabajo de corte.", calc_plan: "Plan de producción (varios pliegos)", tog_remn: "Sobrantes",
   gap_parts: "Kerf / separación entre piezas (mm)", add_piece: "Agregar pieza:", k_rect: "Rectángulo", k_rrect: "Redondeado", k_circle: "Círculo", k_slot: "Ranura", k_ellipse: "Elipse", piece_name: "Nombre",
   pw: "Ancho", ph: "Alto", pr: "Radio de esquina", p_grain: "Fibra de la pieza", plan_need_qty: "Captura la cantidad necesaria de al menos una pieza.", plan_hint: "Captura cantidades para planear varios pliegos.",

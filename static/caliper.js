@@ -56,3 +56,8 @@ const _load3DGS = load3D;
 load3D = function () { const d = state.designs[state.dieIdx]; f3.glueSide = (d && d.glueSide) || "in"; if (window.glueSidePaint) glueSidePaint(); return _load3DGS.apply(this, arguments); };
 const _renderH3GS = renderH3;
 renderH3 = function () { _renderH3GS.apply(this, arguments); };
+/* keep the 3D info panel below the top bar even when the bar wraps onto several rows */
+(function () {
+  const top = document.querySelector("#hud3d .h3top"), hud = document.getElementById("hud3d"); if (!top || !hud || !window.ResizeObserver) return;
+  new ResizeObserver(() => { hud.style.setProperty("--h3top-h", top.offsetHeight + "px"); }).observe(top);
+})();

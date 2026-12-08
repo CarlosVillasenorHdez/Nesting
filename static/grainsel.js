@@ -19,7 +19,7 @@ function gsButton() {
   host.insertAdjacentHTML("afterend", `<button class="btn sm" id="gsBtn" style="margin-top:6px;width:100%"></button>`);
   $("gsBtn").onclick = openGS;
 }
-function gsPaint() { const b = $("gsBtn"); if (b) b.textContent = "⚖ " + t("gs_btn"); }
+function gsPaint() { const b = $("gsBtn"); if (b) b.textContent = t("gs_btn"); }
 gsButton(); gsPaint();
 const _applyLangGS = applyLang; applyLang = function () { _applyLangGS.apply(this, arguments); gsButton(); gsPaint(); };
 function gsBody() {
