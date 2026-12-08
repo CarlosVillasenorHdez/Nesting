@@ -725,6 +725,8 @@ class PlanInfo(BaseModel):
     inset: bool = False                                                       # closed-box view on the carton detail sheet (die maker)
     customer: bool = False                                                    # extra product-presentation sheet for the customer
     pose: Literal["closed", "open", "flat", "part"] = "closed"                 # state of the box in the main 3D image
+    die_spec_on: bool = True                                                  # add the die specification sheet (the die maker's own fields)
+    die_spec: dict[str, str] = Field({}, max_length=24)
 
 
 @app.post("/api/layouts/{lid}/plan")
@@ -1262,7 +1264,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.11"
+APP_VERSION = "0.10.12"
 
 
 @app.get("/api/health")

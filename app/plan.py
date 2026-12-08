@@ -255,7 +255,7 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
     nrows = len(L.placements)
     same = str(info.get("pos_table") or "same") == "same" and nrows <= 34
     cust = bool(info.get("customer")) and any(k[1] == "main" for k in imgs)
-    D.total = (1 if same else 2) + ndes + (ndes if cust else 0)
+    D.total = (1 if same else 2) + (1 if info.get("die_spec_on", True) else 0) + ndes + (ndes if cust else 0)
     TW = 92.0                                   # width of the position table strip when it sits on the layout sheet
 
     # ------------------------------------------------------------ page 1: sheet layout
@@ -395,6 +395,61 @@ def die_plan_pdf(L, info: dict, lang: str = "es") -> bytes:
             D.text(14, 66, f"… {len(rows) - per_col * 2} " + ("más: ver CSV" if lang == "es" else "more: see CSV"), 6.5)
         # carton data per design
         D.text(14, 66 if len(rows) <= per_col * 2 else 62, "", 6)
+
+
+    # ------------------------------------------------------------ die specification sheet, in the die maker's own vocabulary
+    if info.get("die_spec_on", True):
+        es = lang == "es"
+        DS = [("cut", "CORTE" if es else "CUT"), ("crease", "DOBLEZ" if es else "CREASE"), ("half", "MEDIO CORTE" if es else "HALF CUT"), ("glue", "GLUE FLAP"),
+              ("perfA", "PERFORADO A" if es else "PERFORATION A"), ("perfB", "PERFORADO B" if es else "PERFORATION B"), ("perfC", "PERFORADO C" if es else "PERFORATION C"),
+              ("precut", "PRECORTE" if es else "PRE-CUT"), ("caliper", "CALIBRE" if es else "CALIPER"), ("board", "MADERA" if es else "DIE BOARD"),
+              ("gripper", "PINZA" if es else "GRIPPER"), ("punch", "SACABOCADOS" if es else "PUNCHES")]
+        spec = {k: str(v)[:60] for k, v in (info.get("die_spec") or {}).items()}
+        D.scale_txt = ""
+        D.new_page("FICHA TÉCNICA DEL SUAJE" if es else "DIE SPECIFICATION SHEET")
+        x0_, y0_ = 14.0, D.PH - 28.0
+        D.text(x0_, y0_, "DATOS PARA EL FABRICANTE DEL SUAJE" if es else "DATA FOR THE DIE MAKER", 8, True)
+        rh = 8.2; cw1, cw2 = 52.0, 100.0
+        c.setStrokeColorRGB(.2, .2, .2); c.setLineWidth(0.3); c.setDash()
+        for i, (k, lab) in enumerate(DS):
+            yy = y0_ - 5 - (i + 1) * rh
+            c.setFillColorRGB(.93, .93, .93); c.rect(x0_ * mm, yy * mm, cw1 * mm, rh * mm, stroke=1, fill=1); c.setFillColorRGB(0, 0, 0)
+            c.rect((x0_ + cw1) * mm, yy * mm, cw2 * mm, rh * mm, stroke=1, fill=0)
+            D.text(x0_ + 2, yy + 2.5, lab, 8, True); D.text(x0_ + cw1 + 2, yy + 2.5, spec.get(k) or "n/a", 8.5)
+        # metres of rule per type: what the die maker bends and cuts
+        rx = x0_ + cw1 + cw2 + 22
+        D.text(rx, y0_, "METROS DE REGLA POR DISEÑO" if es else "RULE LENGTH PER DESIGN", 8, True)
+        types = [("cut", "CORTE" if es else "CUT"), ("crease", "DOBLEZ" if es else "CREASE"), ("perf", "PERFORADO" if es else "PERFORATION"), ("groove", "ZURCOS PEGADO" if es else "GLUE GROOVES")]
+        cws = [62.0] + [28.0] * len(types)
+        def plen(pts, closed):
+            a = np.array(pts, float); d = np.diff(a, axis=0); n = float(np.hypot(d[:, 0], d[:, 1]).sum())
+            return n + (float(np.hypot(*(a[0] - a[-1]))) if closed and len(a) > 2 else 0.0)
+        yy = y0_ - 5 - rh
+        c.setFillColorRGB(.85, .85, .85); c.rect(rx * mm, yy * mm, sum(cws) * mm, rh * mm, stroke=1, fill=1); c.setFillColorRGB(0, 0, 0)
+        xx = rx; D.text(xx + 2, yy + 2.5, ("DISEÑO × CAJAS" if es else "DESIGN × CARTONS"), 7, True); xx += cws[0]
+        for (k, lab), w_ in zip(types, cws[1:]):
+            D.text(xx + 2, yy + 2.5, lab + " (m)", 6.6, True); xx += w_
+        tot = {k: 0.0 for k, _l in types}
+        for di, dsg in enumerate(L.designs):
+            n = sum(1 for pl in L.placements if pl.design == di)
+            per = {k: 0.0 for k, _l in types}
+            for pts, cl, r in dsg.paths:
+                if r in per and len(pts) > 1:
+                    per[r] += plen(pts, cl)
+            yy -= rh
+            c.rect(rx * mm, yy * mm, sum(cws) * mm, rh * mm, stroke=1, fill=0)
+            D.text(rx + 2, yy + 2.5, f"{chr(65 + di)}: {dsg.name[:22]} × {n}", 7); xx = rx + cws[0]
+            for (k, _l), w_ in zip(types, cws[1:]):
+                v = per[k] * n / 1000.0; tot[k] += v; D.text(xx + 2, yy + 2.5, f"{v:.2f}", 8); xx += w_
+        yy -= rh
+        c.setFillColorRGB(.93, .93, .93); c.rect(rx * mm, yy * mm, sum(cws) * mm, rh * mm, stroke=1, fill=1); c.setFillColorRGB(0, 0, 0)
+        D.text(rx + 2, yy + 2.5, "TOTAL EN EL SUAJE" if es else "TOTAL ON THE DIE", 7, True); xx = rx + cws[0]
+        for (k, _l), w_ in zip(types, cws[1:]):
+            D.text(xx + 2, yy + 2.5, f"{tot[k]:.2f}", 8.5, True); xx += w_
+        D.text(rx, yy - 6, ("Longitud de trazo medida en el dibujo; la regla real incluye muescas y puentes. Confirmar con el fabricante." if es else
+                            "Length measured on the drawing; real rule includes notches and bridges. Confirm with the die maker."), 5.4, color=(.35, .35, .35))
+        D.text(x0_, y0_ - 5 - (len(DS) + 1) * rh - 4, ("Alto de regla en pulgadas. El doblez va más bajo que el corte según el calibre del cartón." if es else
+                                                       "Rule height in inches. The crease rule sits lower than the cut rule according to the board caliper."), 5.6, color=(.35, .35, .35))
 
     # ------------------------------------------------------------ pages 3..: carton detail with true dimensions
     for di, dsg in enumerate(L.designs):

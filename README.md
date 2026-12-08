@@ -394,3 +394,8 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - **Arrastra sobre la imagen para girar** la caja; los deslizadores se actualizan solos.
 - El PDF ya no se regenera mientras arrastras: se marca como "cambios pendientes…" (atenuado) y se actualiza al soltar. Los demás datos del formulario se siguen actualizando solos tras una pausa.
 - Prueba `tests/ui_planlive_test.py`.
+
+## v0.10.12 — Ficha técnica del suaje
+- El plano PDF incluye una hoja «Ficha técnica del suaje» con los campos de la etiqueta del suajero (corte, doblez, medio corte, glue flap, perforado A/B/C, precorte, calibre, madera, pinza, sacabocados) y los metros de regla por tipo y diseño.
+- Se edita en el diálogo del plano (se puede omitir); corte, doblez y madera se recuerdan entre trabajos.
+- Los metros son longitud de trazo del dibujo (no incluyen muescas ni puentes).
