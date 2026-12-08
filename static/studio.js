@@ -101,7 +101,7 @@ async function enterDesign() {
 async function newBox(tpl) {
   endEdit();
   const info = ST.tpl.find(x => x.key === tpl) || ST.tpl[0]; const params = {}; info.params.forEach(p => params[p.k] = p.default);
-  ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], id: null, edited: false };
+  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], id: null, edited: false };
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
   ST.idx = -1; await regen(true);
 }
@@ -123,7 +123,7 @@ function applyDie0(die, paths, first) {
   let d = ST.idx >= 0 ? state.designs[ST.idx] : null;
   if (!d) {
     if (state.designs.length >= 6) { toast(t("max_designs"), true); return; }
-    d = mkDesign(die); d.studio = true; d.box_id = b.id; state.designs.push(d); ST.idx = state.designs.length - 1; first = true;
+    d = mkDesign(die); if (ST.keep) { Object.assign(d, ST.keep); ST.keep = null; } d.studio = true; d.box_id = b.id || d.box_id; state.designs.push(d); ST.idx = state.designs.length - 1; first = true;
   } else { d.die = die; d.fold = null; d.foldKey = ""; }
   state.dieIdx = ST.idx; snapCache.key = ""; state.layout = null;
   renderDesigns(); renderDSel(); renderDesigner(true); ensureFold(ST.idx, true);
@@ -195,7 +195,7 @@ function paintDGlue(d) {
   $("dGlueSel").onchange = ev => { d.glue_flap = ev.target.value; d.foldKey = ""; ensureFold(i, true).then(() => { paintDGlue(d); render(); if (state.tab === "3d") load3D(); }); };
 }
 async function loadIntoDesigner(rec) {
-  endEdit(); ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
+  endEdit(); ST.keep = rec.keep || null; /* settings of the nesting design (quantity, grain, glue grooves, calibre…) to hand back to the design the designer creates */ ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
   if (document.body.dataset.mode !== "design") { state.mode = "design"; localStorage.setItem("nestbox2.mode", "design"); document.body.dataset.mode = "design"; $("tabSheet").style.display = "none"; renderModeSeg(); }
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1); ST.idx = -1;
   ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, id: rec.id || null, edited: !!(rec.edited) || !rec.template };
@@ -268,9 +268,9 @@ afterDesigns = function () {
     v.insertAdjacentHTML("afterend", ` <button class="btn sm" data-edit style="margin-top:6px">${esc(t("e_open_ed"))}</button>`);
     card.querySelector("[data-edit]").onclick = async () => {
       const d = state.designs[i]; try {
-        const paths = await api(`/api/dielines/${d.die.id}/paths`); state.designs.splice(i, 1); state.layout = null; ST.idx = -1;
+        const paths = await api(`/api/dielines/${d.die.id}/paths`); const keep = {}; Object.keys(d).forEach(k => { if (k !== "die" && k !== "fold" && k !== "foldKey" && k !== "studio") keep[k] = d[k]; }); state.designs.splice(i, 1); state.layout = null; ST.idx = -1;
         const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
-        await loadIntoDesigner({ name: d.die.name, template: "", params: {}, paths, id: d.box_id });
+        await loadIntoDesigner({ name: d.die.name, template: "", params: {}, paths, id: d.box_id, keep });
       } catch (e) { toast(e.message, true); }
     };
   });

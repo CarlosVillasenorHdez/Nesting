@@ -96,9 +96,9 @@ afterDesigns = function () {
     card.insertAdjacentHTML("afterbegin", `<div class="warn" data-clean-box>⚠ <b>${d.die.strays}</b> ${esc(t("sy_warn"))} <button class="btn sm" data-clean style="margin-left:6px">${esc(t("sy_btn"))}</button></div>`);
     card.querySelector("[data-clean]").onclick = async () => {
       try {
-        const keep = Object.fromEntries(d.die.groups.map(g => [g.key, g.role]));
+        const keep = NBRoles.rolesOf(d.die);
         const r = await api(`/api/dielines/${d.die.id}/clean`, { method: "POST" }); const nd = r.dieline;
-        nd.groups.forEach(g => { if (keep[g.key]) g.role = keep[g.key]; }); nd.unit_guess = false; d.die = nd; d.fold = null; d.foldKey = "";
+        NBRoles.keepRoles(nd, keep); nd.unit_guess = false; d.die = nd; d.fold = null; d.foldKey = "";
         state.layout = null; state.stale = false; snapCache.key = ""; state.views.die.init = false; state.views.sheet.init = false;
         renderDesigns(); renderDSel(); renderResults(); renderInfo(); updateGoHint(); setExports(); if (state.tab === "die") { fit(); } else render(); ensureFold(i, true); toast(t("sy_done") + " (" + r.removed + ")");
       } catch (e) { toast(e.message, true); }

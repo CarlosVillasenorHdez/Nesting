@@ -380,3 +380,11 @@ Ingeniería y preprensa pidieron controlar la fibra: un acomodo eficiente no sie
 
 ## v0.10.9 — "+ Generar sangrado" ya no borra tus ajustes
 - Al generar el sangrado desde la tarjeta del diseño se recreaba el diseño y se perdían los zurcos de pegado y otros ajustes. Ahora se conservan todos (zurcos y su paso/ángulo/margen, solapa de pegado, modo de giro, calibre, cantidades, fibra…) y también los roles de líneas que ya habías cambiado. Prueba de regresión en `ui_bleed_test.py`.
+
+## v0.10.10 — Auditoría de "ajustes que se pierden"
+Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cambio de unidades, limpiar trazos sueltos, "Editar en el diseñador", restaurar sesión al recargar) y corregí lo que perdía datos:
+- **Editar en el diseñador** y volver al nesting: ahora conserva cantidad, fibra, zurcos de pegado, solapa, giro, calibre, etc. (antes volvía a valores por defecto).
+- **Cambiar unidades / limpiar trazos sueltos:** las líneas que habías eliminado reaparecían; ahora siguen eliminadas (helper común `NBRoles`).
+- **Recargar la página:** se conservan también la caja del catálogo de origen (`box_id`) y la etiqueta del diseño.
+- Las notas del acomodo que escribe el servidor ("Compared methods…", "spacing is measured…", etc.) ahora se muestran en español cuando la interfaz está en español.
+- Nueva prueba `tests/ui_keepsettings_test.py`.

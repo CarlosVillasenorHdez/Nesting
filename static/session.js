@@ -50,6 +50,7 @@
   async function jpost(url, body) { const r = await _fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }); if (!r.ok) throw new Error(r.status); return r.json(); }
   const rolesOf = die => Object.fromEntries((die.groups || []).map(g => [g.key, g.removed ? "removed" : g.role]));
   const keepRoles = (nd, roles) => { (nd.groups || []).forEach(g => { const r = roles && roles[g.key]; if (r === "removed") { g.role = "ignore"; g.removed = true; } else if (r) g.role = r; }); return nd; };
+  window.NBRoles = { rolesOf, keepRoles };   // shared: every place that rebuilds a dieline keeps the user's line roles AND deleted lines
 
   /* Full geometry snapshot of every dieline on screen, kept in the browser (IndexedDB). It is what makes recovery definitive:
      the server gets the dieline back under the SAME id even for catalogue / designer / edited designs that have no original file. */
@@ -178,7 +179,7 @@
   }, true);
 
   /* ---------- save / restore the session ---------- */
-  const OPT = ["caliperMm", "glueSide", "carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "grooves", "groove_pitch", "groove_angle", "groove_margin"];
+  const OPT = ["box_id", "label", "caliperMm", "glueSide", "carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "grooves", "groove_pitch", "groove_angle", "groove_margin"];
   function snap() {
     return (state.designs || []).map(d => {
       if (d.shape || !d.die) { try { return { shape: true, d: JSON.parse(JSON.stringify(d, (k, v) => (k === "fold" || k === "foldKey") ? undefined : v)) }; } catch (e) { return null; } }

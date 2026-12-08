@@ -151,6 +151,23 @@ const SP = () => (state.layout ? state.layout.spec : spec());
 
 /* ------------------------------------------------------------------ view / zoom */
 const svg = $("view"), gBg = $("bg"), gWorld = $("world"), gOv = $("ovl");
+/* notes written by the server are in English: show them in the interface language */
+function noteT(n) {
+  if (state.lang !== "es") return n; let m;
+  const K = { rect: "rectangular", shape: "forma real" };
+  if (n === "The rectangular layout already reaches the maximum possible for this sheet.") return "El acomodo rectangular ya alcanza el máximo posible para este pliego.";
+  if ((m = /^Compared methods: (.*)$/.exec(n))) return "Métodos comparados: " + m[1].replace(/\b(rect|shape)\b/g, x => K[x]);
+  if ((m = /^A rectangular layout would fit (\d+) cartons \(true-shape found (\d+)\)\.$/.exec(n))) return `Un acomodo rectangular cabría con ${m[1]} cartones (el de forma real encontró ${m[2]}).`;
+  if (n === "Not every design fits on the sheet together; check sizes and margins.") return "No todos los diseños caben juntos en el pliego; revisa tamaños y márgenes.";
+  if ((m = /^Limited to (\d+) cartons per sheet as requested\.$/.exec(n))) return `Limitado a ${m[1]} cartones por pliego, como se pidió.`;
+  if ((m = /^(.*): spacing is measured from the bleed outline\.$/.exec(n))) return `${m[1]}: la separación se mide desde el contorno de sangrado.`;
+  if ((m = /^(.*): (\d+) glue-groove lines generated on the glue flap\.$/.exec(n))) return `${m[1]}: se generaron ${m[2]} líneas de zurco de pegado en la solapa.`;
+  if ((m = /^(.*): no glue flap found, grooves not generated \(choose the flap manually\)\.$/.exec(n))) return `${m[1]}: no se encontró solapa de pegado; no se generaron zurcos (elige la solapa manualmente).`;
+  if ((m = /^(.*): grooves skipped \((.*)\)\.$/.exec(n))) return `${m[1]}: zurcos omitidos (${m[2]}).`;
+  if (n === "Nothing fits inside the usable area. Check the sheet size, margins, units and blocked zones.") return "Nada cabe en el área útil. Revisa el tamaño del pliego, los márgenes, las unidades y las zonas bloqueadas.";
+  if ((m = /^Manual edit: the arrangement was changed by hand(.*)$/.exec(n))) return "Edición manual: el acomodo se cambió a mano" + m[1].replace(" — collisions or spacing problems remain; check before sending to the die maker.", " — quedan choques o problemas de separación; revisa antes de enviar al suajero.");
+  return n;
+}
 /* bounding rect in layout px: with a CSS zoom on <html> Chrome reports client coordinates scaled; k = that scale */
 function gbr(el) { const r = el.getBoundingClientRect(), w = el.clientWidth || r.width, k = (w ? r.width / w : 1) || 1; return { left: r.left, top: r.top, width: r.width / k, height: r.height / k, k }; }
 function csize() { const r = gbr(svg); return [r.width, r.height]; }
@@ -446,7 +463,7 @@ function renderDesigns() {
     card.querySelector(".dname").onclick = card.querySelector("[data-view]").onclick;
     card.querySelector("[data-unit]").onchange = async e => {
       try { const nd = await api(`/api/dielines/${d.die.id}/units`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unit: e.target.value }) });
-        const keep = Object.fromEntries(d.die.groups.map(g => [g.key, g.role])); nd.groups.forEach(g => { if (keep[g.key]) g.role = keep[g.key]; }); d.die = nd; d.die.unit_guess = false; d.fold = null; d.foldKey = ""; }
+        NBRoles.keepRoles(nd, NBRoles.rolesOf(d.die)); d.die = nd; d.die.unit_guess = false; d.fold = null; d.foldKey = ""; }
       catch (er) { toast(er.message, true); }
       state.layout = null; state.stale = false; snapCache.key = ""; state.views.die.init = false; state.views.sheet.init = false; renderDesigns(); renderResults(); renderInfo(); updateGoHint(); setExports(); if (state.tab === "die") fit(); else render(); ensureFold(i, true);
     };
@@ -546,7 +563,7 @@ function renderResults() {
     h += `<table class="res"><tr><th>${esc(t("th_design"))}</th><th>${esc(t("th_up"))}</th><th>${esc(t("th_size"))}</th><th>${esc(t("th_qty"))}</th><th>${esc(t("th_sheets"))}</th><th>${esc(t("th_over"))}</th>${st.designs.some(d => d.board_cost_per_1000 != null) ? `<th>${esc(t("th_cost"))}</th>` : ""}</tr>` +
       st.designs.map((d, i) => `<tr><td><span class="sw" style="background:${COLORS[i % 6]}"></span>${LET[i]} · ${esc(d.name)}</td><td>${d.count}</td><td>${fmt(d.bbox_mm[0])} × ${fmt(d.bbox_mm[1])}</td><td>${d.quantity || "—"}</td><td>${d.sheets_for_quantity ?? "—"}</td><td>${d.overproduction ?? "—"}</td>${d.board_cost_per_1000 != null ? `<td>${d.board_cost_per_1000}</td>` : ""}</tr>`).join("") + `</table>`;
   }
-  if (L.notes && L.notes.length) h += `<ul class="notes">${L.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>`;
+  if (L.notes && L.notes.length) h += `<ul class="notes">${L.notes.map(n => `<li>${esc(noteT(n))}</li>`).join("")}</ul>`;
   box.innerHTML = h; box.style.display = "";
   if (window.afterResults) afterResults(box);
   setTimeout(() => { if (!state.busy) scheduleRender(); }, 30);
