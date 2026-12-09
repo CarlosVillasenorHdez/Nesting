@@ -542,3 +542,26 @@ Cotas/Márgenes/Números/Fibra, sin ningún orden — "un montón de botones amo
 - Es solo una reorganización visual (HTML/CSS) — ningún atajo de teclado, comportamiento ni dato
   cambia; las pruebas de círculo/fusión/recortar siguen pasando igual, en la app completa y en
   NestBox Lite (revisado con capturas de pantalla de ambas).
+
+## v0.10.24 — Diseñador de cajas: borrar un círculo completo, y un cursor tipo CAD
+Dos ajustes pedidos tras probar la barra reordenada de v0.10.23:
+- **Círculo atorado**: antes, al terminar de dibujar un círculo (clic en el centro + clic para el
+  radio), la herramienta se quedaba en modo "Círculo" — el siguiente clic dibujaba OTRO círculo en
+  vez de dejarte seleccionar o borrar el que acabas de hacer. Ahora, en cuanto se termina el
+  círculo, el editor regresa solo a la herramienta "Nodos", igual que pasaría en cualquier programa
+  de CAD al completar una figura puntual.
+- **No se podía borrar el círculo completo**: la herramienta "Borrar" solo quitaba un tramo diminuto
+  del contorno (porque, por dentro, un círculo son 64 segmentitos rectos) y dejaba el resto del
+  círculo roto ahí. Ahora, un clic sencillo sobre cualquier figura CERRADA (un círculo, un contorno
+  importado) la borra COMPLETA de una vez — se resalta en rojo antes de hacer clic, para que quede
+  claro qué vas a borrar. En una línea abierta (un tramo normal dibujado a mano) el comportamiento
+  no cambia: un clic borra solo ese tramo, y Shift+clic sigue borrando el trazo completo si hace
+  falta.
+- **Cursor tipo "lápiz"**: al dibujar una línea o un círculo, el punto donde vas a hacer el próximo
+  clic ahora se marca con una pequeña cruz (no solo un círculo de puntos), como en SolidWorks o
+  AutoCAD; y mientras arrastras el radio del círculo, el centro queda marcado con un punto sólido.
+- De paso se corrigió un error de JavaScript latente (`Cannot read properties of undefined`) que
+  podía aparecer al borrar una figura que el mouse seguía "sobrevolando" justo después — ya no pasa.
+- Verificado con Playwright: al terminar un círculo la herramienta activa es "Nodos"; un clic sobre
+  el círculo (sin Shift) lo borra completo en un solo paso, sin errores de consola; capturas de
+  pantalla del cursor tipo cruz y del resaltado rojo de "se va a borrar completo" revisadas a mano.

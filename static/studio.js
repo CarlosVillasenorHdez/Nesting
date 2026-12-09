@@ -18,9 +18,9 @@ Object.assign(I18N.en, {
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
   e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type",
   e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
-  e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels.",
+  e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels. Switches to Nodes once the circle is placed, so you can select or delete it right away.",
   e_hint_trim: "Click the part of a line you want to remove, up to where it crosses another line.",
-  e_hint_del: "Click a line or a node to delete it. Shift+click removes the whole stroke.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
+  e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
   e_trim_none: "No crossing found on that line to trim to.",
   e_sel: "Node", e_len: "Length", e_open_ed: "✎ Edit in the designer", e_ed_on_nodes: "nodes",
   c_title: "Box catalogue", c_search: "Search…", c_empty: "No boxes yet. Design one and save it, or add the starter set.", c_seed: "Add starter boxes", c_open: "Open in designer", c_use: "Use in nesting", c_dup: "Duplicate", c_del: "Delete", c_confirm: "Delete this box?", c_all: "All",
@@ -43,9 +43,9 @@ Object.assign(I18N.es, {
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
   e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea",
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
-  e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela.",
+  e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela. Al terminar pasa a Nodos, para que puedas seleccionar o borrar el círculo de una vez.",
   e_hint_trim: "Clic en la parte de una línea que quieras quitar, hasta donde cruce otra línea.",
-  e_hint_del: "Clic en una línea o un nodo para borrarlo. Shift+clic borra el trazo completo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
+  e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_trim_none: "No se encontró un cruce en esa línea para recortar.",
   e_sel: "Nodo", e_len: "Largo", e_open_ed: "✎ Editar en el diseñador", e_ed_on_nodes: "nodos",
   c_title: "Catálogo de cajas", c_search: "Buscar…", c_empty: "Aún no hay cajas. Diseña una y guárdala, o agrega el set inicial.", c_seed: "Agregar cajas de ejemplo", c_open: "Abrir en el diseñador", c_use: "Usar en nesting", c_dup: "Duplicar", c_del: "Eliminar", c_confirm: "¿Eliminar esta caja?", c_all: "Todas",
@@ -424,6 +424,12 @@ function trimAt(pi, si, uClick) {
 }
 function P_setAt(pi, path) { ST.box.paths.splice(pi, 1, path); }
 function circlePts(cx, cy, r, n) { n = n || 64; const o = []; for (let k = 0; k < n; k++) { const a = k / n * 2 * Math.PI; o.push([rnd2(cx + r * Math.cos(a)), rnd2(cy + r * Math.sin(a))]); } return o; }
+/* CAD-style pencil cursor: a small crosshair through the exact point the next click will land on,
+   plus a ring around it (bigger when it has snapped onto an existing node, like a drafting program). */
+function cursorMark(pt) {
+  const cx = sx(pt[0]), cy = sy(pt[1]), rad = pt[2] ? 7 : 4;
+  return `<line x1="${cx - 9}" y1="${cy}" x2="${cx + 9}" y2="${cy}" stroke="#f59f00" stroke-width="1"/><line x1="${cx}" y1="${cy - 9}" x2="${cx}" y2="${cy + 9}" stroke="#f59f00" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="#f59f00" stroke-width="2"/>`;
+}
 
 svg.addEventListener("pointerdown", e => {
   if (!E.on || state.tab !== "die" || e.button !== 0) return;
@@ -445,11 +451,28 @@ svg.addEventListener("pointerdown", e => {
   if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; weldCollinear(); syncSoon(); } render(); return; }
   if (E.tool === "circle") {
     const p = snapEd(px, py, false, null);
-    if (!E.pend) { E.pend = [p[0], p[1]]; } else { const rad = Math.hypot(p[0] - E.pend[0], p[1] - E.pend[1]); if (rad > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: circlePts(E.pend[0], E.pend[1], rnd2(rad)) }); syncSoon(); } E.pend = null; }
+    if (!E.pend) { E.pend = [p[0], p[1]]; }
+    else {
+      const rad = Math.hypot(p[0] - E.pend[0], p[1] - E.pend[1]);
+      if (rad > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: circlePts(E.pend[0], E.pend[1], rnd2(rad)) }); syncSoon(); }
+      /* a circle is one finished element, not a chain to keep drawing — drop straight into
+         Nodes so the user can immediately select, move or delete what they just made */
+      E.pend = null; E.tool = "move"; renderEdTools(); hintEd();
+    }
     render(); return;
   }
   if (E.tool === "trim" && hs) { trimAt(hs.pi, hs.si, hs.u); syncSoon(); render(); return; }
-  if (E.tool === "del") { if (e.shiftKey && (hs || hn)) { const pi = hs ? hs.pi : hn.pi; push(); ST.box.paths.splice(pi, 1); E.sel = null; syncSoon(); } else if (hn) { push(); deleteNode(hn.pi, hn.ni); syncSoon(); } else if (hs) { push(); deleteSeg(hs.pi, hs.si); syncSoon(); } render(); return; }
+  if (E.tool === "del") {
+    const pi = hs ? hs.pi : (hn ? hn.pi : null), closedHit = pi !== null && ST.box.paths[pi] && ST.box.paths[pi].closed;
+    /* a closed shape (a circle, an imported contour) reads as ONE element to the user, not a loose
+       bag of segments — a plain click anywhere on it removes the whole thing. An open hand-drawn
+       line still deletes one stretch at a time, with Shift+click as the "delete the whole stroke"
+       override for those too. */
+    if ((e.shiftKey && (hs || hn)) || closedHit) { push(); ST.box.paths.splice(pi, 1); E.sel = null; E.hov = null; syncSoon(); }
+    else if (hn) { push(); deleteNode(hn.pi, hn.ni); E.hov = null; syncSoon(); }
+    else if (hs) { push(); deleteSeg(hs.pi, hs.si); E.hov = null; syncSoon(); }
+    render(); return;
+  }
   if (E.tool === "role" && hs) { push(); setSegRole(hs.pi, hs.si, E.role); syncSoon(); render(); return; }
   if (E.tool === "split" && hs) { const p = ST.box.paths[hs.pi], a = p.pts[hs.si], b = p.pts[hs.sj]; push(); splitSeg(hs.pi, hs.si, [Math.round((a[0] + (b[0] - a[0]) * hs.u) * 100) / 100, Math.round((a[1] + (b[1] - a[1]) * hs.u) * 100) / 100]); syncSoon(); render(); }
 }, true);
@@ -588,7 +611,8 @@ function editorSvg() {
     const pts = p.pts.map(q => `${sx(q[0])},${sy(q[1])}`).join(" "), col = ROLE_COL[p.g] || "#e60000", dash = p.g === "crease" || p.g === "perf";
     o += `<${p.closed ? "polygon" : "polyline"} points="${pts}" fill="none" stroke="${col}" stroke-width="${p.g === "cut" ? 2 : 1.6}" ${dash ? 'stroke-dasharray="7 4"' : ""} stroke-linejoin="round"/>`;
   });
-  if (E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi], a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) { o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#f59f00" stroke-width="4" stroke-opacity=".7"/>` + TX((sx(a[0]) + sx(b[0])) / 2, (sy(a[1]) + sy(b[1])) / 2 - 8, `${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} mm`, { s: 12, c: "#b54708", w: 700 }); } }
+  if (E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi]; if (p) { const a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) { o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#f59f00" stroke-width="4" stroke-opacity=".7"/>` + TX((sx(a[0]) + sx(b[0])) / 2, (sy(a[1]) + sy(b[1])) / 2 - 8, `${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} mm`, { s: 12, c: "#b54708", w: 700 }); } } }
+  if (E.tool === "del" && E.hov) { const p = P[E.hov.pi]; if (p && p.closed) o += `<path d="M${p.pts.map(q => `${sx(q[0])},${sy(q[1])}`).join("L")}Z" fill="#e03131" fill-opacity=".08" stroke="#e03131" stroke-width="3" stroke-opacity=".75"/>`; }
   { const si = E.tool === "move" ? segInfo() : null; if (si) { const ax = sx(si.A[0]), ay = sy(si.A[1]), bx = sx(si.B[0]), by = sy(si.B[1]);
       o += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#7c3aed" stroke-width="4" stroke-opacity=".75" stroke-linecap="round"/>` + TX((ax + bx) / 2 + 14, (ay + by) / 2 - 8, `${si.L.toFixed(1)} mm`, { s: 13, c: "#6d28d9", w: 700 }); } }
   { const si = E.tool === "move" ? segInfo() : null, rd = si ? refDists(si) : null;
@@ -628,14 +652,14 @@ function editorSvg() {
       o += `<rect x="${sx(d.cur[0]) + 12}" y="${sy(d.cur[1]) - 30}" width="${lab.length * 7 + 12}" height="20" rx="4" fill="#6d28d9"/>` + TX(sx(d.cur[0]) + 18, sy(d.cur[1]) - 16, lab, { s: 12, c: "#fff", w: 700, a: "start", h: false });
     } }
   if (E.tool === "move" || E.tool === "del") P.forEach((p, pi) => p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; }));
-  if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += `<circle cx="${sx(E.cur[0])}" cy="${sy(E.cur[1])}" r="${E.cur[2] ? 7 : 4}" fill="none" stroke="#f59f00" stroke-width="2"/>`; }
+  if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += cursorMark(E.cur); }
   if (E.tool === "circle") {
     if (E.pend) { const q = E.cur || E.pend, rad = Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]);
-      o += `<circle cx="${sx(E.pend[0])}" cy="${sy(E.pend[1])}" r="${rad * v.s}" fill="none" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/><line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 3"/>`
+      o += `<circle cx="${sx(E.pend[0])}" cy="${sy(E.pend[1])}" r="${rad * v.s}" fill="none" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/><line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="#98a2b3" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${sx(E.pend[0])}" cy="${sy(E.pend[1])}" r="2.5" fill="#6d28d9"/>`
         + TX(sx(E.pend[0]), sy(E.pend[1]) - rad * v.s - 8, `r ${rad.toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); }
-    if (E.cur) o += `<circle cx="${sx(E.cur[0])}" cy="${sy(E.cur[1])}" r="4" fill="none" stroke="#f59f00" stroke-width="2"/>`;
+    if (E.cur) o += cursorMark(E.cur);
   }
-  if (E.tool === "trim" && E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi], a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#e03131" stroke-width="4" stroke-opacity=".55" stroke-dasharray="6 4"/>`; }
+  if (E.tool === "trim" && E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi]; if (p) { const a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#e03131" stroke-width="4" stroke-opacity=".55" stroke-dasharray="6 4"/>`; } }
   return o;
 }
 const _render2 = render;

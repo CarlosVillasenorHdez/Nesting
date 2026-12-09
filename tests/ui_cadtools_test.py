@@ -35,16 +35,30 @@ with sync_playwright() as p:
     print("after bent line, paths:", n2, "expected", n1b + 1)
     assert n2 == n1b + 1, "a bent (non-collinear) line must stay a separate path"
 
-    # --- circle tool: two clicks (center, radius) create one closed path ---
+    # --- circle tool: two clicks (center, radius) create one closed path, then auto-return to Nodes ---
     pg.click('[data-tool="circle"]')
     ncb = pg.evaluate("ST.box.paths.length")
     pg.mouse.click(box["x"] + 150, box["y"] + 500); pg.mouse.click(box["x"] + 190, box["y"] + 500)
     nca = pg.evaluate("ST.box.paths.length")
     print("circle created, paths:", ncb, "->", nca)
     assert nca == ncb + 1, "circle tool should add exactly one new closed path"
-    circ = pg.evaluate("ST.box.paths[ST.box.paths.length-1]")
+    circ_i = nca - 1
+    circ = pg.evaluate(f"ST.box.paths[{circ_i}]")
     assert circ["closed"] is True and len(circ["pts"]) >= 16, circ
+    active_tool_after_circle = pg.locator('[data-tool].on').get_attribute("data-tool")
+    print("active tool right after finishing the circle:", active_tool_after_circle)
+    assert active_tool_after_circle == "move", "should drop back into Nodes once the circle is placed, not stay stuck in Circle"
     pg.screenshot(path=f"{OUT}/cad_circle.png")
+
+    # --- delete tool: a plain click on a closed shape (the circle) removes the WHOLE thing, not one segment ---
+    pg.click('[data-tool="del"]')
+    ndb = pg.evaluate("ST.box.paths.length")
+    # the circle's rim passes right through its own radius-defining click point (angle 0), reuse it
+    pg.mouse.move(box["x"] + 190, box["y"] + 500); pg.wait_for_timeout(80)
+    pg.mouse.click(box["x"] + 190, box["y"] + 500)
+    ndA = pg.evaluate("ST.box.paths.length")
+    print("paths before/after deleting the circle with a single plain click:", ndb, "->", ndA)
+    assert ndA == ndb - 1, "a plain click on a closed shape should delete the whole shape in one go"
 
     # --- trim tool: draw a line, draw a crossing line, trim the overshoot ---
     pg.click('[data-tool="line"]')
