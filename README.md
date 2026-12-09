@@ -409,3 +409,17 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
   de línea, sangrado, grano y cantidades — se puede reabrir después en esta misma computadora, en otra,
   o más adelante en una versión con más funciones, sin depender de que el servidor conserve el trabajo.
 - Disponible tanto en la versión completa como en NestBox Lite.
+
+## v0.10.16 — Fix: NestBox Lite — añadir sangrado y editar líneas no funcionaban
+- Causa real: varias funciones globales (`afterDesigns`, `afterNest`, `afterResults`, etc.) se consultan
+  como propiedad `window.nombre` antes de llamarse por su nombre suelto. En un script clásico, una función
+  declarada en el nivel superior crea también esa propiedad en `window` automáticamente — pero al minificar
+  el bundle de Lite, Terser renombraba la declaración (y todas sus llamadas) de forma consistente, salvo el
+  acceso `window.nombre`, que es un literal de propiedad y no se toca. Tras minificar, `window.afterDesigns`
+  dejaba de existir y el `if (window.afterDesigns)` siempre era falso, así que toda la cadena de "hooks"
+  que usan sangrado, calibre, grupos y editor de líneas nunca se ejecutaba en el build Lite.
+- Fix: esos nombres ahora se reservan explícitamente en la configuración de Terser (`lite/minify.mjs`) para
+  que no se renombren, sin perder la ofuscación del resto del código.
+- Verificado con pruebas automatizadas contra el bundle real de Lite: el botón de sangrado aparece, el POST
+  a `/api/box/bleed` se dispara y el rol cambia correctamente; los selects de rol del editor de líneas
+  también responden sin errores.
