@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Build: pyinstaller lite/NestBoxLite.spec   (run from the repo root, on Windows)
 import os
+from PyInstaller.utils.hooks import collect_submodules
 block_cipher = None
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(SPEC)), ".."))
 
@@ -11,7 +12,10 @@ a = Analysis(
     datas=[
         (os.path.join(root, "static_lite"), "static_lite"),
     ],
-    hiddenimports=["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"],
+    # "from app.main import app" está dentro de una función, no a nivel de módulo: el análisis estático de
+    # PyInstaller a veces no baja a los submódulos de un paquete propio en ese caso (ModuleNotFoundError:
+    # app.main en tiempo de ejecución aunque la build compile bien). collect_submodules fuerza a incluirlos todos.
+    hiddenimports=collect_submodules("app") + ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"],
     hookspath=[],
     runtime_hooks=[],
     # main.py importa todos los módulos de app/ siempre (las rutas de CNC/plan/verify/stock solo quedan
