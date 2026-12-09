@@ -482,3 +482,17 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - Verificado con los archivos reales de Eticom: el tamaño reportado al resubir el PDF ahora coincide
   exactamente con el tamaño real del pliego (antes salía escalado). También probado con un pliego de
   3x2 m (63 cajas) para confirmar que una página de ese tamaño no da problemas.
+
+## v0.10.21 — Ahora se puede subir un .ai (Illustrator)
+- Illustrator guarda los .ai como PDF por dentro cuando la opción "Crear archivo compatible con
+  PDF" está activada al guardar (es la opción por defecto en las versiones actuales), así que el
+  mismo lector de PDF que ya usábamos (pymupdf) puede abrirlo directo — solo hacía falta reconocer
+  la extensión `.ai` y mandarla por el mismo camino que un PDF.
+- Si ese archivo viene sin esa opción activada (formato nativo/legado de Illustrator, que no es
+  PDF), se avisa con un mensaje claro pidiendo activarla y volver a exportar, o guardar/exportar
+  como PDF, SVG o DXF en su lugar.
+- Aplica igual en la app completa y en Lite (es el mismo importador); también se agregó a la zona
+  de carga de etiquetas. Los textos de "Suelta aquí…" ahora dicen "SVG, PDF, AI o DXF".
+- Verificado con un .ai real (una charola): se leyeron 49 líneas agrupadas por color correctamente,
+  igual que con un PDF. Como con cualquier archivo nuevo, hay que revisar/corregir los roles
+  (corte/hendido/sangrado) que la herramienta adivina por color — eso no cambia con este fix.

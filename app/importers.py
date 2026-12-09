@@ -23,10 +23,25 @@ def load_dieline(filename: str, data: bytes) -> Dieline:
         d = _load_svg(data)
     elif ext == ".pdf":
         d = _load_pdf(data)
+    elif ext == ".ai":
+        # Illustrator saves .ai as a PDF under the hood whenever "PDF compatibility" is on when
+        # saving (the default in current Illustrator versions), so the very same PDF reader opens
+        # it — pymupdf doesn't care about the extension. If that option was turned off, the file is
+        # Adobe's native/legacy AI format instead, which isn't PDF, so it fails the same way an
+        # unrelated non-PDF file would, with a clearer error for people re-exporting from Illustrator.
+        try:
+            d = _load_pdf(data)
+        except Exception as e:
+            raise ImportError_(
+                "Could not read this .ai file as PDF. In Illustrator, make sure \"Create PDF "
+                "Compatible File\" is checked when saving (File > Save As > Illustrator Options), "
+                "then re-export, or save/export as PDF, SVG or DXF instead."
+            ) from e
+        d.source = "ai"
     elif ext == ".dxf":
         d = _load_dxf(data)
     else:
-        raise ImportError_("Unsupported file type. Upload an SVG, PDF or DXF file.")
+        raise ImportError_("Unsupported file type. Upload an SVG, PDF, AI or DXF file.")
     d.id = uuid.uuid4().hex[:12]
     d.name = os.path.splitext(os.path.basename(filename))[0] or "dieline"
     if not d.paths:

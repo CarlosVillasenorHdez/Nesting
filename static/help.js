@@ -5,7 +5,7 @@ const I18N = {
 en: {
   tagline: "Folding carton die nesting", guide: "Quick guide", glossary: "Glossary",
   s_designs: "Cartons (dielines)", s_sheet: "Paper sheet", s_press: "Press borders", s_nest: "Nesting",
-  drop1: "Drop dieline files here", drop2: "SVG, PDF or DXF — one or several designs", remove: "Remove",
+  drop1: "Drop dieline files here", drop2: "SVG, PDF, AI or DXF — one or several designs", remove: "Remove",
   qty: "Requested qty", max_up: "Max per sheet", cgrain: "Carton grain", cg_any: "No rule", cg_y: "Vertical", cg_x: "Horizontal",
   cg_hint: "Direction the paper fibres must run on the carton, as drawn in the file.",
   units: "File units", size: "Size", layers: "Lines of the dieline", roles_hint: "Each colour/layer is a group of lines. Tell the tool what each group is. Hover a row to see those lines highlighted.",
@@ -51,7 +51,7 @@ en: {
 es: {
   tagline: "Nesting de suajes para cartón plegadizo", guide: "Guía rápida", glossary: "Glosario",
   s_designs: "Cajas (suajes)", s_sheet: "Pliego de papel", s_press: "Márgenes de la prensa", s_nest: "Acomodo",
-  drop1: "Suelta aquí los archivos del suaje", drop2: "SVG, PDF o DXF — uno o varios diseños", remove: "Quitar",
+  drop1: "Suelta aquí los archivos del suaje", drop2: "SVG, PDF, AI o DXF — uno o varios diseños", remove: "Quitar",
   qty: "Cantidad pedida", max_up: "Máx. por pliego", cgrain: "Fibra de la caja", cg_any: "Sin regla", cg_y: "Vertical", cg_x: "Horizontal",
   cg_hint: "Dirección en que deben correr las fibras del cartón en la caja, tal como está dibujada en el archivo.",
   units: "Unidades del archivo", size: "Tamaño", layers: "Líneas del suaje", roles_hint: "Cada color/capa es un grupo de líneas. Indica qué es cada grupo. Pasa el cursor sobre una fila para ver esas líneas resaltadas.",
@@ -145,8 +145,8 @@ const IL = {
 /* ---------- glossary ---------- */
 const GLOSS = [
   { id: "die", ill: "roles",
-    en: ["Dieline (die cut file)", "The flat drawing of the carton: where the die will cut, where it will crease (fold) and, sometimes, the bleed. Pacdora and CAD programs export it as SVG, PDF or DXF."],
-    es: ["Suaje (dieline)", "El dibujo plano de la caja: dónde corta el suaje, dónde hace hendido (doblez) y, a veces, el sangrado. Pacdora y los programas CAD lo exportan como SVG, PDF o DXF."] },
+    en: ["Dieline (die cut file)", "The flat drawing of the carton: where the die will cut, where it will crease (fold) and, sometimes, the bleed. Pacdora and CAD programs export it as SVG, PDF, AI or DXF."],
+    es: ["Suaje (dieline)", "El dibujo plano de la caja: dónde corta el suaje, dónde hace hendido (doblez) y, a veces, el sangrado. Pacdora y los programas CAD lo exportan como SVG, PDF, AI o DXF."] },
   { id: "cut", ill: "roles",
     en: ["Cut", "The solid outer contour (and any windows or holes) that the die blade cuts through. The nesting is built from this line. Shown in solid red."],
     es: ["Corte", "El contorno exterior sólido (y las ventanas o huecos) por donde la cuchilla del suaje corta. El acomodo se construye con esta línea. Se muestra en rojo continuo."] },

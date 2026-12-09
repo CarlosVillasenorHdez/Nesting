@@ -46,14 +46,14 @@ Object.assign(I18N.es, {
   c_parametric: "paramétrica", c_custom: "personalizada / editada", c_copy: "copia", fam_folding: "Plegadiza", fam_sleeve: "Fundas", fam_tray: "Bandejas y tapas", c_size: "plano",
 });
 Object.assign(I18N.en, {
-  s_designs_labels: "Labels", drop1_labels: "Drop the label die here", drop2_labels: "SVG, PDF or DXF — or add a shape below",
+  s_designs_labels: "Labels", drop1_labels: "Drop the label die here", drop2_labels: "SVG, PDF, AI or DXF — or add a shape below",
   s_designs_parts: "Parts to cut", drop1_parts: "Drop the part outlines here", drop2_parts: "DXF, SVG or PDF — or add a shape below",
   s_sheet_labels: "Sheet or roll", sg_hint_labels: "Grain of the stock the labels are printed on.", empty1_labels: "Add a label die or a shape to begin", empty2_labels: "Drop a die file or add a rectangle / circle on the left, set the sheet size and press Calculate.", x_dxf_labels: "DXF (die cutter)",
   s_sheet_parts: "Board / sheet", sg_hint_parts: "Grain or fibre direction of the board (wood grain, brushed finish).", empty1_parts: "Add parts to begin", empty2_parts: "Add shapes or drop outlines on the left, choose the board and press Calculate.", x_dxf_parts: "DXF (CNC / laser)",
   tag_carton: "Folding carton die nesting", tag_labels: "Labels — print and cut", tag_parts: "Part cutting — MDF, acrylic, wood", tag_design: "Structural box design", seeding: "Preparing the catalogue with starter boxes…"
 });
 Object.assign(I18N.es, {
-  s_designs_labels: "Etiquetas", drop1_labels: "Suelta aquí el troquel de la etiqueta", drop2_labels: "SVG, PDF o DXF — o agrega una forma abajo",
+  s_designs_labels: "Etiquetas", drop1_labels: "Suelta aquí el troquel de la etiqueta", drop2_labels: "SVG, PDF, AI o DXF — o agrega una forma abajo",
   s_designs_parts: "Piezas a cortar", drop1_parts: "Suelta aquí los contornos de las piezas", drop2_parts: "DXF, SVG o PDF — o agrega una forma abajo",
   s_sheet_labels: "Pliego o rollo", sg_hint_labels: "Fibra del material en el que se imprimen las etiquetas.", empty1_labels: "Agrega un troquel de etiqueta o una forma para comenzar", empty2_labels: "Suelta un archivo de troquel o agrega un rectángulo / círculo a la izquierda, define el tamaño del pliego y presiona Calcular.", x_dxf_labels: "DXF (troquel)",
   s_sheet_parts: "Tablero / lámina", sg_hint_parts: "Veta o dirección de la fibra del tablero (veta de la madera, acabado cepillado).", empty1_parts: "Agrega piezas para comenzar", empty2_parts: "Agrega formas o suelta contornos a la izquierda, elige el tablero y presiona Calcular.", x_dxf_parts: "DXF (CNC / láser)",
@@ -157,7 +157,7 @@ function renderDesigner(keepFocus) {
     <div id="dWarn"></div><div id="dGlue"></div>
     <div class="row"><button class="btn pri" id="dSave" style="flex:1">${esc(t("d_save"))}</button>${b.id ? `<button class="btn" id="dSaveNew">${esc(t("d_save_new"))}</button>` : ""}</div>
     <div class="row"><button class="btn" id="dCat" style="flex:1">${esc(t("d_open_cat"))}</button><button class="btn" id="dNew">${esc(t("d_new"))}</button></div>
-    <div class="row"><a class="btn sm" id="dDxf">${esc(t("d_dxf"))}</a><a class="btn sm" id="dSvg">${esc(t("d_svg"))}</a><button class="btn sm" id="dLoad">${esc(t("d_load"))}</button><input type="file" id="dFile" accept=".svg,.pdf,.dxf" hidden></div>
+    <div class="row"><a class="btn sm" id="dDxf">${esc(t("d_dxf"))}</a><a class="btn sm" id="dSvg">${esc(t("d_svg"))}</a><button class="btn sm" id="dLoad">${esc(t("d_load"))}</button><input type="file" id="dFile" accept=".svg,.pdf,.ai,.dxf" hidden></div>
     <button class="btn pri" id="dSend" style="width:100%;margin-top:6px">${esc(t("d_send"))}</button>
     <div class="hint" style="margin-top:6px">${esc(t("d_approx"))}</div>`;
   updateDesignerInfo();
