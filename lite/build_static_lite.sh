@@ -38,6 +38,20 @@ function openXp() {
 document.title = "NestBox Lite";
 new MutationObserver(() => { if (document.title !== "NestBox Lite") document.title = "NestBox Lite"; })
   .observe(document.querySelector("title"), { childList: true });
+
+/* Lite esconde la consola/devtools a propósito (protección), así que un error de JS ahí sería
+   invisible. Lo mandamos al servidor para que quede en <datos>/client_errors.log — ese archivo
+   sí lo puede mandar quien reporte un bug, aunque no vea la consola del navegador. */
+function _nbReportErr(message, stack) {
+  try {
+    fetch("/api/_debug/jslog", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: String(message || ""), stack: String(stack || ""), url: location.href, ua: navigator.userAgent }),
+    });
+  } catch (e) { /* ignore */ }
+}
+window.addEventListener("error", e => _nbReportErr(e.message, e.error && e.error.stack || (e.filename + ":" + e.lineno + ":" + e.colno)));
+window.addEventListener("unhandledrejection", e => _nbReportErr("unhandledrejection: " + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack || ""));
 JS
 
 node lite/minify.mjs

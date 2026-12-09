@@ -5,6 +5,7 @@ import sys
 import os
 import re
 import uuid
+import datetime
 from collections import OrderedDict
 from typing import Literal
 
@@ -1266,7 +1267,28 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.16"
+APP_VERSION = "0.10.17"
+
+
+class ClientLogReq(BaseModel):
+    message: str = Field("", max_length=4000)
+    stack: str = Field("", max_length=8000)
+    url: str = Field("", max_length=500)
+    ua: str = Field("", max_length=300)
+
+
+@app.post("/api/_debug/jslog")
+def client_log(req: ClientLogReq):
+    """NestBox Lite hides the console/devtools on purpose (protección), so when something breaks
+    there the browser-side error would otherwise be invisible. lite.js reports window.onerror and
+    unhandledrejection here; we just append it next to the data folder so it shows up in support logs."""
+    try:
+        os.makedirs(boxes.DATA, exist_ok=True)
+        with open(os.path.join(boxes.DATA, "client_errors.log"), "a", encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} {req.url} | {req.ua}\n{req.message}\n{req.stack}\n\n")
+    except OSError:
+        pass
+    return {"ok": True}
 
 
 @app.get("/api/health")

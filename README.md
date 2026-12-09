@@ -423,3 +423,12 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - Verificado con pruebas automatizadas contra el bundle real de Lite: el botón de sangrado aparece, el POST
   a `/api/box/bleed` se dispara y el rol cambia correctamente; los selects de rol del editor de líneas
   también responden sin errores.
+
+## v0.10.17 — NestBox Lite: reportar errores de JS al archivo de registro
+- Lite oculta la consola/devtools a propósito (protección del código), así que cuando algo truena ahí del
+  lado del navegador, antes era invisible — ni el usuario ni nosotros lo veíamos.
+- Ahora cualquier error de JavaScript (`window.onerror`) o promesa rechazada sin atrapar se manda solo,
+  en segundo plano, a `POST /api/_debug/jslog`, que lo agrega a `<carpeta de datos>/client_errors.log`
+  (en el .exe: `%LOCALAPPDATA%\NestBoxLite\data\client_errors.log`).
+- No cambia nada visible para quien usa la app; es puramente diagnóstico para cuando alguien reporte
+  "algo no funcionó" y no tengamos forma de ver qué pasó en su navegador.
