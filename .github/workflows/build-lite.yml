@@ -29,9 +29,24 @@ jobs:
       - name: Build NestBoxLite.exe
         run: pyinstaller lite/NestBoxLite.spec --noconfirm
 
+      - name: Mostrar advertencias de PyInstaller (diagnóstico)
+        shell: bash
+        run: |
+          echo "---- warn-NestBoxLite.txt ----"
+          cat build/NestBoxLite/warn-NestBoxLite.txt || true
+          echo "---- ¿quedó app.main en el TOC? ----"
+          python -c "data = open('build/NestBoxLite/Analysis-00.toc','rb').read(); print('app.main' in str(data))"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: NestBoxLite-windows
           path: dist/NestBoxLite.exe
           retention-days: 90
+
+      - name: Upload PyInstaller warnings (diagnóstico)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyinstaller-warnings
+          path: build/NestBoxLite/warn-NestBoxLite.txt
+          retention-days: 7
