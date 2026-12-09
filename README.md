@@ -432,3 +432,15 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
   (en el .exe: `%LOCALAPPDATA%\NestBoxLite\data\client_errors.log`).
 - No cambia nada visible para quien usa la app; es puramente diagnóstico para cuando alguien reporte
   "algo no funcionó" y no tengamos forma de ver qué pasó en su navegador.
+
+## v0.10.18 — Fix: NestBox Lite — con 2+ diseños, la vista previa (antes de nestear) solo mostraba el primero
+- Mismo patrón del fix de sangrado (v0.10.16), en otra función: `previewItems` (la vista «Ver en el
+  pliego» antes de calcular el nesting) se consulta como `window.previewItems` pero se llama como
+  `previewItems()`. Terser la reservaba... salvo que a esta no la habíamos agregado todavía. Con 2+
+  diseños subidos, esa vista previa caía siempre al resultado de "un solo diseño en el origen",
+  dando la impresión de que solo se había acomodado el primero (aunque el cálculo del nesting en sí
+  — una vez corrías «Calcular nesting» — sí tomaba ambos diseños correctamente).
+- De paso se encontró y arregló el mismo patrón en `extraBody` (bajo riesgo: solo afecta opciones de
+  sobrantes/plancha que Lite no expone, pero se dejó consistente).
+- Verificado con los archivos reales reportados por Eticom: la vista previa ahora muestra ambos
+  diseños, igual que en la versión completa.

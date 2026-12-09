@@ -24,9 +24,13 @@ for (const f of ORDER) bundle += `\n/* ---- ${f} ---- */\n` + (await readFile(pa
 // llama como el nombre ofuscado) y el guard `if (window.afterDesigns)` siempre da falso. Esto
 // rompía TODO el encadenado de hooks (afterDesigns envuelto por studio/bleed/sets/caliper;
 // afterResults envuelto por sets), y por tanto el sangrado y la edición de líneas dejaban de
-// funcionar en el build Lite aunque el mismo código funcionara bien sin minificar. Fix: reservar
-// (no renombrar) estos nombres para que la propiedad global y el identificador sigan coincidiendo.
+// funcionar en el build Lite aunque el mismo código funcionara bien sin minificar. El mismo patrón
+// rompía previewItems (app.js: `window.previewItems ? previewItems() : [{i:0,...}]`) — la vista
+// previa del pliego (antes de calcular el nesting) caía siempre al fallback de un solo diseño,
+// así que con 2+ cajas subidas solo se veía/acomodaba la primera ahí. Fix: reservar (no renombrar)
+// estos nombres para que la propiedad global y el identificador sigan coincidiendo.
 const RESERVED = ["afterDesigns", "afterNest", "afterResults", "photoSvg", "blockedSvg", "remnantsSvg",
+  "previewItems", "extraBody",
   "state", "api", "I18N", "esc"];
 
 const out = await minify(bundle, {
