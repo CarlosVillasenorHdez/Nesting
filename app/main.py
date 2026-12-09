@@ -33,6 +33,29 @@ STATIC = os.path.join(os.path.dirname(BASE), "static_lite" if NESTBOX_LITE else 
 app = FastAPI(title="NestBox", version="0.1.0")
 app.add_middleware(GZipMiddleware, minimum_size=900, compresslevel=5)
 
+# Acceso por "link privado": si se define NESTBOX_ACCESS_KEY (hospedado en la nube, p. ej. Render),
+# toda petición necesita esa clave una vez — por ?key=... en la URL o por una cookie que se guarda
+# tras la primera visita con la clave correcta. Sin la clave (uso local / .exe de escritorio) este
+# candado no hace nada. No es una cuenta de usuario: solo evita que alguien con la URL adivinada
+# (o un buscador) entre sin el link que Eticom comparte con ingeniería.
+_ACCESS_KEY = os.environ.get("NESTBOX_ACCESS_KEY", "")
+_ACCESS_COOKIE = "nb_access"
+if _ACCESS_KEY:
+    from fastapi import Request
+    from fastapi.responses import PlainTextResponse
+
+    @app.middleware("http")
+    async def _access_gate(request: Request, call_next):
+        if request.url.path in ("/api/health",):
+            return await call_next(request)
+        key = request.query_params.get("key") or request.cookies.get(_ACCESS_COOKIE)
+        if key != _ACCESS_KEY:
+            return PlainTextResponse("Acceso restringido. Pide el link a quien administra NestBox.", status_code=403)
+        resp = await call_next(request)
+        if request.query_params.get("key") == _ACCESS_KEY:
+            resp.set_cookie(_ACCESS_COOKIE, _ACCESS_KEY, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax")
+        return resp
+
 
 class LRU(OrderedDict):
     def __init__(self, cap):
