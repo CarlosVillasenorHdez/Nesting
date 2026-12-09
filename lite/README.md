@@ -27,3 +27,11 @@ El artefacto `NestBoxLite.exe` queda en `dist_lite/`. Entrega solo ese archivo a
 bash lite/build_static_lite.sh                 # genera static_lite/ (copia recortada y minificada)
 NESTBOX_LITE=1 python -m uvicorn app.main:app --port 8766
 ```
+
+## Nota sobre protección (pendiente de endurecer)
+`lite/compile_app.py` compila `app/` a bytecode (.pyc) para no empacar el .py legible, pero el análisis
+automático de PyInstaller (necesario para detectar fastapi/shapely/numpy/etc.) a veces también extrae
+algunos .py de `app/` como dato en texto plano por su cuenta (es el mismo bug que nos hacía perder
+`app/main.py` — ver commits de diagnóstico). Mientras no se excluya `app` del análisis automático y se
+declaren a mano sus dependencias externas, no hay garantía de que *ningún* .py quede legible en
+`%TEMP%` mientras corre el programa. Pendiente si se quiere subir el nivel de protección.

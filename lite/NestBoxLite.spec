@@ -5,12 +5,10 @@ import sys
 from PyInstaller.utils.hooks import collect_submodules
 block_cipher = None
 root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(SPEC)), ".."))
-sys.path.insert(0, root)   # collect_submodules("app") corre antes de que Analysis() aplique pathex: sin esto no encuentra el paquete y se queda callado
+sys.path.insert(0, root)
 
 _app_submodules = collect_submodules("app")
-if not _app_submodules:
-    raise SystemExit("collect_submodules('app') no encontró nada — revisa que 'root' apunte al repo (tiene app/__init__.py)")
-print(f"[NestBoxLite] empacando {len(_app_submodules)} submódulos de app/: {_app_submodules}")
+print(f"[NestBoxLite] collect_submodules('app'): {len(_app_submodules)} -> {_app_submodules}")
 
 a = Analysis(
     [os.path.join(root, "lite", "desktop.py")],
@@ -18,16 +16,17 @@ a = Analysis(
     binaries=[],
     datas=[
         (os.path.join(root, "static_lite"), "static_lite"),
+        # PyInstaller a veces reclasifica mal algunos .py de un paquete propio entre "código puro" (PYZ) y
+        # "dato" al armar un .exe de un solo archivo, y deja algunos módulos fuera de ambos sin avisar — nos
+        # pasó con app/main.py y app/boxes.py (quedaban ausentes del extraído en tiempo de ejecución aunque
+        # la build terminaba "bien"). Para no depender de esa heurística, se empaca app/ ya compilado a
+        # bytecode (.pyc, generado por lite/compile_app.py — sin los .py) como dato: así siempre queda en
+        # disco al arrancar y Python lo importa de forma normal, sin pasar por el PYZ ni dejar texto legible.
+        (os.path.join(root, "lite", "_app_compiled", "app"), "app"),
     ],
-    # "from app.main import app" está dentro de una función, no a nivel de módulo: el análisis estático de
-    # PyInstaller a veces no baja a los submódulos de un paquete propio en ese caso (ModuleNotFoundError:
-    # app.main en tiempo de ejecución aunque la build compile bien). collect_submodules fuerza a incluirlos todos.
     hiddenimports=_app_submodules + ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"],
     hookspath=[],
     runtime_hooks=[],
-    # main.py importa todos los módulos de app/ siempre (las rutas de CNC/plan/verify/stock solo quedan
-    # desactivadas en tiempo de ejecución por NESTBOX_LITE=1 en desktop.py). Van empacados como bytecode
-    # compilado dentro del .exe, no como .py legible — no se puede excluirlos de la build sin romper el import.
     noarchive=False,
     cipher=block_cipher,
 )

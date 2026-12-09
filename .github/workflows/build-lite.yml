@@ -26,6 +26,9 @@ jobs:
           cd lite && npm install --no-fund --no-audit && cd ..
           bash lite/build_static_lite.sh
 
+      - name: Compile app/ to bytecode (no .py en el .exe)
+        run: python lite/compile_app.py
+
       - name: Build NestBoxLite.exe
         run: pyinstaller lite/NestBoxLite.spec --noconfirm
 
