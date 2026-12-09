@@ -9,7 +9,7 @@ import { fileURLToPath } from "url";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = path.join(ROOT, "static_lite");
 const ORDER = ["config.js", "help.js", "app.js", "parts.js", "studio.js", "ux.js", "bleed.js", "sets.js",
-  "grainsel.js", "layoutfit.js", "session.js", "caliper.js", "exportpdf.js", "preview.js", "manual.js", "lite.js"];
+  "grainsel.js", "layoutfit.js", "session.js", "project.js", "caliper.js", "exportpdf.js", "preview.js", "manual.js", "lite.js"];
 
 let bundle = "function openPlan(){}\n";   // stub: el plano de troquelado no existe en Lite
 for (const f of ORDER) bundle += `\n/* ---- ${f} ---- */\n` + (await readFile(path.join(DIR, f), "utf8"));

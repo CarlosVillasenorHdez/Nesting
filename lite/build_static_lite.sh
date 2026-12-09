@@ -47,7 +47,7 @@ echo "static_lite/ listo ($(du -sh static_lite | cut -f1))"
 python3 - <<'PY'
 p = "static_lite/index.html"
 files = ["config.js","help.js","app.js","parts.js","studio.js","ux.js","bleed.js","sets.js",
-         "grainsel.js","layoutfit.js","session.js","caliper.js","exportpdf.js","preview.js","manual.js","lite.js"]
+         "grainsel.js","layoutfit.js","session.js","project.js","caliper.js","exportpdf.js","preview.js","manual.js","lite.js"]
 lines, out, inserted = open(p).read().split("\n"), [], False
 for ln in lines:
     if any(f'/static/{f}"' in ln for f in files) or "function openPlan(){}" in ln:

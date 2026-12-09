@@ -402,3 +402,10 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 
 ## v0.10.13 — Valores por defecto de la prensa Eticom
 - Pliego 750 × 530 mm (preset «750 × 530 (Eticom)»), pinza 10, cola 10, izquierda 5, derecha 5. Quien ya tenga valores guardados en su navegador conserva los suyos.
+
+## v0.10.15 — Guardar / abrir proyecto
+- Nuevos botones «💾 Guardar proyecto» y «📂 Abrir proyecto» junto a las exportaciones.
+- Guarda un archivo .json con la geometría completa de cada diseño (no solo una referencia), sus roles
+  de línea, sangrado, grano y cantidades — se puede reabrir después en esta misma computadora, en otra,
+  o más adelante en una versión con más funciones, sin depender de que el servidor conserve el trabajo.
+- Disponible tanto en la versión completa como en NestBox Lite.
