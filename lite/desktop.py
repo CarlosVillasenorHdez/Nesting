@@ -88,11 +88,58 @@ Instálalo desde <u>https://go.microsoft.com/fwlink/p/?LinkId=2124703</u> y vuel
 (Casi siempre ya viene en Windows 10/11, pero puede faltar en equipos con Windows desactualizado.)</div></body>"""
 
 
+class _Api:
+    """Puente JS -> Python para 'descargar' archivos: el backend edgechromium de pywebview no
+    presenta un diálogo nativo de 'Guardar como' por sí solo (a diferencia de un navegador normal),
+    así que un <a href> o un Blob+download simplemente no hacen nada visible. lite.js llama a estos
+    métodos (vía window.pywebview.api) en vez de dejar que el navegador maneje la descarga."""
+
+    def __init__(self, port):
+        self.port = port
+
+    def _save(self, data, suggested_name):
+        import webview
+        try:
+            result = webview.windows[0].create_file_dialog(webview.SAVE_DIALOG, save_filename=suggested_name)
+        except Exception:
+            _log("create_file_dialog falló:\n" + traceback.format_exc())
+            return {"ok": False, "error": "no se pudo abrir el diálogo de guardar"}
+        if not result:
+            return {"ok": False, "cancelled": True}
+        dest = result if isinstance(result, str) else result[0]
+        try:
+            with open(dest, "wb") as f:
+                f.write(data)
+            return {"ok": True, "path": dest}
+        except Exception as e:
+            _log(f"no se pudo escribir {dest}:\n" + traceback.format_exc())
+            return {"ok": False, "error": str(e)}
+
+    def save_export(self, path, suggested_name):
+        """path: una ruta de la API interna (p. ej. /api/layouts/XXX/export/pdf) que ya trae el archivo listo."""
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=60) as r:
+                data = r.read()
+        except Exception as e:
+            _log(f"save_export: no se pudo bajar {path}:\n" + traceback.format_exc())
+            return {"ok": False, "error": str(e)}
+        return self._save(data, suggested_name)
+
+    def save_bytes(self, b64data, suggested_name):
+        """Para contenido armado en el navegador (p. ej. 'Guardar proyecto', que es JSON hecho en JS)."""
+        import base64
+        try:
+            data = base64.b64decode(b64data)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+        return self._save(data, suggested_name)
+
+
 def main():
     import webview
     port = _free_port()
     threading.Thread(target=_run_server, args=(port,), daemon=True).start()
-    window = webview.create_window("NestBox Lite — Eticom", html=_LOADING_HTML, width=1500, height=950, min_size=(1100, 700))
+    window = webview.create_window("NestBox Lite — Eticom", html=_LOADING_HTML, width=1500, height=950, min_size=(1100, 700), js_api=_Api(port))
     try:
         # gui="edgechromium": fuerza el motor moderno (Edge/Chromium). Sin esto, pywebview puede caer en
         # silencio al motor viejo de Internet Explorer (mshtml) si no encuentra el WebView2 Runtime, y ese

@@ -175,6 +175,16 @@
     e.preventDefault(); e.stopImmediatePropagation(); let href = a.getAttribute("href");
     const r = await _fetch(`/api/layouts/${m[1]}/exists`);
     if (!r.ok) { const h = await healLayout(m[1]); if (!h) { say(es() ? "El nesting ya no está en el servidor: vuelve a calcular." : "The nesting is no longer on the server: calculate again.", true); return; } href = href.split(h[0]).join(h[1]); try { setExports(); } catch (er) { /* ignore */ } }
+    /* NestBox Lite (.exe de escritorio, pywebview): este listener intercepta el clic ANTES que
+       cualquier otro (stopImmediatePropagation arriba), así que si no se redirige aquí al puente
+       nativo, el <a> cae al click-por-anchor normal de abajo, que en pywebview/edgechromium no
+       muestra diálogo de "Guardar como" — el clic no hace nada visible. */
+    if (typeof nbDownloadUrl === "function" && window.pywebview && window.pywebview.api && window.pywebview.api.save_export) {
+      const ext = (/\/export\/([a-z0-9]+)(?:[/?]|$)/.exec(href) || [, "pdf"])[1];
+      const names = { pdf: "nestbox-produccion.pdf", dxf: "nestbox.dxf", svg: "nestbox.svg", csv: "nestbox-reporte.csv" };
+      nbDownloadUrl(href, names[ext] || ("nestbox." + ext));
+      return;
+    }
     const tmp = document.createElement("a"); tmp.dataset.nb = "1"; tmp.href = href; if (a.hasAttribute("download")) tmp.download = a.getAttribute("download"); if (a.target) tmp.target = a.target; document.body.appendChild(tmp); tmp.click(); tmp.remove();
   }, true);
 

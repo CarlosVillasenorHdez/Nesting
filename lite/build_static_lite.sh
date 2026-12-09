@@ -29,12 +29,38 @@ cat > static_lite/lite.js <<'JS'
 /* NestBox Lite (Ingeniería): solo carga, edición de diseño, sangrado, cotas, acomodo de 2+ cajas y exportar PDF/DXF.
    "Exportar PDF…" ya no pregunta qué documento: siempre baja el archivo de producción limpio
    (geometría del pliego: cortes, hendidos, sangrado y marcas — sin ficha del suaje ni CNC). */
+
+/* El .exe de escritorio corre dentro de pywebview (backend edgechromium), que a diferencia de un
+   navegador normal NO presenta un diálogo nativo de "Guardar como" para <a href download> ni para
+   un Blob — el clic simplemente no hace nada visible. Cuando pywebview expone su API (desktop.py
+   registra save_export/save_bytes), la usamos; si no (navegador normal / futura versión web), cae
+   de vuelta al descargar-por-anchor de siempre, que ahí sí funciona. */
+function nbDownloadUrl(url, filename) {
+  const api = window.pywebview && window.pywebview.api;
+  if (api && api.save_export) {
+    api.save_export(url, filename).then(r => { if (r && !r.ok && !r.cancelled) toast((typeof lang !== "undefined" && lang === "es" ? "No se pudo guardar: " : "Could not save: ") + (r.error || "?"), true); });
+    return;
+  }
+  const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+}
+function nbDownloadBlob(blob, filename) {
+  const api = window.pywebview && window.pywebview.api;
+  if (api && api.save_bytes) {
+    const reader = new FileReader();
+    reader.onload = () => { const b64 = String(reader.result).split(",")[1] || ""; api.save_bytes(b64, filename).then(r => { if (r && !r.ok && !r.cancelled) toast((typeof lang !== "undefined" && lang === "es" ? "No se pudo guardar: " : "Could not save: ") + (r.error || "?"), true); }); };
+    reader.readAsDataURL(blob);
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+}
 function openXp() {
   if (!state.layout) return;
-  const a = document.createElement("a");
-  a.href = `/api/layouts/${state.layout.layout_id}/export/pdf`; a.download = "";
-  document.body.appendChild(a); a.click(); a.remove();
+  nbDownloadUrl(`/api/layouts/${state.layout.layout_id}/export/pdf`, "nestbox-produccion.pdf");
 }
+/* DXF/SVG/CSV: el clic en esos <a href="/api/layouts/.../export/..."> lo intercepta primero
+   session.js (revisa que el layout siga vivo en el servidor antes de bajar el archivo) y desde
+   ahí, si detecta el puente de pywebview, llama nbDownloadUrl directamente — no hace falta otro
+   listener aquí (uno aparte nunca se ejecutaba: session.js ya corta la propagación del evento). */
 document.title = "NestBox Lite";
 new MutationObserver(() => { if (document.title !== "NestBox Lite") document.title = "NestBox Lite"; })
   .observe(document.querySelector("title"), { childList: true });

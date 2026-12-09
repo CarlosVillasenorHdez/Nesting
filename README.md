@@ -444,3 +444,22 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
   sobrantes/plancha que Lite no expone, pero se dejó consistente).
 - Verificado con los archivos reales reportados por Eticom: la vista previa ahora muestra ambos
   diseños, igual que en la versión completa.
+
+## v0.10.19 — Fix: NestBox Lite — los botones de exportar/guardar/abrir no hacían nada en el .exe
+- Causa real: el .exe de escritorio corre dentro de pywebview (backend edgechromium), que no muestra
+  el diálogo nativo de "Guardar como" para una descarga normal de navegador — el clic no hacía nada
+  visible. Para esto se había agregado un puente JS↔Python (`desktop.py` expone `save_export`/
+  `save_bytes`, usados por `nbDownloadUrl`/`nbDownloadBlob` en `lite.js`).
+- Pero el puente no se activaba para "DXF para troquelado", "SVG" ni "Reporte de nesting (CSV)":
+  `session.js` ya intercepta en fase de captura, antes que cualquier otro listener, todo clic sobre
+  un enlace `/api/layouts/.../export/...` (para revisar que el nesting siga vivo en el servidor antes
+  de descargar) y corta la propagación del evento (`stopImmediatePropagation`) — así que el listener
+  nuevo en `lite.js` nunca llegaba a ejecutarse para esos tres botones. "Exportar PDF" sí funcionaba
+  porque su enlace se quita antes del clic (abre un menú/descarga directa en otra función).
+- Fix: en vez de competir con ese interceptor, `session.js` ahora llama directamente a
+  `nbDownloadUrl` cuando detecta el puente de pywebview, justo después de confirmar que el layout
+  sigue existiendo en el servidor (y de sanarlo si hace falta). Se quitó el listener redundante que
+  nunca se ejecutaba.
+- Verificado con los archivos reales de Eticom: los 5 botones (PDF, DXF, SVG, CSV, Guardar proyecto)
+  llaman correctamente al puente nativo cuando está presente, y siguen descargando por el navegador
+  normal cuando no lo está (navegador de escritorio / futura versión web) — sin regresión.

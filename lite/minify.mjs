@@ -31,7 +31,7 @@ for (const f of ORDER) bundle += `\n/* ---- ${f} ---- */\n` + (await readFile(pa
 // estos nombres para que la propiedad global y el identificador sigan coincidiendo.
 const RESERVED = ["afterDesigns", "afterNest", "afterResults", "photoSvg", "blockedSvg", "remnantsSvg",
   "previewItems", "extraBody",
-  "state", "api", "I18N", "esc"];
+  "state", "api", "I18N", "esc", "renderDesigns", "nbDownloadUrl", "nbDownloadBlob"];
 
 const out = await minify(bundle, {
   mangle: { toplevel: true, reserved: RESERVED },

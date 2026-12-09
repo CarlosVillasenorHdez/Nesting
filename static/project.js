@@ -25,9 +25,9 @@ Object.assign(I18N.en, { x_save: "💾 Save project", x_open: "📂 Open project
     try {
       const proj = await buildProject();
       const blob = new Blob([JSON.stringify(proj)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-      a.download = "nestbox-proyecto-" + new Date().toISOString().slice(0, 10) + ".nestbox.json";
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+      const name = "nestbox-proyecto-" + new Date().toISOString().slice(0, 10) + ".nestbox.json";
+      if (typeof nbDownloadBlob === "function") nbDownloadBlob(blob, name);   // .exe de escritorio: ver lite.js
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); }
       say(es() ? "Proyecto guardado." : "Project saved.");
     } catch (e) { say(es() ? "No se pudo guardar el proyecto." : "Could not save the project.", true); }
   }
