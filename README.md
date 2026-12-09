@@ -463,3 +463,22 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - Verificado con los archivos reales de Eticom: los 5 botones (PDF, DXF, SVG, CSV, Guardar proyecto)
   llaman correctamente al puente nativo cuando está presente, y siguen descargando por el navegador
   normal cuando no lo está (navegador de escritorio / futura versión web) — sin regresión.
+
+## v0.10.20 — Fix: el PDF exportado cambiaba de medidas al volver a subirlo
+- `export_pdf` (el "archivo de producción limpio" que exporta tanto Lite como la app completa) dibujaba
+  el pliego reducido/ampliado para caber en una hoja A3/A4 fija, y anotaba la escala ("scale 1:X") en
+  vez de dibujar a tamaño real. El importador de PDF no tiene forma de saber esa escala — lee las
+  coordenadas del PDF asumiendo tamaño real — así que si volvías a subir ese PDF como un suaje nuevo,
+  las medidas salían multiplicadas por esa escala.
+- Fix: la página del PDF ahora es exactamente del tamaño del pliego (más los márgenes fijos del título
+  y el resumen), así que todo se dibuja a escala 1:1 real — ya no hay escala que perder al reimportar.
+  El encabezado ahora dice "true size (1:1)" en vez de la escala. Esto aplica tanto a Lite como a la
+  app completa (es el mismo exportador); una hoja de pliego grande ya no cabe en un papel A3/A4 normal,
+  pero a cambio el archivo sirve como maestro del dibujo a tamaño real, no solo como prueba visual.
+- Nota: este PDF sigue siendo el pliego completo nesteado (todas las copias acomodadas, con márgenes
+  de prensa). Para recuperar un diseño exacto tal cual estaba antes de nestear (sobre todo si el pliego
+  tiene 2+ diseños distintos mezclados), la forma correcta sigue siendo "Guardar proyecto" / "Abrir
+  proyecto", no resubir este PDF.
+- Verificado con los archivos reales de Eticom: el tamaño reportado al resubir el PDF ahora coincide
+  exactamente con el tamaño real del pliego (antes salía escalado). También probado con un pliego de
+  3x2 m (63 cajas) para confirmar que una página de ese tamaño no da problemas.

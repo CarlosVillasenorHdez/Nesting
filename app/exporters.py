@@ -291,15 +291,20 @@ def export_pdf(L: Layout) -> bytes:
 
     s = L.spec
     W, H = s.width, s.height
-    landscape = W > H
-    Pw, Ph = (420, 297) if landscape else (297, 420)  # A3 in mm
+    M = 12
+    top_h, bot_h = 16, 54 + 5.5 * len(L.designs)
+    # True size (1:1): the page is exactly the sheet size plus the title/legend margins, instead of
+    # scaling down to fit a fixed A3/A4 sheet. This matters beyond just printing: this is the file
+    # NestBox Lite offers as the "clean production file" (no die-maker ficha, no CNC), and it's meant
+    # to double as a portable master of the die lines — re-uploading it as a new dieline should
+    # recover the real dimensions. A fit-to-A3 scale (the old behaviour) silently baked the fit ratio
+    # into the drawing, so re-importing it came back scaled down/up by that ratio instead of true size.
+    Pw, Ph = W + 2 * M, H + top_h + bot_h + M
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(Pw * mm, Ph * mm))
     c.setTitle(f"Nesting - {L.name}")
-    M = 12
-    top_h, bot_h = 16, 54 + 5.5 * len(L.designs)
     aw, ah = Pw - 2 * M, Ph - top_h - bot_h - M
-    sc = min(aw / W, ah / H)
+    sc = 1.0
     ox = M + (aw - W * sc) / 2
     oy = bot_h + (ah - H * sc) / 2
 
@@ -309,7 +314,7 @@ def export_pdf(L: Layout) -> bytes:
     c.setFont("Helvetica-Bold", 14)
     c.drawString(M * mm, (Ph - 11) * mm, f"Nesting layout  -  {L.name}")
     c.setFont("Helvetica", 9)
-    c.drawRightString((Pw - M) * mm, (Ph - 11) * mm, f"{len(L.placements)} up   |   sheet {W:g} x {H:g} mm   |   scale 1:{1/sc:.2f}")
+    c.drawRightString((Pw - M) * mm, (Ph - 11) * mm, f"{len(L.placements)} up   |   sheet {W:g} x {H:g} mm   |   true size (1:1)")
 
     ux0, uy0, ux1, uy1 = s.usable()
     # non-usable border (light)
