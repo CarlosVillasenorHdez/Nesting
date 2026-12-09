@@ -32,6 +32,25 @@ def _free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
 
+def _diag():
+    import sys
+    lines = [f"sys.path={sys.path}", f"_MEIPASS={getattr(sys, '_MEIPASS', None)}", f"frozen={getattr(sys, 'frozen', False)}"]
+    try:
+        import app
+        lines.append(f"import app OK: app.__file__={getattr(app, '__file__', None)} app.__path__={list(getattr(app, '__path__', []))}")
+        import pkgutil
+        lines.append(f"pkgutil.iter_modules(app.__path__)={[m.name for m in pkgutil.iter_modules(app.__path__)]}")
+    except Exception:
+        lines.append("import app FALLÓ:\n" + traceback.format_exc())
+    try:
+        import importlib
+        importlib.import_module("app.main")
+        lines.append("importlib.import_module('app.main') OK")
+    except Exception:
+        lines.append("importlib.import_module('app.main') FALLÓ:\n" + traceback.format_exc())
+    _log("diagnóstico:\n" + "\n".join(lines))
+
+
 def _run_server(port):
     try:
         import uvicorn
@@ -43,6 +62,7 @@ def _run_server(port):
         server.run()
     except Exception:
         _log("el servidor interno truena al arrancar:\n" + traceback.format_exc())
+        _diag()
 
 
 def _wait_ready(port, window, timeout=30):
