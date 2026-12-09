@@ -81,13 +81,27 @@ def _wait_ready(port, window, timeout=30):
                       f"<div>No se pudo iniciar el servidor interno.<br>Revisa el registro en {_LOG}</div></body>")
 
 
+_NO_WEBVIEW2_HTML = """<body style="background:#1e1e1e;color:#f55;font:16px sans-serif;
+display:grid;place-items:center;height:100vh;margin:0;text-align:center">
+<div>Falta el <b>Microsoft Edge WebView2 Runtime</b> en esta computadora.<br><br>
+Instálalo desde <u>https://go.microsoft.com/fwlink/p/?LinkId=2124703</u> y vuelve a abrir NestBox Lite.<br>
+(Casi siempre ya viene en Windows 10/11, pero puede faltar en equipos con Windows desactualizado.)</div></body>"""
+
+
 def main():
     import webview
     port = _free_port()
     threading.Thread(target=_run_server, args=(port,), daemon=True).start()
     window = webview.create_window("NestBox Lite — Eticom", html=_LOADING_HTML, width=1500, height=950, min_size=(1100, 700))
-    # pywebview corre esta función en su propio hilo, ya con el loop de la ventana listo
-    webview.start(_wait_ready, (port, window), debug=False, private_mode=False)   # debug=False: sin menú contextual ni herramientas de desarrollador
+    try:
+        # gui="edgechromium": fuerza el motor moderno (Edge/Chromium). Sin esto, pywebview puede caer en
+        # silencio al motor viejo de Internet Explorer (mshtml) si no encuentra el WebView2 Runtime, y ese
+        # motor no entiende buena parte del JS moderno de la app — se ve "medio roto" sin ningún error visible.
+        webview.start(_wait_ready, (port, window), gui="edgechromium", debug=False, private_mode=False)
+    except Exception:
+        _log("no se pudo iniciar con gui='edgechromium' (falta WebView2 Runtime?):\n" + traceback.format_exc())
+        window.load_html(_NO_WEBVIEW2_HTML)
+        webview.start(debug=False, private_mode=False)   # deja la ventana abierta mostrando el aviso
 
 
 if __name__ == "__main__":
