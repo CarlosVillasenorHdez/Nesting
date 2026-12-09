@@ -16,9 +16,11 @@ Object.assign(I18N.en, {
   d_save: "Save to catalogue", d_save_new: "Save as new", d_open_cat: "Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "Send to nesting", d_load: "Load a file to edit",
   d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
-  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type",
+  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_rect: "Rectangle", e_dim: "Dimension", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type",
   e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
   e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels. Switches to Nodes once the circle is placed, so you can select or delete it right away.",
+  e_hint_rect: "Click one corner, then the opposite corner (shown live). Esc cancels. Switches to Nodes once it's placed.",
+  e_hint_dim: "Click two points to drop a permanent dimension line between them, like Smart Dimension in a CAD program — keep clicking to add more. Shift+click an existing dimension to remove it.",
   e_hint_trim: "Click the part of a line you want to remove, up to where it crosses another line.",
   e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
   e_trim_none: "No crossing found on that line to trim to.",
@@ -41,9 +43,11 @@ Object.assign(I18N.es, {
   d_save: "Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "Enviar a nesting", d_load: "Cargar un archivo para editar",
   d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
-  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea",
+  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_rect: "Rectángulo", e_dim: "Cota", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea",
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
   e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela. Al terminar pasa a Nodos, para que puedas seleccionar o borrar el círculo de una vez.",
+  e_hint_rect: "Clic en una esquina y clic otra vez en la esquina opuesta (se ve en vivo). Esc cancela. Al terminar pasa a Nodos.",
+  e_hint_dim: "Clic en dos puntos para colocar una cota permanente entre ellos, como \"Cota inteligente\" en un programa CAD — sigue haciendo clic para agregar más. Shift+clic sobre una cota existente la borra.",
   e_hint_trim: "Clic en la parte de una línea que quieras quitar, hasta donde cruce otra línea.",
   e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_trim_none: "No se encontró un cruce en esa línea para recortar.",
@@ -107,7 +111,7 @@ async function enterDesign() {
 async function newBox(tpl) {
   endEdit();
   const info = ST.tpl.find(x => x.key === tpl) || ST.tpl[0]; const params = {}; info.params.forEach(p => params[p.k] = p.default);
-  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], id: null, edited: false };
+  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], dims: [], id: null, edited: false };
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
   ST.idx = -1; await regen(true);
 }
@@ -204,14 +208,14 @@ async function loadIntoDesigner(rec) {
   endEdit(); ST.keep = rec.keep || null; /* settings of the nesting design (quantity, grain, glue grooves, calibre…) to hand back to the design the designer creates */ ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
   if (document.body.dataset.mode !== "design") { state.mode = "design"; localStorage.setItem("nestbox2.mode", "design"); document.body.dataset.mode = "design"; $("tabSheet").style.display = "none"; renderModeSeg(); }
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1); ST.idx = -1;
-  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, id: rec.id || null, edited: !!(rec.edited) || !rec.template };
+  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, dims: rec.dims || [], id: rec.id || null, edited: !!(rec.edited) || !rec.template };
   if (rec.template && rec.params && !rec.edited && rec.paramOnly) { ST.box.edited = false; }
   const r = await jpost("/api/box/from_paths", { name: rec.name, paths: rec.paths }); applyDie(r.dieline, r.paths, true);
   renderDesigner();
 }
 async function saveBox(asNew) {
   const b = ST.box; if (!b) return; endEdit();
-  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths };
+  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths, dims: b.dims || [] };
   try {
     const r = !asNew && b.id ? await api(`/api/boxes/${b.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }) : await jpost("/api/boxes", payload);
     b.id = r.id; const d = sdesign(); if (d) d.box_id = r.id; toast(t("d_saved")); renderDesigner();
@@ -252,9 +256,9 @@ async function renderCatalog(reset) {
     const id = card.dataset.id, a = btn.dataset.a;
     try {
       if (a === "del") { if (!confirm(t("c_confirm"))) return; await api(`/api/boxes/${id}`, { method: "DELETE" }); renderCatalog(); return; }
-      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths }); renderCatalog(); return; }
+      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths, dims: full.dims || [] }); renderCatalog(); return; }
       const full = await api(`/api/boxes/${id}/use`, { method: "POST" }), src = (await api("/api/boxes")).find(x => x.id === id);
-      if (a === "open") { $("mBoxes").classList.remove("on"); hideHome(); await loadIntoDesigner({ id, name: src.name, template: src.template, params: src.params, paths: full.paths, edited: false }); if (src.template) { ST.box.edited = false; await regen(true); renderDesigner(); } }
+      if (a === "open") { $("mBoxes").classList.remove("on"); hideHome(); await loadIntoDesigner({ id, name: src.name, template: src.template, params: src.params, paths: full.paths, dims: full.dims, edited: false }); if (src.template) { ST.box.edited = false; await regen(true); renderDesigner(); } }
       if (a === "use") {
         if (state.designs.length >= 6) { toast(t("max_designs"), true); return; }
         const d = mkDesign(full.dieline); d.box_id = id; state.designs.push(d); $("mBoxes").classList.remove("on"); hideHome();
@@ -300,6 +304,8 @@ const ED_ICON = {
   move: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4"/><rect x="6.3" y="6.3" width="3.4" height="3.4"/></svg>`,
   line: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="3" cy="13" r="1.3" fill="currentColor" stroke="none"/><line x1="3" y1="13" x2="13" y2="3"/><circle cx="13" cy="3" r="1.3" fill="currentColor" stroke="none"/></svg>`,
   circle: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="5.3"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/></svg>`,
+  rect: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="4" width="11" height="8" rx=".3"/></svg>`,
+  dim: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><line x1="2.5" y1="4" x2="2.5" y2="12"/><line x1="13.5" y1="4" x2="13.5" y2="12"/><line x1="2.5" y1="8" x2="13.5" y2="8"/><path d="M2.5 8l2.6-1.4v2.8z" fill="currentColor" stroke="none"/><path d="M13.5 8l-2.6-1.4v2.8z" fill="currentColor" stroke="none"/></svg>`,
   trim: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="4" cy="4" r="1.6"/><circle cx="4" cy="12" r="1.6"/><line x1="5.2" y1="5.2" x2="13" y2="13"/><line x1="5.2" y1="10.8" x2="13" y2="3"/></svg>`,
   split: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="8" x2="14" y2="8"/><circle cx="8" cy="8" r="1.8" fill="#fff" stroke="currentColor"/></svg>`,
   role: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="2" y1="5" x2="14" y2="5"/><line x1="2" y1="11" x2="6" y2="11" stroke-dasharray="2 2"/><line x1="8" y1="11" x2="14" y2="11" stroke-dasharray="2 2"/></svg>`,
@@ -313,7 +319,7 @@ function renderEdTools() {
   if (!EL) return;
   if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return; }
   edEntry.style.display = "none"; edBar.style.display = "flex"; updateEdCursor();
-  const tools = [["move", "e_move"], ["line", "e_line"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["del", "e_del"]];
+  const tools = [["move", "e_move"], ["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["dim", "e_dim"], ["del", "e_del"]];
   EL.innerHTML = `<button class="btn pri sm" id="edOff">${esc(t("e_done"))}</button>
     <span class="sep"></span>
     <span class="lbl">${esc(t("e_tools_lbl"))}</span>
@@ -328,14 +334,14 @@ function renderEdTools() {
 }
 function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) : ""; }
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
-function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
+function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
 function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
 let syncT = 0;
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
-const snap_ = () => JSON.stringify(ST.box.paths);
+const snap_ = () => JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [] });
 function push() { E.hist.push(snap_()); if (E.hist.length > 80) E.hist.shift(); E.fut = []; renderEdTools(); }
-function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); ST.box.paths = JSON.parse(E.hist.pop()); E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
-function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); ST.box.paths = JSON.parse(E.fut.pop()); E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
+function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); const s = JSON.parse(E.hist.pop()); ST.box.paths = s.paths; ST.box.dims = s.dims; E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
+function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); const s = JSON.parse(E.fut.pop()); ST.box.paths = s.paths; ST.box.dims = s.dims; E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
 document.body.insertAdjacentHTML("beforeend", "");
 $("cw").insertAdjacentHTML("beforeend", `<div class="ov" id="edPanel" style="display:none"></div>`);
 
@@ -343,6 +349,7 @@ const segsOf = p => { const n = p.pts.length, c = p.closed ? n : n - 1, o = []; 
 function dSeg(px, py, a, b) { const ax = sx(a[0]), ay = sy(a[1]), bx = sx(b[0]), by = sy(b[1]), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy; let u = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0; u = Math.max(0, Math.min(1, u)); return [Math.hypot(px - (ax + u * dx), py - (ay + u * dy)), u]; }
 function hitNode(px, py) { let best = null, bd = 9; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = { pi, ni }; } })); return best; }
 function hitSeg(px, py) { let best = null, bd = 7; ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => { const [d, u] = dSeg(px, py, p.pts[i], p.pts[j]); if (d < bd) { bd = d; best = { pi, si: i, sj: j, u }; } })); return best; }
+function hitDim(px, py) { let best = null, bd = 9; (ST.box.dims || []).forEach((m, mi) => { const [d] = dSeg(px, py, m.a, m.b); if (d < bd) { bd = d; best = mi; } }); return best; }
 function snapEd(px, py, ortho, from, skip) {
   let x = wx(px), y = wy(py), best = null, bd = 10;
   ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = q; } }));
@@ -476,6 +483,28 @@ svg.addEventListener("pointerdown", e => {
     }
     render(); return;
   }
+  if (E.tool === "rect") {
+    const p = snapEd(px, py, false, null);
+    if (!E.pend) { E.pend = [p[0], p[1]]; }
+    else {
+      const x0 = Math.min(E.pend[0], p[0]), x1 = Math.max(E.pend[0], p[0]), y0 = Math.min(E.pend[1], p[1]), y1 = Math.max(E.pend[1], p[1]);
+      if (x1 - x0 > 0.1 && y1 - y0 > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }); weldCollinear(); syncSoon(); }
+      /* a rectangle is one finished element too — same reasoning as the circle tool above */
+      E.pend = null; E.tool = "move"; renderEdTools(); hintEd();
+    }
+    render(); return;
+  }
+  if (E.tool === "dim") {
+    if (e.shiftKey) { const di = hitDim(px, py); if (di !== null) { push(); ST.box.dims.splice(di, 1); E.hovDim = null; syncSoon(); render(); return; } }
+    const p = snapEd(px, py, e.shiftKey, E.pend);
+    if (!E.pend) { E.pend = [p[0], p[1]]; }
+    else {
+      const d = Math.hypot(p[0] - E.pend[0], p[1] - E.pend[1]);
+      if (d > 0.05) { push(); (ST.box.dims = ST.box.dims || []).push({ a: E.pend, b: [p[0], p[1]] }); syncSoon(); }
+      E.pend = null;   /* a dimension tool stays active, like Smart Dimension in a CAD program, so several can be placed in a row */
+    }
+    render(); return;
+  }
   if (E.tool === "trim" && hs) { trimAt(hs.pi, hs.si, hs.u); syncSoon(); render(); return; }
   if (E.tool === "del") {
     const pi = hs ? hs.pi : (hn ? hn.pi : null), closedHit = pi !== null && ST.box.paths[pi] && ST.box.paths[pi].closed;
@@ -513,7 +542,8 @@ svg.addEventListener("pointermove", e => {
     if (!d.moved) { push(); d.moved = true; }
     d.grp.forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [p[0], p[1]]; }); d.cur = [p[0], p[1]]; e.stopImmediatePropagation(); showNodePanel(); render(); return;
   }
-  E.cur = snapEd(px, py, e.shiftKey, E.pend); E.hov = E.tool === "move" ? hitNode(px, py) : (hitSeg(px, py) || null); if (E.tool === "move" && !E.hov) E.hov = null; scheduleRender();
+  E.cur = snapEd(px, py, e.shiftKey, E.pend); E.hov = E.tool === "move" ? hitNode(px, py) : (hitSeg(px, py) || null); if (E.tool === "move" && !E.hov) E.hov = null;
+  E.hovDim = E.tool === "dim" ? hitDim(px, py) : null; scheduleRender();
 }, true);
 svg.addEventListener("pointerup", e => { if (E.drag) { const dd = E.drag; if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm"; const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) { weldCollinear(); syncSoon(); } showNodePanel(); render(); } }, true);
 document.addEventListener("keydown", e => {
@@ -522,7 +552,7 @@ document.addEventListener("keydown", e => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
   else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
-  else { const k = { v: "move", l: "line", c: "circle", t: "trim", x: "del", r: "role", s: "split" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; renderEdTools(); hintEd(); render(); } }
+  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; renderEdTools(); hintEd(); render(); } }
 });
 function segInfo() {
   if (!E.seg) return null; const p = ST.box.paths[E.seg.pi]; if (!p || !p.pts[E.seg.si] || !p.pts[E.seg.sj]) return null;
@@ -674,7 +704,24 @@ function editorSvg() {
         + TX(sx(E.pend[0]), sy(E.pend[1]) - rad * v.s - 8, `r ${rad.toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); }
     if (E.cur) o += cursorMark(E.cur);
   }
+  if (E.tool === "rect") {
+    if (E.pend) { const q = E.cur || E.pend, x0 = Math.min(E.pend[0], q[0]), x1 = Math.max(E.pend[0], q[0]), y0 = Math.min(E.pend[1], q[1]), y1 = Math.max(E.pend[1], q[1]);
+      o += `<rect x="${sx(x0)}" y="${sy(y1)}" width="${(x1 - x0) * v.s}" height="${(y1 - y0) * v.s}" fill="none" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/><circle cx="${sx(E.pend[0])}" cy="${sy(E.pend[1])}" r="2.5" fill="#6d28d9"/>`
+        + TX(sx((x0 + x1) / 2), sy(y0) + 16, `${(x1 - x0).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }) + TX(sx(x1) + 8, sy((y0 + y1) / 2), `${(y1 - y0).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700, a: "start" }); }
+    if (E.cur) o += cursorMark(E.cur);
+  }
   if (E.tool === "trim" && E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi]; if (p) { const a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#e03131" stroke-width="4" stroke-opacity=".55" stroke-dasharray="6 4"/>`; } }
+  /* manually-placed dimensions: permanent CAD-style annotations the user drops with the "dim" tool,
+     kept separate from the cut/crease/perf/groove geometry so they never affect the dieline itself. */
+  (ST.box.dims || []).forEach((m, mi) => {
+    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), hov = E.tool === "dim" && E.hovDim === mi;
+    o += `<g class="mdim">` + cadDim(sx(m.a[0]), sy(m.a[1]), sx(m.b[0]), sy(m.b[1]), `${fmt(L)} mm`, hov ? "#e03131" : "#d6336c") + `</g>`;
+  });
+  if (E.tool === "dim") {
+    if (E.pend) { const q = E.cur || E.pend, L = Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]);
+      o += `<g class="mdim pend">` + cadDim(sx(E.pend[0]), sy(E.pend[1]), sx(q[0]), sy(q[1]), `${L.toFixed(2)} mm`, "#d6336c") + `</g>`; }
+    if (E.cur) o += cursorMark(E.cur);
+  }
   return o;
 }
 const _render2 = render;

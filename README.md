@@ -583,3 +583,22 @@ A partir de la referencia de la barra de croquis de SolidWorks que mandó el cli
   polígono, arco de verdad en vez de solo círculo completo, acotar/cotear manualmente una medida,
   espejo, desfase/offset, redondear esquina). Se preguntó por separado cuáles priorizar antes de
   construirlas, para no adivinar el alcance.
+
+## v0.10.26 — Diseñador de cajas: herramienta de Rectángulo y Acotar manualmente
+De las herramientas tipo SolidWorks pendientes, el cliente eligió estas dos para construir primero:
+- **Rectángulo**: clic en una esquina y clic otra vez en la esquina opuesta — se ve en vivo el
+  rectángulo y sus medidas (ancho/alto) mientras se arrastra. Igual que el Círculo, al terminar pasa
+  directo a Nodos para poder seleccionarlo o borrarlo de una vez. Las líneas nuevas se auto-fusionan
+  con las que ya tocan y están alineadas, igual que con la herramienta Línea.
+- **Acotar manualmente** ("Cota"): clic en dos puntos (con el mismo imán a nodos existentes que las
+  demás herramientas) para colocar una cota permanente entre ellos — línea con flechas en ambos
+  extremos y la medida en mm sobre una placa blanca, igual que una "Cota inteligente" de un programa
+  CAD. A diferencia de Círculo/Rectángulo, esta herramienta se queda activa para poder ir colocando
+  varias cotas seguidas sin tener que volver a seleccionarla. Shift+clic sobre una cota ya puesta la
+  borra. Las cotas se guardan aparte de las líneas de corte/hendido/perforado/zurco — son solo una
+  anotación visual para comunicar medidas, nunca afectan la geometría de corte — y viajan con la caja:
+  se guardan y se recuperan al abrir la caja de nuevo desde el catálogo.
+- Verificado con Playwright (app completa y NestBox Lite): el rectángulo agrega una sola figura
+  cerrada de 4 puntos y vuelve a Nodos; la cota se queda activa tras colocar una, permite colocar
+  varias seguidas, Shift+clic borra la correcta, y las cotas sobreviven guardar y volver a abrir la
+  caja desde el catálogo; sin errores de consola.

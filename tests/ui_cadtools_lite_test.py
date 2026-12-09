@@ -45,6 +45,28 @@ with sync_playwright() as p:
     n4 = pg.locator("#view polyline, #view polygon").count()
     print("shapes before/after trim:", n3, n4)
     assert n4 == n3, "trim should shorten a path in place, not change the shape count"
+
+    pg.click('[data-tool="rect"]')
+    box = pg.locator("#view").bounding_box()
+    n5 = pg.locator("#view polyline, #view polygon").count()
+    pg.mouse.click(box["x"] + 150, box["y"] + 350); pg.mouse.click(box["x"] + 260, box["y"] + 420)
+    pg.wait_for_timeout(150)
+    n6 = pg.locator("#view polyline, #view polygon").count()
+    print("shapes before/after rectangle:", n5, n6)
+    assert n6 == n5 + 1, "rectangle tool should add one new shape"
+    active_tool_after_rect = pg.locator('[data-tool].on').get_attribute("data-tool")
+    assert active_tool_after_rect == "move", "rectangle should drop back into Nodes once placed"
+
+    pg.click('[data-tool="dim"]')
+    box = pg.locator("#view").bounding_box()
+    nd0 = pg.locator("#view .mdim").count()
+    pg.mouse.click(box["x"] + 100, box["y"] + 200); pg.mouse.click(box["x"] + 300, box["y"] + 200)
+    pg.wait_for_timeout(150)
+    nd1 = pg.locator("#view .mdim").count()
+    print("manual dimensions before/after placing one:", nd0, nd1)
+    assert nd1 == nd0 + 1, "the dim tool should render one new persisted dimension annotation"
+    active_tool_after_dim = pg.locator('[data-tool].on').get_attribute("data-tool")
+    assert active_tool_after_dim == "dim", "the dimension tool should stay active after placing one"
     pg.screenshot(path=f"{OUT}/cad_lite.png")
 
     pg.click("#edOff")

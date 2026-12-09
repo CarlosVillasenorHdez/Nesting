@@ -1117,6 +1117,11 @@ class PathReq(BaseModel):
     pts: list[list[float]] = Field(min_length=2, max_length=5000)
 
 
+class DimReq(BaseModel):
+    a: list[float] = Field(min_length=2, max_length=2)
+    b: list[float] = Field(min_length=2, max_length=2)
+
+
 class BoxGenReq(BaseModel):
     template: str
     params: dict = {}
@@ -1134,6 +1139,7 @@ class BoxSaveReq(BaseModel):
     params: dict = {}
     paths: list[PathReq] = Field(min_length=1, max_length=3000)
     notes: str = Field("", max_length=500)
+    dims: list[DimReq] = Field(default_factory=list, max_length=200)   # manual dimension annotations placed in the editor
 
 
 def _reg(name, paths):
@@ -1290,7 +1296,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.25"
+APP_VERSION = "0.10.26"
 
 
 class ClientLogReq(BaseModel):
@@ -1371,7 +1377,7 @@ def boxes_use(bid: str):
     if not b:
         raise HTTPException(404, "Box not found")
     d = _reg(b["name"], b["paths"])
-    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid}
+    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid, "dims": b.get("dims", [])}
 
 
 @app.exception_handler(Exception)
