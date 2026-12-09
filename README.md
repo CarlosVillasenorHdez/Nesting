@@ -565,3 +565,21 @@ Dos ajustes pedidos tras probar la barra reordenada de v0.10.23:
 - Verificado con Playwright: al terminar un círculo la herramienta activa es "Nodos"; un clic sobre
   el círculo (sin Shift) lo borra completo en un solo paso, sin errores de consola; capturas de
   pantalla del cursor tipo cruz y del resaltado rojo de "se va a borrar completo" revisadas a mano.
+
+## v0.10.25 — Iconos en la barra del Diseñador de cajas, y cursor de lápiz
+A partir de la referencia de la barra de croquis de SolidWorks que mandó el cliente:
+- Cada botón de herramienta (Nodos, Línea, Círculo, Recortar, Dividir, Cambiar tipo, Borrar) ahora
+  tiene su propio icono (cruz, línea diagonal, círculo con centro, tijeras, línea con nodo, línea
+  sólida/discontinua, bote de basura), además del texto — se ve y se reconoce más rápido, al
+  estilo de un programa de CAD de verdad.
+- **Cursor de lápiz**: al activar cualquier herramienta que coloca o afecta geometría (Línea,
+  Círculo, Recortar, Dividir, Cambiar tipo, Borrar), el cursor del mouse cambia a una cruz de
+  dibujo (como en SolidWorks/AutoCAD), en vez de quedarse como la manita de siempre. Con "Nodos"
+  (seleccionar/mover) el cursor vuelve a ser el normal.
+- Verificado con Playwright: el cursor es cruz en las 6 herramientas de colocar/afectar geometría y
+  vuelve a la normal en Nodos y al salir de edición; sin errores de consola; capturas de los iconos
+  revisadas a mano en la app completa y en NestBox Lite.
+- Queda pendiente, a decidir con el cliente: más herramientas de boceto tipo SolidWorks (rectángulo,
+  polígono, arco de verdad en vez de solo círculo completo, acotar/cotear manualmente una medida,
+  espejo, desfase/offset, redondear esquina). Se preguntó por separado cuáles priorizar antes de
+  construirlas, para no adivinar el alcance.

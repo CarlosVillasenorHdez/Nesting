@@ -294,15 +294,30 @@ $("toolMeas").insertAdjacentElement("afterend", edEntry);
 const edBar = document.createElement("div"); edBar.className = "edtoolbar";
 $("cw").insertAdjacentElement("beforebegin", edBar);
 const EL = document.createElement("div"); EL.className = "edtools"; edBar.appendChild(EL);
+/* small line-art icons, SolidWorks-sketch-toolbar style — stroke=currentColor so they pick up the
+   button's own text colour (muted normally, accent when the tool is active). */
+const ED_ICON = {
+  move: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4"/><rect x="6.3" y="6.3" width="3.4" height="3.4"/></svg>`,
+  line: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="3" cy="13" r="1.3" fill="currentColor" stroke="none"/><line x1="3" y1="13" x2="13" y2="3"/><circle cx="13" cy="3" r="1.3" fill="currentColor" stroke="none"/></svg>`,
+  circle: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="5.3"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/></svg>`,
+  trim: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="4" cy="4" r="1.6"/><circle cx="4" cy="12" r="1.6"/><line x1="5.2" y1="5.2" x2="13" y2="13"/><line x1="5.2" y1="10.8" x2="13" y2="3"/></svg>`,
+  split: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="8" x2="14" y2="8"/><circle cx="8" cy="8" r="1.8" fill="#fff" stroke="currentColor"/></svg>`,
+  role: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="2" y1="5" x2="14" y2="5"/><line x1="2" y1="11" x2="6" y2="11" stroke-dasharray="2 2"/><line x1="8" y1="11" x2="14" y2="11" stroke-dasharray="2 2"/></svg>`,
+  del: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 4.5h10M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 9a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-9"/></svg>`,
+};
+/* while placing or editing geometry (anything but Nodes) the pointer becomes a drafting crosshair,
+   like the pencil/cross cursor in SolidWorks or AutoCAD, so it's obvious a click will place or
+   affect something rather than just select it. */
+function updateEdCursor() { if (svg) svg.style.cursor = (E.on && E.tool !== "move") ? "crosshair" : ""; }
 function renderEdTools() {
   if (!EL) return;
-  if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; return; }
-  edEntry.style.display = "none"; edBar.style.display = "flex";
+  if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return; }
+  edEntry.style.display = "none"; edBar.style.display = "flex"; updateEdCursor();
   const tools = [["move", "e_move"], ["line", "e_line"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["del", "e_del"]];
   EL.innerHTML = `<button class="btn pri sm" id="edOff">${esc(t("e_done"))}</button>
     <span class="sep"></span>
     <span class="lbl">${esc(t("e_tools_lbl"))}</span>
-    <span class="grp">${tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${esc(t(l))}</button>`).join("")}</span>
+    <span class="grp">${tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${ED_ICON[k]}<span>${esc(t(l))}</span></button>`).join("")}</span>
     <span class="sep"></span>
     <span class="lbl">${esc(t("e_type_lbl"))}</span>
     <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
