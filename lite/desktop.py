@@ -6,15 +6,26 @@ import os
 import socket
 import threading
 import time
+import traceback
 import urllib.request
 
 os.environ["NESTBOX_LITE"] = "1"
-os.environ.setdefault("NESTBOX_DATA", os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "NestBoxLite", "data"))
+_DATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "NestBoxLite")
+os.environ.setdefault("NESTBOX_DATA", os.path.join(_DATA, "data"))
 os.makedirs(os.environ["NESTBOX_DATA"], exist_ok=True)
+_LOG = os.path.join(_DATA, "nestboxlite.log")   # para poder diagnosticar sin ventana de consola
 
 _LOADING_HTML = """<!doctype html><html><body style="background:#1e1e1e;color:#ddd;
 font:16px sans-serif;display:grid;place-items:center;height:100vh;margin:0">
 <div>Cargando NestBox Lite…</div></body></html>"""
+
+
+def _log(msg):
+    try:
+        with open(_LOG, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except Exception:
+        pass
 
 
 def _free_port():
@@ -22,9 +33,16 @@ def _free_port():
 
 
 def _run_server(port):
-    import uvicorn
-    from app.main import app
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    try:
+        import uvicorn
+        from app.main import app
+        config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+        server = uvicorn.Server(config)
+        server.install_signal_handlers = lambda: None   # corre en un hilo secundario: uvicorn no puede (ni debe) tocar señales aquí
+        _log(f"arrancando servidor interno en el puerto {port}")
+        server.run()
+    except Exception:
+        _log("el servidor interno truena al arrancar:\n" + traceback.format_exc())
 
 
 def _wait_ready(port, window, timeout=30):
@@ -37,9 +55,10 @@ def _wait_ready(port, window, timeout=30):
             return
         except Exception:
             time.sleep(0.2)
+    _log("tiempo de espera agotado esperando /api/health")
     window.load_html("<body style='background:#1e1e1e;color:#f55;font:16px sans-serif;"
                       "display:grid;place-items:center;height:100vh;margin:0'>"
-                      "<div>No se pudo iniciar el servidor interno. Cierra y vuelve a abrir NestBox Lite.</div></body>")
+                      f"<div>No se pudo iniciar el servidor interno.<br>Revisa el registro en {_LOG}</div></body>")
 
 
 def main():
