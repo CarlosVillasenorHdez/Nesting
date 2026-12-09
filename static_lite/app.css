@@ -201,9 +201,18 @@ body[data-mode=design] .stage .results{display:none!important}
 .dchip{font-size:12px;border-radius:8px;padding:6px 8px;margin:4px 0 6px;background:#e8f7ee;border:1px solid #b7e3c8;color:#1b6b3a;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dchip.ed{background:#fff4e5;border-color:#ffd8a8;color:#b54708}
 .dflat{font-size:13px;margin:6px 0}
-.edtools{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
-.edtools select{width:auto;flex:none;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:12.5px}
-.tb.is3d .edtools{display:none!important}
+.edtoolbar{display:none;padding:7px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.edtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}
+.edtools .lbl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.edtools .sep{width:1px;height:22px;background:var(--line2);margin:0 1px}
+.edtools .grp{display:inline-flex}
+.edtools .grp .ib{border-radius:0;margin-left:-1px}
+.edtools .grp .ib:first-child{border-radius:var(--r-sm) 0 0 var(--r-sm);margin-left:0}
+.edtools .grp .ib:last-child{border-radius:0 var(--r-sm) var(--r-sm) 0}
+.edtools .grp .ib.danger:hover{background:#fdecea;border-color:#f3b6b0;color:#b42318}
+.edtools select{width:auto;flex:none;padding:0 8px;height:30px;font-size:12.5px}
+.edtools .right{margin-left:auto;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tb.is3d+.edtoolbar{display:none!important}
 #cw.editing #world{display:none}
 #edPanel{left:50%;transform:translateX(-50%);top:auto;bottom:56px;right:auto;pointer-events:auto;background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 10px;gap:6px;align-items:center;font-size:12.5px;box-shadow:0 4px 14px #0002}
 #edPanel input{width:80px;padding:3px 5px;border:1px solid var(--line);border-radius:6px}
@@ -271,7 +280,7 @@ kbd{background:#f2f4f7;border:1px solid #d0d5dd;border-bottom-width:2px;border-r
 /* modules switched off in static/config.js */
 body.single-module #thBack,body.single-module #hResume{display:none}
 body.single-module header .logo{cursor:default}
-body.no-design .edtools,body.no-design [data-edit],body.no-design #edOn{display:none!important}
+body.no-design .edtoolbar,body.no-design [data-edit],body.no-design #edOn{display:none!important}
 body.lite[data-mode=carton] #goPlan{display:none}
 #h3coll.tight{color:#93370d;border-color:#fedf89;background:#fffaeb}
 

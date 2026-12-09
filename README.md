@@ -524,3 +524,21 @@ más como un CAD (AutoCAD/SolidWorks) y no solo como un editor de nodos:
   polígono cerrado de 64 puntos; una línea recortada en un cruce queda exactamente del largo
   esperado, terminando en el punto del cruce. También se revisaron manualmente los casos de deshacer
   (Ctrl+Z) / rehacer sobre cada herramienta nueva.
+
+## v0.10.23 — Barra de herramientas del Diseñador de cajas, reordenada
+La barra de edición del "Diseñador de cajas" se veía amontonada: todas las herramientas (Nodos,
+Línea, Círculo, Recortar, Borrar, Cambiar tipo, Dividir, el selector de tipo de línea, deshacer/
+rehacer y el botón de sangrado) se apilaban en la misma fila que el zoom y los interruptores de
+Cotas/Márgenes/Números/Fibra, sin ningún orden — "un montón de botones amontonados".
+- Ahora el botón "✎ Editar líneas" se queda junto a Seleccionar/Medir, igual que antes, pero el
+  set completo de herramientas de edición solo aparece — en su **propia barra**, con fondo gris
+  para distinguirla — una vez que entras a editar. Ya no compite por espacio con el zoom ni con
+  los interruptores de arriba.
+- Dentro de esa barra, las herramientas quedan agrupadas y con etiqueta: "✓ Terminar edición"
+  (botón azul, bien visible) · grupo "HERRAMIENTA" (Nodos/Línea/Círculo/Recortar/Dividir/Cambiar
+  tipo/Borrar, como botones conectados tipo CAD) · "TIPO DE LÍNEA" con el menú de Corte/Hendido/
+  Perforado/Zurco · deshacer/rehacer · y, a la derecha, el campo de sangrado. Cada herramienta
+  ahora tiene su explicación como tooltip al pasar el mouse, además del texto de ayuda de abajo.
+- Es solo una reorganización visual (HTML/CSS) — ningún atajo de teclado, comportamiento ni dato
+  cambia; las pruebas de círculo/fusión/recortar siguen pasando igual, en la app completa y en
+  NestBox Lite (revisado con capturas de pantalla de ambas).

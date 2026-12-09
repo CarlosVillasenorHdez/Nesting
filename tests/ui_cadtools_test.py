@@ -54,6 +54,8 @@ with sync_playwright() as p:
     print("line to trim, before:", before_pts)
     pg.mouse.click(box["x"] + 800, box["y"] + 100); pg.mouse.click(box["x"] + 800, box["y"] + 200)
     ntb = pg.evaluate("ST.box.paths.length")
+    crossing_i = pg.evaluate("ST.box.paths.length - 1")
+    xCross = pg.evaluate(f"ST.box.paths[{crossing_i}].pts[0][0]")  # the vertical crossing line's own x
     pg.click('[data-tool="trim"]')
     pg.mouse.click(box["x"] + 870, box["y"] + 150)  # click the overshoot past the crossing, toward the right end
     pg.wait_for_timeout(200)
@@ -62,7 +64,6 @@ with sync_playwright() as p:
     after_pts = pg.evaluate(f"ST.box.paths[{long_line_i}].pts")
     print("line after trim:", after_pts)
     x0, x1 = before_pts[0][0], before_pts[1][0]
-    xCross = (x0 + x1) / 2  # the perpendicular line was drawn at the horizontal midpoint of the long line
     newLen = abs(after_pts[1][0] - after_pts[0][0])
     origLen = abs(x1 - x0)
     assert newLen < origLen - 1, (origLen, newLen, "expected the line to be shortened by the trim")

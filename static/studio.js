@@ -16,7 +16,7 @@ Object.assign(I18N.en, {
   d_save: "Save to catalogue", d_save_new: "Save as new", d_open_cat: "Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "Send to nesting", d_load: "Load a file to edit",
   d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
-  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove",
+  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type",
   e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
   e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels.",
   e_hint_trim: "Click the part of a line you want to remove, up to where it crosses another line.",
@@ -41,7 +41,7 @@ Object.assign(I18N.es, {
   d_save: "Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "Enviar a nesting", d_load: "Cargar un archivo para editar",
   d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
-  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco",
+  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea",
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
   e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela.",
   e_hint_trim: "Clic en la parte de una línea que quieras quitar, hasta donde cruce otra línea.",
@@ -286,15 +286,28 @@ afterDesigns = function () {
 Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der." });
 Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right" });
 const E = ST.ed;
-const EL = document.createElement("div"); EL.className = "edtools"; EL.style.display = "none";
-$("toolMeas").insertAdjacentElement("afterend", EL);
+/* the "start editing" button stays inline with Seleccionar/Medir in the main toolbar; the full
+   tool set only appears, as its own banded sub-toolbar under it, once editing is on — so the two
+   don't compete for space and pile up into one unreadable row. */
+const edEntry = document.createElement("button"); edEntry.type = "button"; edEntry.className = "ib"; edEntry.id = "edOn";
+$("toolMeas").insertAdjacentElement("afterend", edEntry);
+const edBar = document.createElement("div"); edBar.className = "edtoolbar";
+$("cw").insertAdjacentElement("beforebegin", edBar);
+const EL = document.createElement("div"); EL.className = "edtools"; edBar.appendChild(EL);
 function renderEdTools() {
   if (!EL) return;
-  if (!E.on) { EL.innerHTML = `<button class="ib" id="edOn">${esc(t("e_edit"))}</button>`; $("edOn").onclick = startEdit; return; }
-  const tools = [["move", "e_move"], ["line", "e_line"], ["circle", "e_circle"], ["trim", "e_trim"], ["del", "e_del"], ["role", "e_role"], ["split", "e_split"]];
-  EL.innerHTML = `<button class="ib on" id="edOff">${esc(t("e_done"))}</button>` + tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}" data-tool="${k}">${esc(t(l))}</button>`).join("") +
-    `<select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
-     <button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button>`;
+  if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; return; }
+  edEntry.style.display = "none"; edBar.style.display = "flex";
+  const tools = [["move", "e_move"], ["line", "e_line"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["del", "e_del"]];
+  EL.innerHTML = `<button class="btn pri sm" id="edOff">${esc(t("e_done"))}</button>
+    <span class="sep"></span>
+    <span class="lbl">${esc(t("e_tools_lbl"))}</span>
+    <span class="grp">${tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${esc(t(l))}</button>`).join("")}</span>
+    <span class="sep"></span>
+    <span class="lbl">${esc(t("e_type_lbl"))}</span>
+    <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
+    <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
+    <span class="right" id="edExtra"></span>`;
   $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; renderEdTools(); hintEd(); render(); });
   $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
 }

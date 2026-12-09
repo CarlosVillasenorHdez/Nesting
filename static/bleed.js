@@ -31,7 +31,8 @@ const _renderEdToolsBL = renderEdTools;
 renderEdTools = function () {
   _renderEdToolsBL();
   if (!E.on || !EL || EL.querySelector("#edBleed")) return;
-  EL.insertAdjacentHTML("beforeend", `<input type="number" id="edBleedMm" min="0.5" max="20" step="0.5" value="${BL.mm}" style="width:54px" aria-label="${esc(t("bl_mm"))}"><button class="ib" id="edBleed" title="${esc(t("bl_tip"))}">${esc(t("bl_ed"))}</button>`);
+  const slot = EL.querySelector("#edExtra") || EL;
+  slot.insertAdjacentHTML("beforeend", `<input type="number" id="edBleedMm" min="0.5" max="20" step="0.5" value="${BL.mm}" style="width:54px" aria-label="${esc(t("bl_mm"))}"><button class="ib" id="edBleed" title="${esc(t("bl_tip"))}">${esc(t("bl_ed"))}</button>`);
   $("edBleed").onclick = async () => {
     const mm = +$("edBleedMm").value || 3; BL.mm = mm; localStorage.setItem("nestbox.bleedmm", mm);
     try {
