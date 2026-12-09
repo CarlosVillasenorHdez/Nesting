@@ -496,3 +496,31 @@ Revisé todos los lugares donde un diseño se reconstruye (generar sangrado, cam
 - Verificado con un .ai real (una charola): se leyeron 49 líneas agrupadas por color correctamente,
   igual que con un PDF. Como con cualquier archivo nuevo, hay que revisar/corregir los roles
   (corte/hendido/sangrado) que la herramienta adivina por color — eso no cambia con este fix.
+
+## v0.10.22 — Diseñador de cajas: círculos, líneas que se auto-fusionan, y recortar
+Tres mejoras al editor manual del "Diseñador de cajas" (`static/studio.js`), para que se comporte
+más como un CAD (AutoCAD/SolidWorks) y no solo como un editor de nodos:
+- **Círculos**: nueva herramienta (⊙ / tecla `C`). Clic en el centro, clic otra vez para fijar el
+  radio (se ve en vivo, con la medida en mm); Esc cancela. Como el motor de geometría solo maneja
+  polilíneas (igual que los círculos que ya se importan de un DXF/PDF/SVG), un círculo se guarda
+  como un polígono cerrado de 64 lados — visualmente indistinguible de un círculo real a cualquier
+  zoom razonable.
+- **Auto-fusión de líneas alineadas**: al dibujar una línea nueva que toca el extremo de otra línea
+  del mismo tipo (corte/hendido/etc.) y queda perfectamente alineada con ella, las dos dejan de ser
+  dos líneas y pasan a ser una sola automáticamente — ya no hay que unirlas a mano. Lo mismo pasa si
+  arrastras un nodo (o cambias su x/y, o la longitud/desplazamiento de un segmento en el panel) hasta
+  que quede alineado con su vecino: el nodo redundante se elimina solo. Esto NO toca las formas
+  cerradas con muchos puntos (círculos, contornos importados) — ahí cada punto se respeta tal cual,
+  para no deformar una curva.
+- **Recortar (Trim)**: nueva herramienta (✂ / tecla `T`). Clic sobre el pedazo de una línea que
+  sobra, hasta donde cruza otra línea — ese pedazo desaparece y la línea queda cortada justo en el
+  cruce (si no hay ningún cruce en esa línea, se avisa "No se encontró un cruce..."). Funciona sobre
+  líneas abiertas y sobre formas cerradas (en una forma cerrada, recortar un tramo la convierte en
+  una línea abierta con el hueco donde se recortó).
+- Las tres herramientas aplican igual en la app completa y en NestBox Lite (es el mismo
+  `studio.js`); el diseñador de cajas no está en la lista de módulos que excluye Lite.
+- Verificado con Playwright contra el servidor real: dos líneas dibujadas de punta a punta y
+  alineadas se fusionan en una sola (y una esquina en ángulo NO se fusiona); el círculo crea un
+  polígono cerrado de 64 puntos; una línea recortada en un cruce queda exactamente del largo
+  esperado, terminando en el punto del cruce. También se revisaron manualmente los casos de deshacer
+  (Ctrl+Z) / rehacer sobre cada herramienta nueva.
