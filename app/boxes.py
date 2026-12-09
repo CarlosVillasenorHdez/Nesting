@@ -392,7 +392,8 @@ def thumb_svg(paths, size=120):
     for pa in paths:
         d = "M" + " L".join(f"{(x - x0) * s:.1f},{(y1 - y) * s:.1f}" for x, y in pa["pts"]) + (" Z" if pa["closed"] else "")
         col = ROLE_STYLE.get(pa["g"], ROLE_STYLE["cut"])
-        parts.append(f'<path d="{d}" fill="none" stroke="{col[2]}" stroke-width="1.2"{" stroke-dasharray=\"4 3\"" if col[3] else ""}/>')
+        dash = ' stroke-dasharray="4 3"' if col[3] else ""
+        parts.append(f'<path d="{d}" fill="none" stroke="{col[2]}" stroke-width="1.2"{dash}/>')
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 {w * s + 8:.1f} {h * s + 8:.1f}">' + "".join(parts) + "</svg>"
 
 

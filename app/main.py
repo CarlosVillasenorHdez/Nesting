@@ -1246,7 +1246,8 @@ def dieline_export(did: str, fmt: Literal["svg", "dxf"]):
             if not items:
                 continue
             ds = "".join("M" + " L".join(f"{x:.3f},{h - y:.3f}" for x, y in pa["pts"]) + (" Z" if pa["closed"] else "") for pa in items)
-            body.append(f'<g id="{col[0]}"><path d="{ds}" fill="none" stroke="{col[2]}" stroke-width="0.25"{" stroke-dasharray=\"2 1.5\"" if col[3] else ""}/></g>')
+            dash = ' stroke-dasharray="2 1.5"' if col[3] else ""
+            body.append(f'<g id="{col[0]}"><path d="{ds}" fill="none" stroke="{col[2]}" stroke-width="0.25"{dash}/></g>')
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.2f}mm" height="{h:.2f}mm" viewBox="0 0 {w:.3f} {h:.3f}">' + "".join(body) + "</svg>"
         return Response(svg, media_type="image/svg+xml", headers={"Content-Disposition": f'attachment; filename="{name}.svg"'})
     import ezdxf, io
