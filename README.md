@@ -663,6 +663,47 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.35 — Arreglo real del "selector" de la Cota: radio, diámetro vs. cuerda, y centro-a-pared
+
+Apenas entregada v0.10.34, el cliente probó las dos cotas nuevas y reportó tres problemas concretos
+(con capturas de pantalla): (1) una cota de radio con la flecha claramente pasándose de la orilla del
+círculo no referenciaba el centro ni modificaba el círculo al editarla; (2) no estaba seguro de que una
+cota "de diámetro" (orilla a orilla) realmente pasara por el centro, sospechando que podía ser sólo una
+cuerda; (3) en un plano real y denso, no lograba marcar "primero el centro, después la pared" — pidiendo
+además que al seleccionar una línea la cota siempre sea perpendicular, y que al seleccionar una esquina
+específica sí se referencie a esa esquina.
+
+Causa encontrada: el "selector" de clic de la Cota (`dimClickPoint`) comprobaba nodo → centro → orilla
+de círculo → línea **en ese orden fijo**, cada uno con su propia tolerancia aislada, en vez de comparar
+cuál está realmente más cerca del clic. Esto producía exactamente los tres síntomas:
+- La tolerancia para "orilla del círculo" (~10px) era demasiado estricta para un clic que, como haría
+  cualquier cota de radio real, se pasa un poco de la orilla a propósito (la "línea de referencia").
+- Un círculo típico de 64 puntos tiene sus vértices tan juntos entre sí que CUALQUIER clic cerca de su
+  orilla cae dentro de la tolerancia de "nodo exacto" de algún vértice — por lo que casi nunca se llegaba
+  a reconocer como "orilla del círculo" de verdad, y la cota "diámetro" sólo medía la distancia entre dos
+  vértices arbitrarios (una cuerda), sin verificar que estuvieran realmente opuestos.
+- En un plano denso con muchos nodos, un clic pensado para "la pared" casi siempre cae dentro de la
+  tolerancia de "nodo exacto" de alguna esquina cercana, ganándole a la pared aunque esté más lejos.
+
+Arreglado con un selector unificado: ahora se calculan las CUATRO posibilidades (nodo, centro, orilla de
+círculo, interior de línea) y se usa la que esté genuinamente más cerca del clic en píxeles reales —ya no
+hay un orden de prioridad fijo que haga ganar a lo que se revisó primero—, con dos ajustes adicionales:
+- Los 64 vértices de un círculo real ya NO cuentan como "esquinas" para este selector (nunca tiene
+  sentido anclarse a "el vértice número 37" en vez de "la orilla del círculo en este ángulo") — así que
+  un clic cerca de la orilla reconoce de verdad el círculo, no un vértice cualquiera.
+- La detección de "orilla del círculo" ahora acepta un clic en todo un rango generoso alrededor del
+  círculo (no sólo pegado al borde), igual que una línea de referencia real de un plano de CAD, pero el
+  punto medido queda siempre exactamente sobre la orilla actual — nunca sobre el clic crudo.
+- Una cota "diámetro" (orilla a orilla) ahora sólo se trata como diámetro si los dos puntos están
+  realmente opuestos (±15°); si no, es una cuerda y editar su valor ya no deforma el círculo al tamaño
+  equivocado.
+
+Verificado con una prueba automatizada nueva que cubre los tres casos exactos reportados (clic con
+sobrepaso claro sobre la orilla, cuerda de 60° que NO debe tratarse como diámetro, y centro→pared en un
+plano denso con muchos nodos, confirmando que la cota queda perpendicular a la pared). Sin regresiones
+ni errores de consola en toda la batería de pruebas anteriores (relaciones geométricas, cotas ancladas,
+ángulo editable, soldado/cruce automático, círculo, etc.).
+
 ## v0.10.34 — Cota de radio y cota centro-a-línea realmente "vivas"
 
 El cliente reportó, justo después de recibir v0.10.33: "Mismo problema con la cota a una línea, se

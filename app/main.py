@@ -1316,7 +1316,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.34"
+APP_VERSION = "0.10.35"
 
 
 class ClientLogReq(BaseModel):

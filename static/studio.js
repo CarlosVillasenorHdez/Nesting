@@ -734,6 +734,27 @@ function setDimDist(di, newDist) {
       solveConstraints(); syncSoon(); render(); return;
     }
   }
+  /* DIAMETER dimension: both ends anchored to the SAME circle's edge, and genuinely on opposite sides
+     of it (within 15°) -- a chord between two arbitrary rim points is NOT the diameter just because
+     both ends happen to sit on the boundary, which is exactly what the client suspected ("no estoy muy
+     seguro de que sea diámetro, y no sólo una cuerda, porque no está pasando por el centro"). Only the
+     true opposite-side case resizes the circle; any other two-rim-point measurement is left as a plain
+     distance, below, same as measuring between any two arbitrary points. */
+  const edgeA = m.aAnchor && m.aAnchor.kind === "circleEdge" ? m.aAnchor : null;
+  const edgeB = m.bAnchor && m.bAnchor.kind === "circleEdge" ? m.bAnchor : null;
+  if (edgeA && edgeB && edgeA.ref.pathId === edgeB.ref.pathId) {
+    let dAng = Math.abs(edgeA.angle - edgeB.angle) % (2 * Math.PI); if (dAng > Math.PI) dAng = 2 * Math.PI - dAng;
+    if (Math.abs(dAng - Math.PI) < 15 * Math.PI / 180) {
+      const info = findCircle(edgeA.ref);
+      if (info) {
+        push();
+        const p = ST.box.paths[info.pi], oldPts = p.pts.map(q => q.slice());
+        p.pts = circlePts(info.cx, info.cy, Math.max(0.01, rnd2(newDist / 2)), p.pts.length);
+        syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]]));
+        solveConstraints(); syncSoon(); render(); return;
+      }
+    }
+  }
   /* POINT/CENTRE-TO-LINE dimension: one end anchored to a line (its perpendicular foot), the other a
      free point (often a circle's centre). Move the free end -- and whatever real geometry it's
      attached to -- perpendicular to the line by the needed delta; the line itself doesn't move, and
@@ -764,9 +785,20 @@ function setDimDist(di, newDist) {
   }
   const aNodes = dimNodesAt(m.a), bNodes = dimNodesAt(m.b);
   const aCirc = aNodes.length ? closedShapeInfo(aNodes[0].pi) : null;
-  if (aNodes.length && bNodes.length && aNodes[0].pi === bNodes[0].pi && aCirc) {
-    /* both ends sit on the same circle-like shape: scale the whole circle around its own centre,
-       exactly the "drag the dimension value to resize the part" behaviour a CAD program gives you. */
+  /* legacy path, kept for dims saved before circleEdge anchors existed: both ends sit on literal
+     tessellation nodes of the same circle-like shape. Only treat this as a DIAMETER (scale the whole
+     circle) when the two points are genuinely on opposite sides (within 15°) -- two arbitrary rim
+     points are a CHORD, not a diameter, and scaling as if they were one gives the wrong size (exactly
+     what the client flagged: "no estoy muy seguro de que sea diámetro, y no sólo una cuerda"). */
+  const aOpposite = aCirc && aNodes.length && bNodes.length && aNodes[0].pi === bNodes[0].pi && (() => {
+    const angA = Math.atan2(m.a[1] - aCirc.cy, m.a[0] - aCirc.cx), angB = Math.atan2(m.b[1] - aCirc.cy, m.b[0] - aCirc.cx);
+    let dAng = Math.abs(angA - angB) % (2 * Math.PI); if (dAng > Math.PI) dAng = 2 * Math.PI - dAng;
+    return Math.abs(dAng - Math.PI) < 15 * Math.PI / 180;
+  })();
+  if (aOpposite) {
+    /* both ends sit on the same circle-like shape, genuinely opposite each other: scale the whole
+       circle around its own centre, exactly the "drag the dimension value to resize the part"
+       behaviour a CAD program gives you. */
     push();
     const scale = newDist / L, p = ST.box.paths[aCirc.pi], sc = q => [rnd2(aCirc.cx + (q[0] - aCirc.cx) * scale), rnd2(aCirc.cy + (q[1] - aCirc.cy) * scale)];
     const oldPts = p.pts.map(q => q.slice());
@@ -812,44 +844,78 @@ function snapEd(px, py, ortho, from, skip) {
   if (ortho && from) { if (Math.abs(x - from[0]) > Math.abs(y - from[1])) y = from[1]; else x = from[0]; }
   return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, false];
 }
-/* Like snapEd, but for the Cota tool specifically: it also recognises a click near a circle's
-   BOUNDARY (not just its centre or one of its 64 tessellation vertices) as a radius-style anchor,
-   and a click on a line's INTERIOR (not on one of its endpoints) as a perpendicular-foot anchor --
-   neither of those is a literal existing point, so plain snapEd has no way to express them. Returns
-   {p:[x,y], anchor} where anchor is null for an ordinary node/centre/free-space click (exactly what
-   snapEd already gave you) and otherwise one of the tags syncDimAnchors()/setDimDist() understand:
-   {kind:"circleCenter", ref}, {kind:"circleEdge", ref, angle} or {kind:"line", ref}. */
+/* Like snapEd, but for the Cota tool specifically: it recognises FOUR kinds of click target --
+   a literal node, a circle's centre, a circle's BOUNDARY (not necessarily one of its 64 tessellation
+   vertices, and not necessarily pixel-precise either -- see below), and a line's INTERIOR -- and picks
+   whichever is genuinely the closest to the click, instead of checking them in a fixed order where an
+   early, loosely-toleranced check (e.g. "any node within 9px") could win over something that's
+   actually much closer (a line running right under the click, in a dense dieline where nodes are
+   everywhere). That ordering bug is exactly what made "centre, then click a wall" keep landing on
+   whatever corner node happened to be nearby instead of the wall itself.
+   The circle-edge/ring check is deliberately generous about DISTANCE (not just "within a few px of the
+   ring"): a real CAD radius dimension is routinely drawn with a witness line running well past the
+   part's own edge, so a click anywhere "clearly in the vicinity" of a circle (not basically on top of
+   its centre, not wildly far away either) is read as aiming at that circle's edge at the clicked
+   angle -- the MEASURED point still snaps exactly onto the circle's current, true boundary; only the
+   tolerance for RECOGNISING the click is generous, so the arrow's drawn length is always correct even
+   when the click that placed it wasn't anywhere near the rim.
+   Returns {p:[x,y], anchor} where anchor is null for an ordinary node/free-space click and otherwise
+   one of the tags syncDimAnchors()/setDimDist() understand: {kind:"circleCenter", ref},
+   {kind:"circleEdge", ref, angle} or {kind:"line", ref}. */
 function dimClickPoint(px, py, ortho, from) {
-  const [sxp, syp, snapped] = snapEd(px, py, ortho, from);
-  if (snapped) {
-    let anchor = null;
+  const k = sx(1) - sx(0);   // screen px per world mm
+  const cands = [];
+
+  { let best = null, bd = 9;   // 1) literal node -- tight tolerance, so it only wins when genuinely aimed at
+    ST.box.paths.forEach((p, pi) => {
+      if (p.closed && closedShapeInfo(pi)) return;   // a circle-like closed path's 64 tessellation vertices are NOT meaningful "corners" to anchor to -- any of them sits within a few px of countless others for a typically-sized circle, which would make almost every click on the rim resolve to an arbitrary vertex instead of the (semantically correct, resize/move-safe, chord-vs-diameter-aware) circleEdge anchor below
+      p.pts.forEach((q, ni) => { const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = q; } });
+    });
+    if (best) cands.push({ d: bd, p: best.slice(), anchor: null }); }
+
+  { let best = null, bd = 10;   // 2) circle centre -- tight tolerance, same idea
     ST.box.paths.forEach((p, pi) => { if (!p.closed) return; const info = closedShapeInfo(pi); if (!info) return;
-      if (Math.hypot(info.cx - sxp, info.cy - syp) < 0.02) anchor = { kind: "circleCenter", ref: circleRef(info) }; });
-    return { p: [sxp, syp], anchor };
-  }
-  const k = sx(1) - sx(0);   // screen px per world mm, so a 10px tolerance can be compared to the circle's own screen-space ring
-  let best = null, bd = 10;
-  ST.box.paths.forEach((p, pi) => {
-    if (!p.closed) return; const info = closedShapeInfo(pi); if (!info) return;
-    const scx = sx(info.cx), scy = sy(info.cy), scr = info.r * k, d = Math.abs(Math.hypot(px - scx, py - scy) - scr);
-    if (d < bd) { bd = d; const ang = Math.atan2(wy(py) - info.cy, wx(px) - info.cx);
-      best = { p: [rnd2(info.cx + info.r * Math.cos(ang)), rnd2(info.cy + info.r * Math.sin(ang))], anchor: { kind: "circleEdge", ref: circleRef(info), angle: ang } }; }
-  });
-  if (best) return best;
-  bd = 8;
-  ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => {
-    const A = p.pts[i], B = p.pts[j], [d, u] = dSeg(px, py, A, B);
-    if (u > 0.03 && u < 0.97 && d < bd) { bd = d;
+      const d = Math.hypot(sx(info.cx) - px, sy(info.cy) - py); if (d < bd) { bd = d; best = info; } });
+    if (best) cands.push({ d: bd, p: [best.cx, best.cy], anchor: { kind: "circleCenter", ref: circleRef(best) } }); }
+
+  { let best = null, bestBand = Infinity;   // 3) circle edge/ring -- see the long comment above for why this is generous
+    ST.box.paths.forEach((p, pi) => { if (!p.closed) return; const info = closedShapeInfo(pi); if (!info) return;
+      const scx = sx(info.cx), scy = sy(info.cy), scr = info.r * k, dc = Math.hypot(px - scx, py - scy);
+      if (dc < 0.1 * scr || dc > 3 * scr) return;   // too close to the centre (that's its own, separate anchor) or too far to plausibly mean this circle
+      const band = Math.abs(dc - scr);   // how far THIS click is from THIS circle's ring, in px -- used only to pick the best circle among several candidates, never clamped away before that comparison
+      if (band < bestBand) { bestBand = band; best = info; }
+    });
+    if (best) { const ang = Math.atan2(wy(py) - best.cy, wx(px) - best.cx);
+      /* for competing against node/centre/line candidates (which all use real pixel distances to the
+         click), cap this pick's score at a modest ceiling rather than letting the true (possibly huge,
+         for a deliberate witness-line overshoot) ring-band count against it -- a legitimate overshoot
+         must never lose to, say, a line that merely happens to be a little closer to the raw click.
+         But an exact, precise on-ring click (the common case) keeps its real, even-smaller distance,
+         so it still properly outcompetes a nearby line or node that's merely "close enough" rather
+         than genuinely closer -- capping unconditionally at a flat value (the earlier bug here) let an
+         unrelated line a few px away win even over a pixel-perfect ring hit. */
+      cands.push({ d: Math.min(bestBand, 12), p: [rnd2(best.cx + best.r * Math.cos(ang)), rnd2(best.cy + best.r * Math.sin(ang))], anchor: { kind: "circleEdge", ref: circleRef(best), angle: ang } }); } }
+
+  { let best = null, bd = 14;   // 4) line interior (its own endpoints are the node check's job, above)
+    ST.box.paths.forEach((p, pi) => {
+      if (p.closed && closedShapeInfo(pi)) return;   // a circle-like closed path's own 64 tiny tessellation edges are NOT "a line" for this purpose -- that's what the circleEdge check above is for, and without this a click near the rim would spuriously match one of those tiny chords instead
+      segsOf(p).forEach(([i, j]) => {
+        const A = p.pts[i], B = p.pts[j], [d, u] = dSeg(px, py, A, B);
+        if (u > 0.04 && u < 0.96 && d < bd) { bd = d; best = { pi, i, j, A, B, u }; }
+      });
+    });
+    if (best) {
       /* the stored point is the perpendicular foot of the dimension's OTHER end ("from", the first
          point already placed) projected onto this line -- not of the raw click -- so a centre-to-line
          Cota reads the true perpendicular distance from the moment it's placed, rather than only
          converging to it the next time something else triggers a sync pass. For the FIRST click of a
-         new dimension there's no "from" yet, so fall back to the click's own position. */
-      const foot = from ? projectOntoSeg(from, A, B) : [rnd2(A[0] + (B[0] - A[0]) * u), rnd2(A[1] + (B[1] - A[1]) * u)];
-      best = { p: foot, anchor: { kind: "line", ref: lineRef(pi, i, j, A, B) } }; }
-  }));
-  if (best) return best;
-  return { p: [sxp, syp], anchor: null };
+         new dimension there's no "from" yet, so fall back to the click's own projected position. */
+      const foot = from ? projectOntoSeg(from, best.A, best.B) : [rnd2(best.A[0] + (best.B[0] - best.A[0]) * best.u), rnd2(best.A[1] + (best.B[1] - best.A[1]) * best.u)];
+      cands.push({ d: bd, p: foot, anchor: { kind: "line", ref: lineRef(best.pi, best.i, best.j, best.A, best.B) } }); } }
+
+  if (!cands.length) { const [sxp, syp] = snapEd(px, py, ortho, from); return { p: [sxp, syp], anchor: null }; }
+  cands.sort((a, b) => a.d - b.d);
+  return { p: cands[0].p, anchor: cands[0].anchor };
 }
 function deleteSeg(pi, si) {
   const P = ST.box.paths, p = P[pi], n = p.pts.length;
