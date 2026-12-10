@@ -78,7 +78,7 @@ const PT = 0.0254, nearBoard = t_ => { const b = BOARDS.find(x => Math.abs(x[1] 
 const jpost = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /* ------------------------------------------------------------------ state */
-const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, seg: null, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null, space: false, selDim: null } };
+const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, seg: null, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null, space: false, selDim: null, selRel: null, relType: "parallel", relPicks: [] } };
 const FAM_LBL = { folding: "fam_folding", sleeve: "fam_sleeve", tray: "fam_tray" };
 const ROLE_COL = { cut: "#e60000", crease: "#0057ff", perf: "#00a0a0", groove: "#9333ea", bleed: "#2f9e44" };
 const tplName = k => { const x = ST.tpl.find(q => q.key === k); return x ? x[lang] || x.en : k; };
@@ -113,7 +113,7 @@ async function enterDesign() {
 async function newBox(tpl) {
   endEdit();
   const info = ST.tpl.find(x => x.key === tpl) || ST.tpl[0]; const params = {}; info.params.forEach(p => params[p.k] = p.default);
-  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], dims: [], pins: [], id: null, edited: false };
+  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], dims: [], pins: [], constraints: [], id: null, edited: false };
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
   ST.idx = -1; await regen(true);
 }
@@ -210,14 +210,14 @@ async function loadIntoDesigner(rec) {
   endEdit(); ST.keep = rec.keep || null; /* settings of the nesting design (quantity, grain, glue grooves, calibre…) to hand back to the design the designer creates */ ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
   if (document.body.dataset.mode !== "design") { state.mode = "design"; localStorage.setItem("nestbox2.mode", "design"); document.body.dataset.mode = "design"; $("tabSheet").style.display = "none"; renderModeSeg(); }
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1); ST.idx = -1;
-  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, dims: rec.dims || [], pins: rec.pins || [], id: rec.id || null, edited: !!(rec.edited) || !rec.template };
+  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, dims: rec.dims || [], pins: rec.pins || [], constraints: rec.constraints || [], id: rec.id || null, edited: !!(rec.edited) || !rec.template };
   if (rec.template && rec.params && !rec.edited && rec.paramOnly) { ST.box.edited = false; }
   const r = await jpost("/api/box/from_paths", { name: rec.name, paths: rec.paths }); applyDie(r.dieline, r.paths, true);
   renderDesigner();
 }
 async function saveBox(asNew) {
   const b = ST.box; if (!b) return; endEdit();
-  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths, dims: b.dims || [], pins: b.pins || [] };
+  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths, dims: b.dims || [], pins: b.pins || [], constraints: b.constraints || [] };
   try {
     const r = !asNew && b.id ? await api(`/api/boxes/${b.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }) : await jpost("/api/boxes", payload);
     b.id = r.id; const d = sdesign(); if (d) d.box_id = r.id; toast(t("d_saved")); renderDesigner();
@@ -258,7 +258,7 @@ async function renderCatalog(reset) {
     const id = card.dataset.id, a = btn.dataset.a;
     try {
       if (a === "del") { if (!confirm(t("c_confirm"))) return; await api(`/api/boxes/${id}`, { method: "DELETE" }); renderCatalog(); return; }
-      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths, dims: full.dims || [], pins: full.pins || [] }); renderCatalog(); return; }
+      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths, dims: full.dims || [], pins: full.pins || [], constraints: full.constraints || [] }); renderCatalog(); return; }
       const full = await api(`/api/boxes/${id}/use`, { method: "POST" }), src = (await api("/api/boxes")).find(x => x.id === id);
       if (a === "open") { $("mBoxes").classList.remove("on"); hideHome(); await loadIntoDesigner({ id, name: src.name, template: src.template, params: src.params, paths: full.paths, dims: full.dims, edited: false }); if (src.template) { ST.box.edited = false; await regen(true); renderDesigner(); } }
       if (a === "use") {
@@ -289,8 +289,26 @@ afterDesigns = function () {
 };
 
 /* ------------------------------------------------------------------ vector editor */
-Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio", e_pin: "📌 Fijar", e_unpin: "📌 Desfijar", e_pinned: "Este nodo está fijado — desfíjalo para moverlo", e_cancel: "✕ Cancelar", e_cancel_hint: "Descarta todos los cambios de esta edición y regresa a como estaba antes", e_confirm_cancel: "¿Descartar todos los cambios hechos en esta edición? No se puede deshacer." });
-Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius", e_pin: "📌 Pin", e_unpin: "📌 Unpin", e_pinned: "This node is pinned — unpin it to move it", e_cancel: "✕ Cancel", e_cancel_hint: "Discard every change made in this editing session and go back to how it was before", e_confirm_cancel: "Discard all changes made in this edit? This can't be undone." });
+Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio", e_pin: "📌 Fijar", e_unpin: "📌 Desfijar", e_pinned: "Este nodo está fijado — desfíjalo para moverlo", e_cancel: "✕ Cancelar", e_cancel_hint: "Descarta todos los cambios de esta edición y regresa a como estaba antes", e_confirm_cancel: "¿Descartar todos los cambios hechos en esta edición? No se puede deshacer.",
+  e_rel: "Relación", e_rel_parallel: "Paralelo", e_rel_perp: "Perpendicular", e_rel_tangent: "Tangente", e_rel_concentric: "Concéntrico", e_rel_equal: "Igual", e_rel_symmetric: "Simétrico",
+  e_hint_rel_parallel: "Clic en dos líneas: la segunda gira para quedar paralela a la primera, y se mantiene así aunque muevas cualquiera de las dos después.",
+  e_hint_rel_perp: "Clic en dos líneas: la segunda gira a 90° de la primera, y se mantiene perpendicular aunque muevas cualquiera de las dos.",
+  e_hint_rel_tangent: "Clic en una línea y un círculo (o en dos círculos): se ajustan para quedar tangentes, y se mantienen así después.",
+  e_hint_rel_concentric: "Clic en dos círculos: el segundo se mueve para compartir el centro del primero, y lo sigue si éste se mueve.",
+  e_hint_rel_equal: "Clic en dos líneas (o dos círculos): el segundo se ajusta para medir lo mismo que el primero, y lo sigue si éste cambia.",
+  e_hint_rel_symmetric: "Clic en dos nodos y luego en la línea que es el eje: el segundo nodo se vuelve el espejo del primero respecto a ese eje.",
+  e_hint_rel: "Relación geométrica (paralelo, perpendicular, tangente, concéntrico, igual, simétrico)",
+  e_rel_progress: "({n}/{need})", e_rel_pick_invalid: "Eso no es válido para esta relación — revisa el tipo seleccionado." });
+Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius", e_pin: "📌 Pin", e_unpin: "📌 Unpin", e_pinned: "This node is pinned — unpin it to move it", e_cancel: "✕ Cancel", e_cancel_hint: "Discard every change made in this editing session and go back to how it was before", e_confirm_cancel: "Discard all changes made in this edit? This can't be undone.",
+  e_rel: "Relation", e_rel_parallel: "Parallel", e_rel_perp: "Perpendicular", e_rel_tangent: "Tangent", e_rel_concentric: "Concentric", e_rel_equal: "Equal", e_rel_symmetric: "Symmetric",
+  e_hint_rel_parallel: "Click two lines: the second rotates to match the first's angle, and stays parallel even if you move either one afterwards.",
+  e_hint_rel_perp: "Click two lines: the second rotates to 90° from the first, and stays perpendicular even if you move either one.",
+  e_hint_rel_tangent: "Click a line and a circle (or two circles): they adjust to touch tangentially, and stay that way afterwards.",
+  e_hint_rel_concentric: "Click two circles: the second moves to share the first one's centre, and follows it if it moves.",
+  e_hint_rel_equal: "Click two lines (or two circles): the second adjusts to match the first's length/radius, and follows it if it changes.",
+  e_hint_rel_symmetric: "Click two nodes, then the line that is the mirror axis: the second node becomes the mirror image of the first across it.",
+  e_hint_rel: "Geometric relation (parallel, perpendicular, tangent, concentric, equal, symmetric)",
+  e_rel_progress: "({n}/{need})", e_rel_pick_invalid: "That's not valid for this relation — check the selected type." });
 const E = ST.ed;
 /* the "start editing" button stays inline with Seleccionar/Medir in the main toolbar; the full
    tool set only appears, as its own banded sub-toolbar under it, once editing is on — so the two
@@ -312,6 +330,7 @@ const ED_ICON = {
   split: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="8" x2="14" y2="8"/><circle cx="8" cy="8" r="1.8" fill="#fff" stroke="currentColor"/></svg>`,
   role: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="2" y1="5" x2="14" y2="5"/><line x1="2" y1="11" x2="6" y2="11" stroke-dasharray="2 2"/><line x1="8" y1="11" x2="14" y2="11" stroke-dasharray="2 2"/></svg>`,
   del: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 4.5h10M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 9a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-9"/></svg>`,
+  rel: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="3" x2="2" y2="13"/><line x1="6" y1="3" x2="6" y2="13"/><line x1="10" y1="4" x2="14" y2="12"/></svg>`,
 };
 /* while placing or editing geometry (anything but Nodes) the pointer becomes a drafting crosshair,
    like the pencil/cross cursor in SolidWorks or AutoCAD, so it's obvious a click will place or
@@ -328,7 +347,8 @@ function renderEdTools() {
   if (!EL) return;
   if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return; }
   edEntry.style.display = "none"; edBar.style.display = "flex"; updateEdCursor();
-  const tools = [["move", "e_move"], ["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["dim", "e_dim"], ["del", "e_del"]];
+  const tools = [["move", "e_move"], ["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["dim", "e_dim"], ["rel", "e_rel"], ["del", "e_del"]];
+  const relTypes = ["parallel", "perp", "tangent", "concentric", "equal", "symmetric"];
   EL.innerHTML = `<button class="btn pri sm" id="edOff">${esc(t("e_done"))}</button>
     <button class="btn sm" id="edCancel" title="${esc(t("e_cancel_hint"))}">${esc(t("e_cancel"))}</button>
     <span class="sep"></span>
@@ -337,40 +357,48 @@ function renderEdTools() {
     <span class="sep"></span>
     <span class="lbl">${esc(t("e_type_lbl"))}</span>
     <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
+    ${E.tool === "rel" ? `<span class="lbl">${esc(t("e_rel"))}:</span><select id="edRelType">${relTypes.map(r => `<option value="${r}" ${E.relType === r ? "selected" : ""}>${esc(t("e_rel_" + r))}</option>`).join("")}</select>` : ""}
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
-  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
+  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
   $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
+  if ($("edRelType")) $("edRelType").onchange = e => { E.relType = e.target.value; E.relPicks = []; hintEd(); render(); };
 }
-function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) + (E.tool === "move" ? "" : " " + t("e_hint_pan")) : ""; }
+function hintEd() {
+  if (!E.on) { $("hintbar").textContent = ""; return; }
+  let base = E.tool === "rel" ? t("e_hint_rel_" + E.relType) : t("e_hint_" + E.tool);
+  if (E.tool === "rel" && E.relPicks.length) base += " " + t("e_rel_progress").replace("{n}", E.relPicks.length).replace("{need}", E.relType === "symmetric" ? 3 : 2);
+  $("hintbar").textContent = base + (E.tool === "move" ? "" : " " + t("e_hint_pan"));
+}
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
 function startEdit() {
   if (!edAvailable()) return;
-  E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; E.selDim = null;
+  E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; E.selDim = null; E.selRel = null; E.relPicks = [];
   /* a snapshot of the box exactly as it stood before this editing session, so "Cancelar" can throw
      away every change made in it and return to this window untouched -- like closing a CAD sketch
      without saving. Captured before anything (including the "edited" flag) is touched. */
-  E.origSnapshot = JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [], pins: ST.box.pins || [], edited: !!ST.box.edited });
+  E.origSnapshot = JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [], pins: ST.box.pins || [], constraints: ST.box.constraints || [], edited: !!ST.box.edited });
   ST.box.edited = true;
-  ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); ST.box.pins = JSON.parse(JSON.stringify(ST.box.pins || []));
+  ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); ST.box.pins = JSON.parse(JSON.stringify(ST.box.pins || [])); ST.box.constraints = JSON.parse(JSON.stringify(ST.box.constraints || []));
+  ensurePathIds();
   state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit();
 }
-function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; E.selDim = null; E.origSnapshot = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
+function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.origSnapshot = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
 /* "Cancelar": discard every change made in this editing session and restore the box exactly as it
    was before "Editar líneas" was clicked -- the CAD equivalent of closing a sketch without saving. */
 function cancelEdit() {
   if (!E.on) return;
   if (E.hist.length && !confirm(t("e_confirm_cancel"))) return;
-  if (E.origSnapshot) { const s = JSON.parse(E.origSnapshot); ST.box.paths = s.paths; ST.box.dims = s.dims; ST.box.pins = s.pins; ST.box.edited = s.edited; }
+  if (E.origSnapshot) { const s = JSON.parse(E.origSnapshot); ST.box.paths = s.paths; ST.box.dims = s.dims; ST.box.pins = s.pins; ST.box.constraints = s.constraints; ST.box.edited = s.edited; }
   endEdit();
   syncSoon(); renderDesigner();
 }
 let syncT = 0;
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
-const snap_ = () => JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [] });
+const snap_ = () => JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [], constraints: ST.box.constraints || [] });
 function push() { E.hist.push(snap_()); if (E.hist.length > 80) E.hist.shift(); E.fut = []; renderEdTools(); }
-function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); const s = JSON.parse(E.hist.pop()); ST.box.paths = s.paths; ST.box.dims = s.dims; E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
-function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); const s = JSON.parse(E.fut.pop()); ST.box.paths = s.paths; ST.box.dims = s.dims; E.sel = null; E.seg = null; renderEdTools(); render(); syncSoon(); }
+function undoEd() { if (!E.hist.length) return; E.fut.push(snap_()); const s = JSON.parse(E.hist.pop()); ST.box.paths = s.paths; ST.box.dims = s.dims; ST.box.constraints = s.constraints || []; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; renderEdTools(); render(); syncSoon(); }
+function redoEd() { if (!E.fut.length) return; E.hist.push(snap_()); const s = JSON.parse(E.fut.pop()); ST.box.paths = s.paths; ST.box.dims = s.dims; ST.box.constraints = s.constraints || []; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; renderEdTools(); render(); syncSoon(); }
 document.body.insertAdjacentHTML("beforeend", "");
 $("cw").insertAdjacentHTML("beforeend", `<div class="ov" id="edPanel" style="display:none"></div>`);
 
@@ -426,6 +454,225 @@ function closedShapeInfo(pi) {
   const spread = Math.max(...rs) - Math.min(...rs);
   return (rAvg > 0.05 && spread < Math.max(0.05, rAvg * 0.015)) ? { pi, cx, cy, r: rAvg } : null;
 }
+
+/* ------------------------------------------------------------------------------------------------
+   Sketch relations (SolidWorks-style "live" constraints): Paralelo/Perpendicular between two lines,
+   Tangente (line-circle or circle-circle), Concéntrico (two circles sharing one centre), Igual (two
+   lines' lengths, or two circles' radii) and Simétrico (two points mirrored about a reference line).
+
+   Each constraint is stored by COORDINATE, like pins/dims, never by path/segment index — indices
+   shift under weldCollinear()/autoIntersect(), coordinates don't. After every edit that can move
+   geometry, solveConstraints() re-finds each constraint's entities near their last-known position
+   and re-applies the one direct geometric correction that relation implies, then remembers the new
+   position for next time. This is NOT a general simultaneous numerical solver (this editor has no
+   such engine) — it's a handful of independent, idempotent fix-up passes, exactly like weldCollinear
+   and autoIntersect already are. For the kind of relations a box dieline actually needs (a handful of
+   pairwise relations, not an elaborate multi-constraint mechanical sketch) that is what keeps
+   behaving predictably; a long chain of mutually conflicting constraints can still pull against each
+   other instead of resolving to one exact answer, same as it would for a hand-rolled fix-up in any
+   editor without a real constraint-solving kernel. */
+/* Every path gets a small stable id the first time anything needs one -- unlike a coordinate or a
+   path/point INDEX, an id survives weldCollinear()/autoIntersect() reshuffling points and, crucially,
+   survives two entities becoming coincident (e.g. two circles made Concéntrico): looking an entity
+   up by its last-known COORDINATE breaks exactly then, because that coordinate may now belong to
+   either one of two entities that have come to occupy the same point. Looking it up by id never has
+   that ambiguity. ensurePathIds() is cheap and idempotent, so it's called liberally rather than
+   tracked carefully through every path-creating code path. */
+let _nextPathId = 1;
+function ensurePathIds() { ST.box.paths.forEach(p => { if (p.id === undefined || p.id === null) p.id = _nextPathId++; }); }
+/* lineRef/pointRef remember BOTH the owning path's stable id AND the point index/indices within that
+   path, as of the moment the relation was created or last resolved. The index is what findLine/
+   findPoint try FIRST: it stays correct across an ordinary drag (the array length and order don't
+   change, only the coordinates do), which a coordinate-only lookup cannot tell apart from the entity
+   having moved away entirely. The remembered coordinate is kept only as a fallback for the rare case
+   where the index has gone stale (weldCollinear/autoIntersect/trim reshaped the path), and as the
+   legacy path for refs saved before this field existed. */
+function lineRef(pi, i, j, A, B) { ensurePathIds(); return { kind: "line", pathId: ST.box.paths[pi].id, i, j, a: A.slice(), b: B.slice() }; }
+function circleRef(info) { ensurePathIds(); return { kind: "circle", pathId: ST.box.paths[info.pi].id, c: [info.cx, info.cy], r: info.r }; }
+function pointRef(pi, ni, p) { ensurePathIds(); return { kind: "point", pathId: ST.box.paths[pi].id, ni, p: p.slice() }; }
+function findLine(ref, tol) {
+  tol = tol || 0.15;
+  const scanPath = (pi, p) => { let best = null, bd = tol; segsOf(p).forEach(([i, j]) => {
+    const A = p.pts[i], B = p.pts[j];
+    const d1 = Math.hypot(A[0] - ref.a[0], A[1] - ref.a[1]) + Math.hypot(B[0] - ref.b[0], B[1] - ref.b[1]);
+    const d2 = Math.hypot(A[0] - ref.b[0], A[1] - ref.b[1]) + Math.hypot(B[0] - ref.a[0], B[1] - ref.a[1]);
+    const d = Math.min(d1, d2);
+    if (d < bd) { bd = d; best = { pi, i, j, A, B }; }
+  }); return best; };
+  if (ref.pathId !== undefined) {
+    const pi = ST.box.paths.findIndex(p => p.id === ref.pathId); if (pi < 0) return null;
+    const p = ST.box.paths[pi];
+    if (ref.i !== undefined && ref.j !== undefined && p.pts[ref.i] && p.pts[ref.j] &&
+        segsOf(p).some(([a, b]) => (a === ref.i && b === ref.j) || (a === ref.j && b === ref.i))) {
+      return { pi, i: ref.i, j: ref.j, A: p.pts[ref.i], B: p.pts[ref.j] };
+    }
+    return scanPath(pi, p);   // index went stale (path reshaped) -- fall back to coordinate search within this path
+  }
+  let best = null; ST.box.paths.forEach((p, pi) => { const f = scanPath(pi, p); if (f) best = f; }); return best;   // legacy refs with no pathId yet
+}
+function findCircle(ref, tol) {
+  tol = tol || 0.3;
+  if (ref.pathId !== undefined) { const pi = ST.box.paths.findIndex(p => p.id === ref.pathId); return pi < 0 || !ST.box.paths[pi].closed ? null : closedShapeInfo(pi); }
+  let best = null, bd = tol;
+  ST.box.paths.forEach((p, pi) => { if (!p.closed) return; const info = closedShapeInfo(pi); if (!info) return;
+    const d = Math.hypot(info.cx - ref.c[0], info.cy - ref.c[1]); if (d < bd) { bd = d; best = info; } });
+  return best;
+}
+function findPoint(ref, tol) {
+  tol = tol || 0.15;
+  if (ref.pathId !== undefined) {
+    const pi = ST.box.paths.findIndex(p => p.id === ref.pathId); if (pi < 0) return null;
+    const p = ST.box.paths[pi];
+    if (ref.ni !== undefined && p.pts[ref.ni]) return { pi, ni: ref.ni, pt: p.pts[ref.ni] };
+    let best = null, bd = tol; p.pts.forEach((q, ni) => { const d = Math.hypot(q[0] - ref.p[0], q[1] - ref.p[1]); if (d < bd) { bd = d; best = { pi, ni, pt: q }; } }); return best;
+  }
+  let best = null, bd = tol;
+  ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { const d = Math.hypot(q[0] - ref.p[0], q[1] - ref.p[1]); if (d < bd) { bd = d; best = { pi, ni, pt: q }; } }));
+  return best;
+}
+function moveLineBy(found, dx, dy) {
+  const r2 = v => Math.round(v * 100) / 100;
+  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => { const q = ST.box.paths[g.pi].pts[g.ni]; ST.box.paths[g.pi].pts[g.ni] = [r2(q[0] + dx), r2(q[1] + dy)]; });
+}
+function rotateLineAround(found, pivot, dAngle) {
+  const r2 = v => Math.round(v * 100) / 100, cosA = Math.cos(dAngle), sinA = Math.sin(dAngle);
+  const rot = q => { const dx = q[0] - pivot[0], dy = q[1] - pivot[1]; return [r2(pivot[0] + dx * cosA - dy * sinA), r2(pivot[1] + dx * sinA + dy * cosA)]; };
+  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => { ST.box.paths[g.pi].pts[g.ni] = rot(ST.box.paths[g.pi].pts[g.ni]); });
+}
+function applyParallel(c) {
+  const A = findLine(c.a), B = findLine(c.b); if (!A || !B) return;
+  c.a = lineRef(A.pi, A.i, A.j, A.A, A.B);
+  const angA = Math.atan2(A.B[1] - A.A[1], A.B[0] - A.A[0]), angB = Math.atan2(B.B[1] - B.A[1], B.B[0] - B.A[0]);
+  let d = angA - angB; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI;
+  if (Math.abs(d) < 1e-4) { c.b = lineRef(B.pi, B.i, B.j, B.A, B.B); return; }
+  rotateLineAround(B, [(B.A[0] + B.B[0]) / 2, (B.A[1] + B.B[1]) / 2], d);
+  c.b = lineRef(B.pi, B.i, B.j, ST.box.paths[B.pi].pts[B.i], ST.box.paths[B.pi].pts[B.j]);
+}
+function applyPerp(c) {
+  const A = findLine(c.a), B = findLine(c.b); if (!A || !B) return;
+  c.a = lineRef(A.pi, A.i, A.j, A.A, A.B);
+  const angA = Math.atan2(A.B[1] - A.A[1], A.B[0] - A.A[0]), angB = Math.atan2(B.B[1] - B.A[1], B.B[0] - B.A[0]);
+  let d = (angA + Math.PI / 2) - angB; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI;
+  if (Math.abs(d) < 1e-4) { c.b = lineRef(B.pi, B.i, B.j, B.A, B.B); return; }
+  rotateLineAround(B, [(B.A[0] + B.B[0]) / 2, (B.A[1] + B.B[1]) / 2], d);
+  c.b = lineRef(B.pi, B.i, B.j, ST.box.paths[B.pi].pts[B.i], ST.box.paths[B.pi].pts[B.j]);
+}
+function applyConcentric(c) {
+  const A = findCircle(c.a), B = findCircle(c.b); if (!A || !B) return;
+  c.a = circleRef(A);
+  const dx = A.cx - B.cx, dy = A.cy - B.cy;
+  if (Math.hypot(dx, dy) < 0.01) { c.b = circleRef(B); return; }
+  const r2 = v => Math.round(v * 100) / 100;
+  ST.box.paths[B.pi].pts = ST.box.paths[B.pi].pts.map(q => [r2(q[0] + dx), r2(q[1] + dy)]);
+  c.b = circleRef(closedShapeInfo(B.pi) || { pi: B.pi, cx: A.cx, cy: A.cy, r: B.r });
+}
+function applyEqual(c) {
+  if (c.a.kind === "line") {
+    const A = findLine(c.a), B = findLine(c.b); if (!A || !B) return;
+    c.a = lineRef(A.pi, A.i, A.j, A.A, A.B);
+    const LA = Math.hypot(A.B[0] - A.A[0], A.B[1] - A.A[1]), LB = Math.hypot(B.B[0] - B.A[0], B.B[1] - B.A[1]);
+    if (Math.abs(LA - LB) < 0.01 || LB < 1e-6) { c.b = lineRef(B.pi, B.i, B.j, B.A, B.B); return; }
+    const r2 = v => Math.round(v * 100) / 100, mid = [(B.A[0] + B.B[0]) / 2, (B.A[1] + B.B[1]) / 2];
+    const ux = (B.B[0] - B.A[0]) / LB, uy = (B.B[1] - B.A[1]) / LB, half = LA / 2;
+    linked(B.pi, B.i).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [r2(mid[0] - ux * half), r2(mid[1] - uy * half)]; });
+    linked(B.pi, B.j).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [r2(mid[0] + ux * half), r2(mid[1] + uy * half)]; });
+    c.b = lineRef(B.pi, B.i, B.j, ST.box.paths[B.pi].pts[B.i], ST.box.paths[B.pi].pts[B.j]);
+  } else {
+    const A = findCircle(c.a), B = findCircle(c.b); if (!A || !B) return;
+    c.a = circleRef(A);
+    if (Math.abs(A.r - B.r) < 0.01) { c.b = circleRef(B); return; }
+    const n = ST.box.paths[B.pi].pts.length;
+    ST.box.paths[B.pi].pts = circlePts(B.cx, B.cy, Math.round(A.r * 100) / 100, n);
+    c.b = circleRef(closedShapeInfo(B.pi) || { pi: B.pi, cx: B.cx, cy: B.cy, r: A.r });
+  }
+}
+function applySymmetric(c) {
+  const A = findPoint(c.a), B = findPoint(c.b), ax = findLine(c.axis); if (!A || !B || !ax) return;
+  c.a = pointRef(A.pi, A.ni, A.pt);
+  const dx = ax.B[0] - ax.A[0], dy = ax.B[1] - ax.A[1], len2 = dx * dx + dy * dy;
+  if (len2 < 1e-6) { c.b = pointRef(B.pi, B.ni, B.pt); c.axis = lineRef(ax.pi, ax.i, ax.j, ax.A, ax.B); return; }
+  const t_ = ((A.pt[0] - ax.A[0]) * dx + (A.pt[1] - ax.A[1]) * dy) / len2, proj = [ax.A[0] + t_ * dx, ax.A[1] + t_ * dy];
+  c.axis = lineRef(ax.pi, ax.i, ax.j, ax.A, ax.B);
+  const mirrored = [2 * proj[0] - A.pt[0], 2 * proj[1] - A.pt[1]];
+  if (Math.hypot(mirrored[0] - B.pt[0], mirrored[1] - B.pt[1]) < 0.01) { c.b = pointRef(B.pi, B.ni, B.pt); return; }
+  const r2 = v => Math.round(v * 100) / 100, target = [r2(mirrored[0]), r2(mirrored[1])];
+  linked(B.pi, B.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = target.slice(); });
+  c.b = pointRef(B.pi, B.ni, target);
+}
+function applyTangent(c) {
+  if (c.a.kind === "circle" && c.b.kind === "circle") {
+    const A = findCircle(c.a), B = findCircle(c.b); if (!A || !B) return;
+    c.a = circleRef(A);
+    const dx = B.cx - A.cx, dy = B.cy - A.cy, dist = Math.hypot(dx, dy) || 1e-6, target = A.r + B.r;
+    if (Math.abs(dist - target) < 0.01) { c.b = circleRef(B); return; }
+    const ux = dx / dist, uy = dy / dist, r2 = v => Math.round(v * 100) / 100;
+    const ncx = r2(A.cx + ux * target), ncy = r2(A.cy + uy * target);
+    ST.box.paths[B.pi].pts = ST.box.paths[B.pi].pts.map(q => [r2(q[0] + (ncx - B.cx)), r2(q[1] + (ncy - B.cy))]);
+    c.b = circleRef(closedShapeInfo(B.pi) || { pi: B.pi, cx: ncx, cy: ncy, r: B.r });
+  } else {
+    const isALine = c.a.kind === "line", lref = isALine ? c.a : c.b, cref = isALine ? c.b : c.a;
+    const L = findLine(lref), C = findCircle(cref); if (!L || !C) return;
+    if (isALine) c.b = circleRef(C); else c.a = circleRef(C);
+    const dx = L.B[0] - L.A[0], dy = L.B[1] - L.A[1], len = Math.hypot(dx, dy) || 1e-6, nx = -dy / len, ny = dx / len;
+    const signedDist = (C.cx - L.A[0]) * nx + (C.cy - L.A[1]) * ny, delta = Math.abs(signedDist) - C.r;
+    if (Math.abs(delta) < 0.01) { const ref = lineRef(L.pi, L.i, L.j, L.A, L.B); if (isALine) c.a = ref; else c.b = ref; return; }
+    const dir = signedDist >= 0 ? 1 : -1;
+    moveLineBy(L, nx * delta * dir, ny * delta * dir);
+    const ref = lineRef(L.pi, L.i, L.j, ST.box.paths[L.pi].pts[L.i], ST.box.paths[L.pi].pts[L.j]);
+    if (isALine) c.a = ref; else c.b = ref;
+  }
+}
+function applyOneConstraint(c) {
+  try {
+    if (c.type === "parallel") applyParallel(c);
+    else if (c.type === "perp") applyPerp(c);
+    else if (c.type === "concentric") applyConcentric(c);
+    else if (c.type === "equal") applyEqual(c);
+    else if (c.type === "symmetric") applySymmetric(c);
+    else if (c.type === "tangent") applyTangent(c);
+  } catch (e) { /* an entity that vanished (its shape got deleted) or a degenerate case is just
+                   skipped -- a constraint never throws and breaks the rest of an edit */ }
+}
+/* Re-applies every stored relation after a geometry edit. A few bounded passes (not "until it
+   converges") so a short chain of relations gets a chance to settle, without ever looping forever
+   on a pair that can't be fully satisfied at once. */
+function solveConstraints() {
+  const list = ST.box.constraints || []; if (!list.length) return;
+  for (let pass = 0; pass < 3; pass++) list.forEach(applyOneConstraint);
+}
+function relGlyphPos(c) {
+  if (c.type === "symmetric") { const A = findPoint(c.a); return A ? A.pt : null; }
+  const posOf = ref => { if (ref.kind === "line") { const f = findLine(ref); return f ? [(f.A[0] + f.B[0]) / 2, (f.A[1] + f.B[1]) / 2] : null; } const f = findCircle(ref); return f ? [f.cx, f.cy] : null; };
+  const pa = posOf(c.a), pb = posOf(c.b); if (!pa || !pb) return null;
+  return [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+}
+const REL_GLYPH = { parallel: "∥", perp: "⟂", tangent: "⊙", concentric: "⊚", equal: "=", symmetric: "↔" };
+function hitRel(px, py) {
+  let best = null, bd = 10;
+  (ST.box.constraints || []).forEach((c, ci) => { const p = relGlyphPos(c); if (!p) return; const d = Math.hypot(sx(p[0]) - px, sy(p[1]) - py); if (d < bd) { bd = d; best = ci; } });
+  return best;
+}
+function relPickOk(type, picks, pick) {
+  if (type === "symmetric") return picks.length < 2 ? pick.kind === "point" : pick.kind === "line";
+  if (type === "parallel" || type === "perp") return pick.kind === "line";
+  if (type === "concentric") return pick.kind === "circle";
+  if (type === "equal") return picks.length === 0 || pick.kind === picks[0].kind;
+  if (type === "tangent") return picks.length === 0 ? (pick.kind === "line" || pick.kind === "circle") : !(picks[0].kind === "line" && pick.kind === "line");
+  return false;
+}
+function createRelation() {
+  const picks = E.relPicks, type = E.relType;
+  const c = type === "symmetric" ? { type, a: picks[0].ref, b: picks[1].ref, axis: picks[2].ref } : { type, a: picks[0].ref, b: picks[1].ref };
+  push();
+  (ST.box.constraints = ST.box.constraints || []).push(c);
+  solveConstraints(); syncSoon(); render();
+}
+function showRelPanel(ci) {
+  const p = $("edPanel"), c = ST.box.constraints && ST.box.constraints[ci]; if (!c) { p.style.display = "none"; return; }
+  p.style.display = "flex";
+  p.innerHTML = `<b>${esc(t("e_rel_" + c.type))}</b> <button class="btn sm" id="erDel">✕</button>`;
+  $("erDel").onclick = () => { push(); ST.box.constraints.splice(ci, 1); E.selRel = null; p.style.display = "none"; syncSoon(); render(); };
+}
 /* every actual geometry node that sits right on top of a dimension's endpoint (usually none — a
    dimension can measure between two arbitrary points — or one/more when it was snapped onto the
    shape, which is what lets editing its value also move or resize that shape). */
@@ -446,7 +693,7 @@ function setDimDist(di, newDist) {
     const oldPts = p.pts.map(q => q.slice());
     p.pts = p.pts.map(sc); m.a = sc(m.a); m.b = sc(m.b);
     syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]]));
-    syncSoon(); render(); return;
+    solveConstraints(); syncSoon(); render(); return;
   }
   /* otherwise: "a" anchors the measurement, "b" (and anything else sitting right on it) moves to
      match the new distance, along the line the dimension already runs on. */
@@ -456,7 +703,7 @@ function setDimDist(di, newDist) {
   bNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
   m.b = [rnd2(m.b[0] + ux * delta), rnd2(m.b[1] + uy * delta)];   // set this dim's own endpoint first, so the sync below (for any OTHER dim anchored to the same node) can't double-apply the shift to it
   syncDimsTo(oldB.map((o, i) => [o, ST.box.paths[bNodes[i].pi].pts[bNodes[i].ni]]));
-  if (bNodes.length) { weldCollinear(); autoIntersect(); }
+  if (bNodes.length) { weldCollinear(); autoIntersect(); solveConstraints(); }
   syncSoon(); render();
 }
 function showDimPanel(di) {
@@ -635,26 +882,27 @@ function pinMark(cx, cy) {
 
 svg.addEventListener("pointerdown", e => {
   if (!E.on || state.tab !== "die" || e.button !== 0 || E.space) return;
+  ensurePathIds();
   const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (e.target.closest && e.target.closest("#edPanel")) return;
   const hn = hitNode(px, py), hs = hitSeg(px, py);
   if (E.tool === "move") {
     if (hn && hn.circle) {   /* the centre handle: drag moves the whole circle as one object */
       const info = closedShapeInfo(hn.pi);
-      e.stopImmediatePropagation(); E.sel = { pi: hn.pi, circle: true }; E.seg = null; E.selDim = null;
+      e.stopImmediatePropagation(); E.sel = { pi: hn.pi, circle: true }; E.seg = null; E.selDim = null; E.selRel = null;
       if (info && isPinned([info.cx, info.cy])) { toast(t("e_pinned"), true); showNodePanel(); render(); return; }
       E.drag = { circleMove: true, pi: hn.pi, orig: ST.box.paths[hn.pi].pts.map(q => q.slice()), w0: [wx(px), wy(py)], moved: false, id: e.pointerId };
       svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
     if (hn) {
-      e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null; E.selDim = null;
+      e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null; E.selDim = null; E.selRel = null;
       if (isPinned(ST.box.paths[hn.pi].pts[hn.ni])) { toast(t("e_pinned"), true); showNodePanel(); render(); return; }
       E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
     if (hs) {
       const circ = ST.box.paths[hs.pi] && ST.box.paths[hs.pi].closed ? closedShapeInfo(hs.pi) : null;
       if (circ) {   /* the ring itself: drag resizes the radius uniformly; a plain click (no drag) just selects the circle */
-        e.stopImmediatePropagation(); E.sel = { pi: hs.pi, circle: true }; E.seg = null; E.selDim = null;
+        e.stopImmediatePropagation(); E.sel = { pi: hs.pi, circle: true }; E.seg = null; E.selDim = null; E.selRel = null;
         E.drag = { circleResize: true, pi: hs.pi, orig: ST.box.paths[hs.pi].pts.map(q => q.slice()), cx: circ.cx, cy: circ.cy, r0: circ.r, moved: false, id: e.pointerId };
         svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
       }
@@ -663,18 +911,20 @@ svg.addEventListener("pointerdown", e => {
       e.stopImmediatePropagation(); const P = ST.box.paths, p = P[hs.pi], a = { pi: hs.pi, ni: hs.si }, b = { pi: hs.pi, ni: hs.sj };
       const grp = []; [...linked(a.pi, a.ni), ...linked(b.pi, b.ni)].forEach(g => { if (!grp.some(h => h.pi === g.pi && h.ni === g.ni)) grp.push(g); });
       const A = p.pts[hs.si], B = p.pts[hs.sj], axis = Math.abs(A[1] - B[1]) < 0.05 ? "h" : Math.abs(A[0] - B[0]) < 0.05 ? "v" : "free";
-      E.sel = null; E.selDim = null; E.lastMove = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, oa: A.slice(), ob: B.slice(), dx: 0, dy: 0, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
+      E.sel = null; E.selDim = null; E.selRel = null; E.lastMove = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, oa: A.slice(), ob: B.slice(), dx: 0, dy: 0, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
       svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
     /* nothing else there: a manually-placed dimension (Cota) can be selected straight from Nodos too,
        like any other sketch entity in a CAD program — no need to switch into the Cota tool just to
        pick one up, delete it, or edit its value. */
     { const diHit = hitDim(px, py);
-      if (diHit !== null) { e.stopImmediatePropagation(); E.sel = null; E.seg = null; E.selDim = diHit; showDimPanel(diHit); render(); return; } }
-    E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; showNodePanel(); return;
+      if (diHit !== null) { e.stopImmediatePropagation(); E.sel = null; E.seg = null; E.selDim = diHit; E.selRel = null; showDimPanel(diHit); render(); return; } }
+    { const riHit = hitRel(px, py);
+      if (riHit !== null) { e.stopImmediatePropagation(); E.sel = null; E.seg = null; E.selDim = null; E.selRel = riHit; showRelPanel(riHit); render(); return; } }
+    E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; $("edPanel").style.display = "none"; showNodePanel(); return;
   }
   e.stopImmediatePropagation();
-  if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; weldCollinear(); autoIntersect(); syncSoon(); } render(); return; }
+  if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); } render(); return; }
   if (E.tool === "circle") {
     const p = snapEd(px, py, false, null);
     if (!E.pend) { E.pend = [p[0], p[1]]; }
@@ -692,7 +942,7 @@ svg.addEventListener("pointerdown", e => {
     if (!E.pend) { E.pend = [p[0], p[1]]; }
     else {
       const x0 = Math.min(E.pend[0], p[0]), x1 = Math.max(E.pend[0], p[0]), y0 = Math.min(E.pend[1], p[1]), y1 = Math.max(E.pend[1], p[1]);
-      if (x1 - x0 > 0.1 && y1 - y0 > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }); weldCollinear(); autoIntersect(); syncSoon(); }
+      if (x1 - x0 > 0.1 && y1 - y0 > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }); weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); }
       /* a rectangle is one finished element too — same reasoning as the circle tool above */
       E.pend = null; E.tool = "move"; renderEdTools(); hintEd();
     }
@@ -714,6 +964,26 @@ svg.addEventListener("pointerdown", e => {
       E.pend = null;   /* a dimension tool stays active, like Smart Dimension in a CAD program, so several can be placed in a row */
     }
     render(); return;
+  }
+  if (E.tool === "rel") {
+    const riHit = hitRel(px, py);
+    if (e.shiftKey) { if (riHit !== null) { push(); ST.box.constraints.splice(riHit, 1); E.selRel = null; $("edPanel").style.display = "none"; syncSoon(); render(); } return; }
+    if (!E.relPicks.length && riHit !== null) { E.selRel = riHit; showRelPanel(riHit); render(); return; }
+    E.selRel = null; $("edPanel").style.display = "none";
+    /* collect the entities a relation needs, one click at a time: Simétrico needs two points and a
+       reference line (3 clicks); every other relation needs two lines/circles (2 clicks). Each click
+       is checked against what that relation type actually allows (relPickOk) before it's accepted, so
+       picking the wrong kind of thing just shows a toast instead of silently creating something odd. */
+    let pick = null;
+    if (E.relType === "symmetric" && E.relPicks.length >= 2) { if (hs) pick = { kind: "line", ref: lineRef(hs.pi, hs.si, hs.sj, ST.box.paths[hs.pi].pts[hs.si], ST.box.paths[hs.pi].pts[hs.sj]) }; }
+    else if (hn && hn.circle) pick = { kind: "circle", ref: circleRef(closedShapeInfo(hn.pi)) };
+    else if (hn && E.relType === "symmetric") pick = { kind: "point", ref: pointRef(hn.pi, hn.ni, ST.box.paths[hn.pi].pts[hn.ni]) };
+    else if (hs) pick = { kind: "line", ref: lineRef(hs.pi, hs.si, hs.sj, ST.box.paths[hs.pi].pts[hs.si], ST.box.paths[hs.pi].pts[hs.sj]) };
+    if (!pick || !relPickOk(E.relType, E.relPicks, pick)) { toast(t("e_rel_pick_invalid"), true); render(); return; }
+    E.relPicks.push(pick);
+    const need = E.relType === "symmetric" ? 3 : 2;
+    if (E.relPicks.length === need) { createRelation(); E.relPicks = []; }
+    hintEd(); render(); return;
   }
   if (E.tool === "trim" && hs) { trimAt(hs.pi, hs.si, hs.u); syncSoon(); render(); return; }
   if (E.tool === "del") {
@@ -799,7 +1069,7 @@ svg.addEventListener("pointerup", e => {
       else if (dd.grp && dd.start) { syncDimsTo([[dd.start, ST.box.paths[dd.grp[0].pi].pts[dd.grp[0].ni]]]); }
     }
     const m = E.drag.moved || !E.drag.seg; E.drag = null;
-    if (m) { weldCollinear(); autoIntersect(); syncSoon(); }
+    if (m) { weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); }
     showNodePanel(); render();
   }
 }, true);
@@ -807,11 +1077,12 @@ document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
-  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
+  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.selDim !== null && E.selDim !== undefined) { push(); ST.box.dims.splice(E.selDim, 1); E.selDim = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && E.selRel !== null && E.selRel !== undefined) { push(); ST.box.constraints.splice(E.selRel, 1); E.selRel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel && E.sel.circle) { push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
-  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
+  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; E.selRel = null; E.relPicks = []; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
 });
 function segInfo() {
   if (!E.seg) return null; const p = ST.box.paths[E.seg.pi]; if (!p || !p.pts[E.seg.si] || !p.pts[E.seg.sj]) return null;
@@ -878,19 +1149,19 @@ function showSegPanel(force) {
     const fix = SEGFIX === "A" ? lo : SEGFIX === "B" ? hi : "C";
     if (fix === "C") { moveNodes(gA, -ux * d / 2, -uy * d / 2); moveNodes(gB, ux * d / 2, uy * d / 2); }
     else if (fix === "A") moveNodes(gB, ux * d, uy * d); else moveNodes(gA, -ux * d, -uy * d);
-    weldCollinear(); autoIntersect(); syncSoon(); showSegPanel(true); render();
+    weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); showSegPanel(true); render();
   };
   const shift = () => {
     const m = parseFloat($("esM").value), s0 = segInfo(); if (!s0 || !isFinite(m) || !m) return;
     let nx, ny; if (Math.abs(s0.A[1] - s0.B[1]) < 0.05) { nx = 0; ny = 1; } else if (Math.abs(s0.A[0] - s0.B[0]) < 0.05) { nx = 1; ny = 0; } else { nx = -(s0.B[1] - s0.A[1]) / s0.L; ny = (s0.B[0] - s0.A[0]) / s0.L; }
-    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); E.lastMove = (nx ? "x " : ny && Math.abs(nx) < 1e-9 && ny === 1 ? "y " : "") + (m > 0 ? "+" : "") + m.toFixed(2) + " mm"; $("esM").value = 0; weldCollinear(); autoIntersect(); syncSoon(); showSegPanel(true); render();
+    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); E.lastMove = (nx ? "x " : ny && Math.abs(nx) < 1e-9 && ny === 1 ? "y " : "") + (m > 0 ? "+" : "") + m.toFixed(2) + " mm"; $("esM").value = 0; weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); showSegPanel(true); render();
   };
   $("esM").onchange = shift; $("esMb").onclick = shift;
   const setDist = (which, el) => {
     const s0 = segInfo(), rd = refDists(s0); if (!s0 || !rd || !rd[which]) return; const nv = parseFloat(el.value); if (!isFinite(nv) || nv < 0) return;
     const delta = which === "neg" ? nv - rd.neg.d : -(nv - rd.pos.d); if (Math.abs(delta) < 0.005) return;
     const nx = rd.horiz ? 0 : delta, ny = rd.horiz ? delta : 0; push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx, ny);
-    E.lastMove = (rd.horiz ? "y " : "x ") + (delta > 0 ? "+" : "") + delta.toFixed(2) + " mm"; weldCollinear(); autoIntersect(); syncSoon(); showSegPanel(true); render();
+    E.lastMove = (rd.horiz ? "y " : "x ") + (delta > 0 ? "+" : "") + delta.toFixed(2) + " mm"; weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); showSegPanel(true); render();
   };
   if ($("esDn")) $("esDn").onchange = () => setDist("neg", $("esDn")); if ($("esDp")) $("esDp").onchange = () => setDist("pos", $("esDp"));
 }
@@ -911,7 +1182,7 @@ function showCirclePanel() {
     const newPts = circlePts(cur.cx, cur.cy, Math.round(nr * 100) / 100, n);
     syncDimsTo(oldPts.map((o, i) => [o, newPts[i]]));
     ST.box.paths[E.sel.pi].pts = newPts;
-    syncSoon(); showCirclePanel(); render();
+    solveConstraints(); syncSoon(); showCirclePanel(); render();
   };
   $("ecPin").onclick = () => { const cur = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null; if (!cur) return; togglePin([cur.cx, cur.cy]); showCirclePanel(); render(); };
   $("ecDel").onclick = () => { if (!E.sel || !E.sel.circle) return; push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; p.style.display = "none"; syncSoon(); render(); };
@@ -929,7 +1200,7 @@ function showNodePanel() {
     const x = parseFloat($("enx").value), y = parseFloat($("eny").value); if (!isFinite(x) || !isFinite(y)) return;
     const cur = ST.box.paths[E.sel.pi] && ST.box.paths[E.sel.pi].pts[E.sel.ni]; if (!cur) return;
     if (isPinned(cur)) { toast(t("e_pinned"), true); showNodePanel(); return; }
-    push(); syncDimsTo([[cur, [x, y]]]); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); weldCollinear(); autoIntersect(); syncSoon(); render();
+    push(); syncDimsTo([[cur, [x, y]]]); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render();
   };
   $("enx").onchange = apply; $("eny").onchange = apply;
   $("enPin").onclick = () => { if (!E.sel || E.sel.ni === undefined || !ST.box.paths[E.sel.pi]) return; const cur = ST.box.paths[E.sel.pi].pts[E.sel.ni]; if (!cur) return; togglePin(cur); showNodePanel(); render(); };
@@ -1047,6 +1318,25 @@ function editorSvg() {
   if (E.tool === "dim") {
     if (E.pend) { const q = E.cur || E.pend, L = Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]);
       o += `<g class="mdim pend">` + cadDim(sx(E.pend[0]), sy(E.pend[1]), sx(q[0]), sy(q[1]), `${L.toFixed(2)} mm`, "#d6336c") + `</g>`; }
+    if (E.cur) o += cursorMark(E.cur);
+  }
+  /* geometric relations (Paralelo/Perpendicular/Tangente/Concéntrico/Igual/Simétrico): a small badge
+     at the midpoint between the two related entities, selectable/deletable from Nodos just like a
+     dimension -- clicking it opens a tiny panel with just a delete button (the relation itself has
+     nothing to type a number into, unlike a dimension). */
+  (ST.box.constraints || []).forEach((c, ci) => {
+    const pos = relGlyphPos(c); if (!pos) return;
+    const sel = E.selRel === ci, gx = sx(pos[0]), gy = sy(pos[1]);
+    o += `<g class="mrel${sel ? " sel" : ""}"><circle cx="${gx}" cy="${gy}" r="9" fill="${sel ? "#7c3aed" : "#fff"}" stroke="${sel ? "#4c1d95" : "#0f766e"}" stroke-width="1.3"/>` + TX(gx, gy + 4, REL_GLYPH[c.type] || "?", { s: 11, c: sel ? "#fff" : "#0f766e", w: 700 }) + `</g>`;
+  });
+  if (E.tool === "rel") {
+    /* highlight every entity already picked for the relation being built, so it's clear what's
+       been clicked so far while collecting the 2 (or 3, for Simétrico) clicks it needs. */
+    E.relPicks.forEach(pk => {
+      if (pk.kind === "line") { const f = findLine(pk.ref, 1e9); if (f) o += `<line x1="${sx(f.A[0])}" y1="${sy(f.A[1])}" x2="${sx(f.B[0])}" y2="${sy(f.B[1])}" stroke="#7c3aed" stroke-width="4" stroke-opacity=".6" style="pointer-events:none"/>`; }
+      else if (pk.kind === "circle") { const f = findCircle(pk.ref, 1e9); if (f) o += `<circle cx="${sx(f.cx)}" cy="${sy(f.cy)}" r="${f.r * V().s}" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="4 3" style="pointer-events:none"/>`; }
+      else if (pk.kind === "point") { const f = findPoint(pk.ref, 1e9); if (f) o += `<circle cx="${sx(f.pt[0])}" cy="${sy(f.pt[1])}" r="6" fill="none" stroke="#7c3aed" stroke-width="2.4" style="pointer-events:none"/>`; }
+    });
     if (E.cur) o += cursorMark(E.cur);
   }
   return o;

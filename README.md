@@ -663,6 +663,55 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.32 — Relaciones geométricas (Paralelo, Perpendicular, Tangente, Concéntrico, Igual, Simétrico)
+
+El cliente insistió en que el editor necesita "todas las funcionalidades del Sketching", pensándolo
+como un programa CAD de verdad tipo SolidWorks. Dado lo grande del pedido, se preguntó primero qué
+priorizar: eligió relaciones geométricas, y específicamente el comportamiento más exigente — una
+relación "viva" permanente que se mantiene sola después de aplicada, sin importar qué más se mueva
+después (no una acción de una sola vez) — con Paralelo/Perpendicular, Tangente, Simétrico/Igual y
+Concéntrico como el primer conjunto de relaciones a implementar.
+
+Agregado:
+- **Nueva herramienta "Relación"** en la barra del editor, con un selector de tipo: Paralelo,
+  Perpendicular, Tangente, Concéntrico, Igual, Simétrico. Se eligen las entidades con un par de clics
+  (dos líneas para Paralelo/Perpendicular/Igual-entre-líneas; dos círculos para
+  Concéntrico/Igual-entre-círculos/Tangente; una línea y un círculo para Tangente; dos puntos y una
+  línea de referencia para Simétrico) y la relación se aplica de inmediato, ajustando la geometría la
+  primera vez.
+- **Relación "viva"**: después de aplicada, cada vez que se mueve cualquiera de las dos entidades
+  (arrastrando en Nodos, tecleando un valor en el panel de Nodo/Segmento/Círculo, etc.) la relación se
+  vuelve a aplicar sola, sin que el usuario tenga que hacer nada — igual que Paralelo/Perpendicular
+  mantienen el ángulo, Concéntrico mantiene los centros encimados, Tangente mantiene la distancia
+  exacta, Igual mantiene las longitudes/radios iguales, y Simétrico mantiene el espejo.
+- Cada relación se ve en el lienzo como una pequeña insignia con su símbolo (∥, ⟂, ⊙, ⊚, =, ↔) a la
+  mitad entre las dos entidades. Desde Nodos, un clic sobre la insignia la selecciona (abre su panel)
+  y Delete/Backspace la borra — igual que ya funciona con las cotas.
+
+Una aclaración honesta sobre el alcance: esto **no** es un solver simultáneo de grados de libertad como
+el verdadero motor de SolidWorks — construir uno confiable desde cero habría sido demasiado riesgoso
+para esta aplicación. Es un conjunto de correcciones directas, idempotentes, que se vuelven a aplicar
+después de cada edición (en el mismo espíritu que el soldado de líneas colineales y el cruce automático
+que el editor ya hacía). Para el uso real de un suaje — un puñado de relaciones entre partes del
+dieline, no un ensamble mecánico elaborado — este enfoque se comporta de forma predecible; una cadena
+larga de relaciones que se contradicen entre sí puede seguir jalando una contra otra en vez de resolver
+a una única respuesta exacta, igual que pasaría con cualquier editor sin un verdadero motor de
+solución de restricciones.
+
+Nota técnica interna: cada relación identifica sus dos entidades por un id estable de la línea/figura a
+la que pertenecen (no solo por su última coordenada conocida), precisamente para que Concéntrico no se
+confunda cuando dos círculos llegan a compartir el mismo centro — con solo coordenadas, mover uno de los
+dos después vuelve ambigua la identidad del otro, que es exactamente el error que se encontró y
+corrigió durante las pruebas de esta función antes de publicarla.
+
+Verificado con pruebas automatizadas nuevas (app completa y Lite): aplicar Paralelo entre dos líneas
+igualando sus ángulos; que la relación se mantenga "viva" — arrastrar un extremo de una línea y
+confirmar que la otra la sigue conservando el paralelismo; aplicar Concéntrico entre dos círculos y
+confirmar que sus centros coinciden; arrastrar el centro de uno y confirmar que el otro lo sigue
+exactamente; seleccionar y borrar una relación desde Nodos; y que deshacer/rehacer (Ctrl+Z/Ctrl+Y)
+restaure una relación borrada. Sin regresiones ni errores de consola en toda la batería de pruebas
+anteriores (soldado de líneas, recorte, círculo, cotas ancladas, Cancelar edición, cursor del editor).
+
 ## v0.10.31 — Cotas "ancladas" (vivas), seleccionar/borrar una cota desde Nodos, y Cancelar edición
 
 El cliente probó a fijar con Cota la distancia de un nodo al centro de un círculo, movió el círculo

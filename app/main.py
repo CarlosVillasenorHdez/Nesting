@@ -1122,6 +1122,18 @@ class DimReq(BaseModel):
     b: list[float] = Field(min_length=2, max_length=2)
 
 
+class ConstraintReq(BaseModel):
+    # a geometric sketch relation (Paralelo/Perpendicular/Tangente/Concéntrico/Igual/Simétrico); "a"
+    # and "b" (and, for Simétrico, "axis") are coordinate-keyed entity references of varying shape
+    # ({"kind":"line","a":[x,y],"b":[x,y]} / {"kind":"circle","c":[x,y],"r":n} / {"kind":"point","p":[x,y]}),
+    # kept loose like a dict rather than a strict submodel for the same reason "pins" is a plain
+    # coordinate list -- this is low-risk internal annotation data, not load-bearing geometry.
+    type: str = Field(max_length=20)
+    a: dict = {}
+    b: dict = {}
+    axis: dict | None = None
+
+
 class BoxGenReq(BaseModel):
     template: str
     params: dict = {}
@@ -1141,6 +1153,7 @@ class BoxSaveReq(BaseModel):
     notes: str = Field("", max_length=500)
     dims: list[DimReq] = Field(default_factory=list, max_length=200)   # manual dimension annotations placed in the editor
     pins: list[list[float]] = Field(default_factory=list, max_length=500)   # [x, y] coords of "fijado" (pinned) nodes/centres
+    constraints: list[ConstraintReq] = Field(default_factory=list, max_length=300)   # geometric sketch relations placed in the editor
 
 
 def _reg(name, paths):
@@ -1297,7 +1310,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.31"
+APP_VERSION = "0.10.32"
 
 
 class ClientLogReq(BaseModel):
@@ -1378,7 +1391,7 @@ def boxes_use(bid: str):
     if not b:
         raise HTTPException(404, "Box not found")
     d = _reg(b["name"], b["paths"])
-    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid, "dims": b.get("dims", []), "pins": b.get("pins", [])}
+    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid, "dims": b.get("dims", []), "pins": b.get("pins", []), "constraints": b.get("constraints", [])}
 
 
 @app.exception_handler(Exception)
