@@ -663,6 +663,33 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.30 — El centro del círculo ahora se ve siempre, y Escape regresa a Nodos
+
+El cliente reportó dos cosas tras probar v0.10.29: (1) el centro del círculo nunca le aparecía
+visualmente al intentar fijar con Cota la distancia del centro a una línea — el snap ya funcionaba
+por dentro, pero no había ninguna marca visible del centro mientras se usaban Línea, Rectángulo,
+Círculo o Cota (el handle grande morado solo se dibuja en Nodos/Borrar), así que no había nada que
+el ojo pudiera encontrar para hacer clic ahí; y (2) pidió una forma de salir de cualquier herramienta
+de dibujo (con Escape o un botón de "manita") para poder seleccionar de inmediato lo que acababa de
+dibujar, al estilo SolidWorks, donde terminar un sketch regresa siempre al puntero/selección.
+
+Arreglado:
+- **Marca de centro siempre visible**: mientras el editor está en cualquier herramienta que no sea
+  Nodos/Borrar (Línea, Rectángulo, Círculo, Cota, Recortar, Dividir, Tipo), cada círculo ya dibujado
+  muestra una pequeña cruz de referencia permanente en su centro — distinta del handle grande e
+  interactivo de Nodos, solo visual (no intercepta clics), para que el usuario siempre vea dónde
+  hacer snap con Cota (o con el punto inicial/final de Línea, Rectángulo o un nuevo Círculo).
+- **Escape regresa a Nodos**: al presionar Escape estando en cualquier otra herramienta — con o sin
+  un clic pendiente — el editor cancela lo que estuviera a medias y cambia directamente a Nodos
+  (el "puntero" para seleccionar, mover o borrar), igual que al terminar de dibujar un círculo. El
+  botón "Nodos" de la barra de herramientas ya cumple el papel de la "manita" que pidió — no fue
+  necesario un botón nuevo.
+
+Verificado con pruebas automatizadas nuevas (app completa y Lite): el círculo recién dibujado pasa a
+Nodos solo; cambiar a Cota muestra la cruz de referencia en su centro; Escape desde Línea (con o sin
+punto pendiente) y desde Rectángulo regresa a Nodos; sin errores de consola ni regresiones en las
+pruebas de anclaje, círculo, cotas y herramientas CAD existentes.
+
 ## v0.10.29 — Nodos de anclaje reales en los cruces, centro del círculo como referencia, y fijar nodos
 
 El cliente reportó que "Recortar" no encontraba un cruce al tratar de quitar una línea recta donde un

@@ -742,7 +742,7 @@ document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
-  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; showNodePanel(); render(); }
+  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel && E.sel.circle) { push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
   else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
@@ -945,6 +945,16 @@ function editorSvg() {
       o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`;
       if (isPinned(q)) o += pinMark(sx(q[0]), sy(q[1]) - 9);
     });
+  });
+  else P.forEach((p, pi) => {
+    /* Not in Nodos/Borrar: the big purple handle above is hidden, but the user still needs to SEE
+       where a circle's centre is to snap Cota/Línea/Rectángulo/Círculo onto it (SolidWorks always
+       shows a sketch circle's centre point regardless of the active tool). Draw a small permanent
+       reference cross — distinct from the bold interactive handle, and non-interactive itself. */
+    const circ = p.closed ? closedShapeInfo(pi) : null;
+    if (!circ) return;
+    const cx = sx(circ.cx), cy = sy(circ.cy);
+    o += `<g style="pointer-events:none"><circle cx="${cx}" cy="${cy}" r="2.6" fill="none" stroke="#6d28d9" stroke-width="1.1"/><line x1="${cx - 5}" y1="${cy}" x2="${cx + 5}" y2="${cy}" stroke="#6d28d9" stroke-width="1"/><line x1="${cx}" y1="${cy - 5}" x2="${cx}" y2="${cy + 5}" stroke="#6d28d9" stroke-width="1"/></g>`;
   });
   if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += cursorMark(E.cur); }
   if (E.tool === "circle") {
