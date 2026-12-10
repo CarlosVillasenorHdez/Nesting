@@ -23,7 +23,12 @@ with sync_playwright() as p:
     cx_screen, cy_screen, r_screen = box["x"] + 300, box["y"] + 400, 80
     pg.mouse.click(cx_screen, cy_screen); pg.mouse.click(cx_screen + r_screen, cy_screen)
     circ_i = pg.evaluate("ST.box.paths.length") - 1
-    r0 = pg.evaluate(f"(() => {{ const p=ST.box.paths[{circ_i}]; let cx=0,cy=0; p.pts.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.pts.length; cy/=p.pts.length; return Math.hypot(p.pts[0][0]-cx, p.pts[0][1]-cy); }})()")
+    # measure centre/radius via the app's own closedShapeInfo() throughout this test, never via a
+    # naive arithmetic-mean-of-all-points centroid: once autoIntersect() (v0.10.29) starts inserting
+    # extra, asymmetrically-placed points at crossings with other lines, a plain mean is pulled off
+    # to one side and gives a wrong radius -- closedShapeInfo() uses the bounding-box centre instead,
+    # which stays exact regardless of how many extra points get added around the ring.
+    r0 = pg.evaluate(f"closedShapeInfo({circ_i}).r")
     print("circle created, radius:", r0)
 
     # --- Nodos: the circle shows ONE handle (its centre), not one per tessellation point ---
@@ -32,8 +37,7 @@ with sync_playwright() as p:
     n_markers_near_circle = pg.evaluate(f"""
       (() => {{
         const i = {circ_i};
-        let cx0=0, cy0=0; const p = ST.box.paths[i]; p.pts.forEach(q=>{{cx0+=q[0];cy0+=q[1];}}); cx0/=p.pts.length; cy0/=p.pts.length;
-        const r0 = Math.hypot(p.pts[0][0]-cx0, p.pts[0][1]-cy0);
+        const info0 = closedShapeInfo(i), cx0 = info0.cx, cy0 = info0.cy, r0 = info0.r;
         const scx = sx(cx0), scy = sy(cy0), spx = r0 * V().s;
         let n = 0;
         document.querySelectorAll('#view rect').forEach(el => {{
@@ -52,24 +56,24 @@ with sync_playwright() as p:
     pg.mouse.move(cx_screen + r_screen, cy_screen); pg.wait_for_timeout(50)
     pg.mouse.down(); pg.mouse.move(cx_screen + r_screen + 40, cy_screen, steps=5); pg.mouse.up()
     pg.wait_for_timeout(100)
-    info1 = pg.evaluate(f"(() => {{ const p=ST.box.paths[{circ_i}]; let cx=0,cy=0; p.pts.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.pts.length; cy/=p.pts.length; return {{cx, cy, r: Math.hypot(p.pts[0][0]-cx, p.pts[0][1]-cy)}}; }})()")
+    info1 = pg.evaluate(f"closedShapeInfo({circ_i})")
     print("after dragging the ring outward:", info1)
     assert info1["r"] > r0 + 2, "dragging the ring outward should grow the radius"
 
     # --- drag the centre: moves the whole circle, radius unchanged ---
     # re-find the current on-screen centre by asking the app for the world->screen transform
-    scr = pg.evaluate(f"(() => {{ const p=ST.box.paths[{circ_i}]; let cx=0,cy=0; p.pts.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.pts.length; cy/=p.pts.length; return [sx(cx), sy(cy)]; }})()")
+    scr = pg.evaluate(f"(() => {{ const info = closedShapeInfo({circ_i}); return [sx(info.cx), sy(info.cy)]; }})()")
     ccx, ccy = box["x"] + scr[0], box["y"] + scr[1]
     pg.mouse.move(ccx, ccy); pg.wait_for_timeout(50)
     pg.mouse.down(); pg.mouse.move(ccx + 60, ccy + 30, steps=5); pg.mouse.up()
     pg.wait_for_timeout(100)
-    info2 = pg.evaluate(f"(() => {{ const p=ST.box.paths[{circ_i}]; let cx=0,cy=0; p.pts.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.pts.length; cy/=p.pts.length; return {{cx, cy, r: Math.hypot(p.pts[0][0]-cx, p.pts[0][1]-cy)}}; }})()")
+    info2 = pg.evaluate(f"closedShapeInfo({circ_i})")
     print("after dragging the centre:", info2)
     assert abs(info2["cx"] - info1["cx"]) > 2 or abs(info2["cy"] - info1["cy"]) > 2, "dragging the centre should move the circle"
     assert abs(info2["r"] - info1["r"]) < 0.5, "dragging the centre should NOT change the radius"
 
     # --- click centre (no drag): selects the whole circle and shows an editable radius panel ---
-    scr2 = pg.evaluate(f"(() => {{ const p=ST.box.paths[{circ_i}]; let cx=0,cy=0; p.pts.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.pts.length; cy/=p.pts.length; return [sx(cx), sy(cy)]; }})()")
+    scr2 = pg.evaluate(f"(() => {{ const info = closedShapeInfo({circ_i}); return [sx(info.cx), sy(info.cy)]; }})()")
     ccx2, ccy2 = box["x"] + scr2[0], box["y"] + scr2[1]
     pg.mouse.click(ccx2, ccy2); pg.wait_for_timeout(120)
     panel_visible = pg.evaluate("document.getElementById('edPanel').style.display !== 'none'")
@@ -79,7 +83,7 @@ with sync_playwright() as p:
 
     # editing the radius input resizes the circle
     pg.fill("#ecR", "55"); pg.locator("#ecR").dispatch_event("change"); pg.wait_for_timeout(150)
-    info3 = pg.evaluate(f"(() => {{ const p=ST.box.paths[{circ_i}]; let cx=0,cy=0; p.pts.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.pts.length; cy/=p.pts.length; return Math.hypot(p.pts[0][0]-cx, p.pts[0][1]-cy); }})()")
+    info3 = pg.evaluate(f"closedShapeInfo({circ_i}).r")
     print("radius after typing 55 in the panel:", info3)
     assert abs(info3 - 55) < 0.1, "typing a new radius should resize the circle to that value"
 

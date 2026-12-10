@@ -38,7 +38,14 @@ with sync_playwright() as p:
     n8 = pg.locator('#view rect[width="8"]').count()
     print("8x8 centre-handle markers in the whole view:", n8)
     assert n8 == 1, f"expected exactly one centre handle for the circle, not a ring of nodes ({n8})"
-    rbb = pg.locator('#view rect[width="8"]').bounding_box()
+    # bounding_box() can transiently return None right as a re-render swaps the SVG's innerHTML out
+    # from under it -- retry briefly rather than treat one such race as a real failure.
+    rbb = None
+    for _ in range(10):
+        rbb = pg.locator('#view rect[width="8"]').bounding_box()
+        if rbb: break
+        pg.wait_for_timeout(50)
+    assert rbb, "the centre-handle marker should have a stable bounding box"
     rcx, rcy = rbb["x"] + rbb["width"] / 2, rbb["y"] + rbb["height"] / 2
     dist = ((rcx - ccx) ** 2 + (rcy - ccy) ** 2) ** 0.5
     print("centre-handle position vs circle bbox centre, distance:", dist)

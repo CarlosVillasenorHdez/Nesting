@@ -662,3 +662,40 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   cierra el panel y quita la selección; sin errores de consola ni regresiones en ninguna de las
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
+
+## v0.10.29 — Nodos de anclaje reales en los cruces, centro del círculo como referencia, y fijar nodos
+
+El cliente reportó que "Recortar" no encontraba un cruce al tratar de quitar una línea recta donde un
+círculo ya la tocaba visualmente en las esquinas — el círculo solo *se veía* pegado ahí, pero no
+compartía un punto real con la línea, así que no había nada que recortar. Pidió resolverlo de raíz,
+al estilo SolidWorks: que al cruzar una figura con otra se genere un nodo de anclaje real ahí mismo,
+que el centro de un círculo sea un punto de referencia utilizable (para medir distancias desde él,
+como en un sketch de SolidWorks), y poder fijar/desfijar nodos para que no se muevan por accidente.
+
+- **Nodos de anclaje automáticos**: cada vez que se termina de dibujar o de mover algo (Línea,
+  Rectángulo, Círculo, arrastrar un nodo, mover/redimensionar un círculo, editar una cota, mover un
+  tramo con los campos de distancia), el programa revisa si alguna de las líneas afectadas cruza
+  de verdad por dentro de otra — no nada más "se ve pegada" — y si es así, inserta el mismo punto
+  exacto en las dos figuras, partiéndolas ahí. A partir de ese momento es un punto real y compartido:
+  "Borrar" quita justo el tramo entre dos de esos puntos de un clic, sin rodeos. (Si dos líneas solo
+  se tocan en una esquina, sin cruzarse por dentro — como pasaba en el caso reportado — no se inventa
+  un cruce donde no lo hay; ahí "Borrar" sobre el tramo exacto es la herramienta correcta, no
+  "Recortar", que es para cuando una línea todavía cruza algo a medio camino.)
+- **El centro de un círculo ahora se puede "enganchar"**: Línea, Rectángulo, Círculo y Cota se pueden
+  anclar directo al centro de cualquier círculo ya dibujado (no solo a sus nodos), igual que un punto
+  de centro en un sketch de SolidWorks — útil para medir o alinear algo respecto al centro sin tener
+  que adivinar sus coordenadas.
+- **Fijar / desfijar nodos**: al seleccionar un nodo suelto o el centro de un círculo aparece un botón
+  "📌 Fijar". Un nodo fijado no se puede arrastrar por accidente (se avisa con un mensaje si se
+  intenta) — útil sobre todo para el centro de un círculo que se está usando como referencia de
+  medida. Fijar no impide borrar la figura completa con "Borrar", solo bloquea el arrastre; un nodo
+  fijado se marca con un pequeño pin en el dibujo, y "📌 Desfijar" lo libera de nuevo.
+- De paso, la forma de detectar "esto es un círculo" (`closedShapeInfo`) se volvió más resistente:
+  antes usaba el promedio de todos sus puntos como centro, lo que un par de puntos nuevos (de un
+  cruce real) podía desviar; ahora usa el centro de su caja envolvente, que no cambia aunque se
+  agreguen puntos de más alrededor del anillo.
+- Verificado con Playwright (app completa y NestBox Lite): una línea que cruza de verdad otra
+  geometría recibe un nodo de anclaje real en ambas figuras y "Borrar" lo usa sin rodeos; el centro
+  de un círculo recién dibujado se puede enganchar con Cota; fijar el centro de un círculo bloquea
+  arrastrarlo (y desfijarlo lo libera); sin errores de consola ni regresiones en ninguna prueba
+  anterior del editor.

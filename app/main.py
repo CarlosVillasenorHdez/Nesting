@@ -1140,6 +1140,7 @@ class BoxSaveReq(BaseModel):
     paths: list[PathReq] = Field(min_length=1, max_length=3000)
     notes: str = Field("", max_length=500)
     dims: list[DimReq] = Field(default_factory=list, max_length=200)   # manual dimension annotations placed in the editor
+    pins: list[list[float]] = Field(default_factory=list, max_length=500)   # [x, y] coords of "fijado" (pinned) nodes/centres
 
 
 def _reg(name, paths):
@@ -1296,7 +1297,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.28"
+APP_VERSION = "0.10.29"
 
 
 class ClientLogReq(BaseModel):
@@ -1377,7 +1378,7 @@ def boxes_use(bid: str):
     if not b:
         raise HTTPException(404, "Box not found")
     d = _reg(b["name"], b["paths"])
-    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid, "dims": b.get("dims", [])}
+    return {"dieline": _dieline_json(d), "paths": b["paths"], "template": b.get("template", ""), "params": b.get("params", {}), "box_id": bid, "dims": b.get("dims", []), "pins": b.get("pins", [])}
 
 
 @app.exception_handler(Exception)

@@ -113,7 +113,7 @@ async function enterDesign() {
 async function newBox(tpl) {
   endEdit();
   const info = ST.tpl.find(x => x.key === tpl) || ST.tpl[0]; const params = {}; info.params.forEach(p => params[p.k] = p.default);
-  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], dims: [], id: null, edited: false };
+  ST.keep = null; ST.box = { name: info[lang] || info.en, template: info.key, params, paths: [], dims: [], pins: [], id: null, edited: false };
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1);
   ST.idx = -1; await regen(true);
 }
@@ -210,14 +210,14 @@ async function loadIntoDesigner(rec) {
   endEdit(); ST.keep = rec.keep || null; /* settings of the nesting design (quantity, grain, glue grooves, calibre…) to hand back to the design the designer creates */ ST.tpl.length || (ST.tpl = await api("/api/box/templates"));
   if (document.body.dataset.mode !== "design") { state.mode = "design"; localStorage.setItem("nestbox2.mode", "design"); document.body.dataset.mode = "design"; $("tabSheet").style.display = "none"; renderModeSeg(); }
   const old = state.designs.findIndex(x => x.studio); if (old >= 0) state.designs.splice(old, 1); ST.idx = -1;
-  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, dims: rec.dims || [], id: rec.id || null, edited: !!(rec.edited) || !rec.template };
+  ST.box = { name: rec.name, template: rec.template || "", params: rec.params || {}, paths: rec.paths, dims: rec.dims || [], pins: rec.pins || [], id: rec.id || null, edited: !!(rec.edited) || !rec.template };
   if (rec.template && rec.params && !rec.edited && rec.paramOnly) { ST.box.edited = false; }
   const r = await jpost("/api/box/from_paths", { name: rec.name, paths: rec.paths }); applyDie(r.dieline, r.paths, true);
   renderDesigner();
 }
 async function saveBox(asNew) {
   const b = ST.box; if (!b) return; endEdit();
-  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths, dims: b.dims || [] };
+  const payload = { name: b.name || "box", template: b.edited ? "" : b.template, params: b.edited ? {} : b.params, paths: b.paths, dims: b.dims || [], pins: b.pins || [] };
   try {
     const r = !asNew && b.id ? await api(`/api/boxes/${b.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }) : await jpost("/api/boxes", payload);
     b.id = r.id; const d = sdesign(); if (d) d.box_id = r.id; toast(t("d_saved")); renderDesigner();
@@ -258,7 +258,7 @@ async function renderCatalog(reset) {
     const id = card.dataset.id, a = btn.dataset.a;
     try {
       if (a === "del") { if (!confirm(t("c_confirm"))) return; await api(`/api/boxes/${id}`, { method: "DELETE" }); renderCatalog(); return; }
-      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths, dims: full.dims || [] }); renderCatalog(); return; }
+      if (a === "dup") { const full = await api(`/api/boxes/${id}/use`, { method: "POST" }); const src = (await api("/api/boxes")).find(x => x.id === id); await jpost("/api/boxes", { name: src.name + " (" + t("c_copy") + ")", template: src.template, params: src.params, paths: full.paths, dims: full.dims || [], pins: full.pins || [] }); renderCatalog(); return; }
       const full = await api(`/api/boxes/${id}/use`, { method: "POST" }), src = (await api("/api/boxes")).find(x => x.id === id);
       if (a === "open") { $("mBoxes").classList.remove("on"); hideHome(); await loadIntoDesigner({ id, name: src.name, template: src.template, params: src.params, paths: full.paths, dims: full.dims, edited: false }); if (src.template) { ST.box.edited = false; await regen(true); renderDesigner(); } }
       if (a === "use") {
@@ -289,8 +289,8 @@ afterDesigns = function () {
 };
 
 /* ------------------------------------------------------------------ vector editor */
-Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio" });
-Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius" });
+Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio", e_pin: "📌 Fijar", e_unpin: "📌 Desfijar", e_pinned: "Este nodo está fijado — desfíjalo para moverlo" });
+Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius", e_pin: "📌 Pin", e_unpin: "📌 Unpin", e_pinned: "This node is pinned — unpin it to move it" });
 const E = ST.ed;
 /* the "start editing" button stays inline with Seleccionar/Medir in the main toolbar; the full
    tool set only appears, as its own banded sub-toolbar under it, once editing is on — so the two
@@ -343,7 +343,7 @@ function renderEdTools() {
 }
 function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) + (E.tool === "move" ? "" : " " + t("e_hint_pan")) : ""; }
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
-function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
+function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); ST.box.pins = JSON.parse(JSON.stringify(ST.box.pins || [])); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
 function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; E.selDim = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
 let syncT = 0;
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
@@ -374,7 +374,15 @@ function hitDim(px, py) { let best = null, bd = 9; (ST.box.dims || []).forEach((
    centre, instead of just dragging the one vertex nearest the dimension's endpoint out of shape. */
 function closedShapeInfo(pi) {
   const p = ST.box.paths[pi]; if (!p || !p.closed || p.pts.length < 8) return null;
-  let cx = 0, cy = 0; p.pts.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= p.pts.length; cy /= p.pts.length;
+  /* the centre has to be the bounding-box centre, not the arithmetic mean of all points: a handful of
+     extra points that autoIntersect() may have inserted around the ring (at a crossing with some other
+     line) are NOT evenly spread around the circle like the original tessellation is, so averaging ALL
+     points would drag the estimated centre off to one side and make an otherwise-perfect circle fail
+     the equidistance check below. The bounding box itself stays exact regardless of how many extra
+     points sit between the original 64 vertices, because those always lie strictly inside the hull. */
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  p.pts.forEach(q => { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; if (q[1] < minY) minY = q[1]; if (q[1] > maxY) maxY = q[1]; });
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   const rs = p.pts.map(q => Math.hypot(q[0] - cx, q[1] - cy)), rAvg = rs.reduce((a, b) => a + b, 0) / rs.length;
   const spread = Math.max(...rs) - Math.min(...rs);
   return (rAvg > 0.05 && spread < Math.max(0.05, rAvg * 0.015)) ? { pi, cx, cy, r: rAvg } : null;
@@ -405,7 +413,7 @@ function setDimDist(di, newDist) {
   push();
   bNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
   m.b = [rnd2(m.b[0] + ux * delta), rnd2(m.b[1] + uy * delta)];
-  if (bNodes.length) weldCollinear();
+  if (bNodes.length) { weldCollinear(); autoIntersect(); }
   syncSoon(); render();
 }
 function showDimPanel(di) {
@@ -420,6 +428,14 @@ function showDimPanel(di) {
 function snapEd(px, py, ortho, from, skip) {
   let x = wx(px), y = wy(py), best = null, bd = 10;
   ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = q; } }));
+  /* a circle-like closed path's centre is a real reference point too (like a SolidWorks sketch
+     centre point) -- let Línea/Rectángulo/Círculo/Cota snap onto it, not just onto its 64 nodes. */
+  ST.box.paths.forEach((p, pi) => {
+    if (!p.closed) return;
+    const info = closedShapeInfo(pi); if (!info) return;
+    const d = Math.hypot(sx(info.cx) - px, sy(info.cy) - py);
+    if (d < bd) { bd = d; best = [info.cx, info.cy]; }
+  });
   if (best) return [best[0], best[1], true];
   let gx = null, gy = null;
   ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; if (Math.abs(sx(q[0]) - px) < 6) gx = q[0]; if (Math.abs(sy(q[1]) - py) < 6) gy = q[1]; }));
@@ -436,6 +452,19 @@ function deleteNode(pi, ni) { const P = ST.box.paths, p = P[pi]; p.pts.splice(ni
 function setSegRole(pi, si, role) { const p = ST.box.paths[pi]; if (p.g === role) return; const j = (si + 1) % p.pts.length, a = p.pts[si].slice(), b = p.pts[j].slice(); deleteSeg(pi, si); ST.box.paths.push({ g: role, closed: false, pts: [a, b] }); }
 function splitSeg(pi, si, pt) { ST.box.paths[pi].pts.splice(si + 1, 0, pt); }
 function linked(pi, ni) { const q = ST.box.paths[pi].pts[ni], out = []; ST.box.paths.forEach((p, a) => p.pts.forEach((r, b) => { if (Math.hypot(r[0] - q[0], r[1] - q[1]) < 0.06) out.push({ pi: a, ni: b }); })); return out; }
+/* Fijar/desfijar ("pin") a node so it can't be dragged by accident -- useful above all for a circle's
+   centre, kept as a fixed reference point to measure other things from. Pins are identified by their
+   own coordinate (not a path/node index, which can shift as autoIntersect()/weldCollinear() insert or
+   remove points elsewhere), live outside the undo/redo history on purpose (pinning is a standing
+   choice, not a geometry edit to undo together with something else), and only block dragging that
+   node/centre -- deleting the whole shape still works. */
+function isPinned(pt) { return (ST.box.pins || []).some(q => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 0.03); }
+function togglePin(pt) {
+  ST.box.pins = ST.box.pins || [];
+  const idx = ST.box.pins.findIndex(q => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 0.03);
+  if (idx >= 0) ST.box.pins.splice(idx, 1); else ST.box.pins.push(pt.slice());
+  syncSoon();
+}
 const rnd2 = v => Math.round(v * 100) / 100;
 const samePt = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) < (tol || 0.03);
 /* perpendicular distance of B from the line A-C: ~0 means A, B, C lie on one straight line */
@@ -485,6 +514,42 @@ function weldCollinear() {
     });
   }
 }
+/* Auto-intersect (like SolidWorks splitting sketch entities where they cross): whenever one path's
+   edge genuinely crosses through another path's edge, insert the exact same point into BOTH paths at
+   that spot, so afterward it's a real, shared anchor node — not two lines that only look like they
+   touch. This is what lets Recortar/Nodos/Cota act on the crossing. Only strict interior crossings
+   count (segXParam already excludes merely touching at a shared endpoint or running tangent without
+   truly crossing), so drawing something that just grazes another line does nothing here, same as a
+   real CAD program wouldn't invent a relation where there isn't one. Runs after every draw/move,
+   alongside weldCollinear(). */
+function autoIntersect() {
+  const P = ST.box.paths; let changed = true, guard = 0;
+  while (changed && guard++ < 400) {
+    changed = false;
+    for (let pi = 0; pi < P.length && !changed; pi++) {
+      const p = P[pi];
+      for (const [i, j] of segsOf(p)) {
+        if (changed) break;
+        const A = p.pts[i], B = p.pts[j];
+        for (let qi = 0; qi < P.length && !changed; qi++) {
+          if (qi === pi) continue;
+          const q = P[qi];
+          for (const [k, l] of segsOf(q)) {
+            const C = q.pts[k], D = q.pts[l];
+            const tt = segXParam(A, B, C, D);
+            if (tt === null) continue;
+            const pt = [rnd2(A[0] + (B[0] - A[0]) * tt), rnd2(A[1] + (B[1] - A[1]) * tt)];
+            if (samePt(pt, A) || samePt(pt, B) || samePt(pt, C) || samePt(pt, D)) continue;
+            splitSeg(pi, i, pt.slice());
+            splitSeg(qi, k, pt.slice());
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+}
 /* Trim: remove the piece of the clicked sub-segment between the nearest crossings with any other line on each side
    (falling back to the segment's own ends when there's no crossing on that side), splitting the path there. */
 function trimAt(pi, si, uClick) {
@@ -519,6 +584,11 @@ function cursorMark(pt) {
   const cx = sx(pt[0]), cy = sy(pt[1]), rad = pt[2] ? 7 : 4;
   return `<line x1="${cx - 9}" y1="${cy}" x2="${cx + 9}" y2="${cy}" stroke="#f59f00" stroke-width="1"/><line x1="${cx}" y1="${cy - 9}" x2="${cx}" y2="${cy + 9}" stroke="#f59f00" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="#f59f00" stroke-width="2"/>`;
 }
+/* small "pin" glyph drawn just above a fijado (pinned) node or circle centre, class="pinmark" so
+   Lite's DOM-only tests can count it despite identifier minification. */
+function pinMark(cx, cy) {
+  return `<g class="pinmark" style="pointer-events:none"><circle cx="${cx}" cy="${cy}" r="3.2" fill="#b54708" stroke="#fff" stroke-width="0.8"/><line x1="${cx}" y1="${cy + 2.5}" x2="${cx}" y2="${cy + 6}" stroke="#b54708" stroke-width="1.4"/></g>`;
+}
 
 svg.addEventListener("pointerdown", e => {
   if (!E.on || state.tab !== "die" || e.button !== 0 || E.space) return;
@@ -527,11 +597,17 @@ svg.addEventListener("pointerdown", e => {
   const hn = hitNode(px, py), hs = hitSeg(px, py);
   if (E.tool === "move") {
     if (hn && hn.circle) {   /* the centre handle: drag moves the whole circle as one object */
+      const info = closedShapeInfo(hn.pi);
       e.stopImmediatePropagation(); E.sel = { pi: hn.pi, circle: true }; E.seg = null;
+      if (info && isPinned([info.cx, info.cy])) { toast(t("e_pinned"), true); showNodePanel(); render(); return; }
       E.drag = { circleMove: true, pi: hn.pi, orig: ST.box.paths[hn.pi].pts.map(q => q.slice()), w0: [wx(px), wy(py)], moved: false, id: e.pointerId };
       svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
-    if (hn) { e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null; E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return; }
+    if (hn) {
+      e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null;
+      if (isPinned(ST.box.paths[hn.pi].pts[hn.ni])) { toast(t("e_pinned"), true); showNodePanel(); render(); return; }
+      E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
+    }
     if (hs) {
       const circ = ST.box.paths[hs.pi] && ST.box.paths[hs.pi].closed ? closedShapeInfo(hs.pi) : null;
       if (circ) {   /* the ring itself: drag resizes the radius uniformly; a plain click (no drag) just selects the circle */
@@ -550,13 +626,13 @@ svg.addEventListener("pointerdown", e => {
     E.sel = null; E.seg = null; showNodePanel(); return;
   }
   e.stopImmediatePropagation();
-  if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; weldCollinear(); syncSoon(); } render(); return; }
+  if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; weldCollinear(); autoIntersect(); syncSoon(); } render(); return; }
   if (E.tool === "circle") {
     const p = snapEd(px, py, false, null);
     if (!E.pend) { E.pend = [p[0], p[1]]; }
     else {
       const rad = Math.hypot(p[0] - E.pend[0], p[1] - E.pend[1]);
-      if (rad > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: circlePts(E.pend[0], E.pend[1], rnd2(rad)) }); syncSoon(); }
+      if (rad > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: circlePts(E.pend[0], E.pend[1], rnd2(rad)) }); autoIntersect(); syncSoon(); }
       /* a circle is one finished element, not a chain to keep drawing — drop straight into
          Nodes so the user can immediately select, move or delete what they just made */
       E.pend = null; E.tool = "move"; renderEdTools(); hintEd();
@@ -568,7 +644,7 @@ svg.addEventListener("pointerdown", e => {
     if (!E.pend) { E.pend = [p[0], p[1]]; }
     else {
       const x0 = Math.min(E.pend[0], p[0]), x1 = Math.max(E.pend[0], p[0]), y0 = Math.min(E.pend[1], p[1]), y1 = Math.max(E.pend[1], p[1]);
-      if (x1 - x0 > 0.1 && y1 - y0 > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }); weldCollinear(); syncSoon(); }
+      if (x1 - x0 > 0.1 && y1 - y0 > 0.1) { push(); ST.box.paths.push({ g: E.role, closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] }); weldCollinear(); autoIntersect(); syncSoon(); }
       /* a rectangle is one finished element too — same reasoning as the circle tool above */
       E.pend = null; E.tool = "move"; renderEdTools(); hintEd();
     }
@@ -661,7 +737,7 @@ svg.addEventListener("pointermove", e => {
   } else { E.hov = hitSeg(px, py) || null; }
   E.hovDim = E.tool === "dim" ? hitDim(px, py) : null; scheduleRender();
 }, true);
-svg.addEventListener("pointerup", e => { if (E.drag) { const dd = E.drag; if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm"; const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) { weldCollinear(); syncSoon(); } showNodePanel(); render(); } }, true);
+svg.addEventListener("pointerup", e => { if (E.drag) { const dd = E.drag; if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm"; const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) { weldCollinear(); autoIntersect(); syncSoon(); } showNodePanel(); render(); } }, true);
 document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
@@ -736,19 +812,19 @@ function showSegPanel(force) {
     const fix = SEGFIX === "A" ? lo : SEGFIX === "B" ? hi : "C";
     if (fix === "C") { moveNodes(gA, -ux * d / 2, -uy * d / 2); moveNodes(gB, ux * d / 2, uy * d / 2); }
     else if (fix === "A") moveNodes(gB, ux * d, uy * d); else moveNodes(gA, -ux * d, -uy * d);
-    weldCollinear(); syncSoon(); showSegPanel(true); render();
+    weldCollinear(); autoIntersect(); syncSoon(); showSegPanel(true); render();
   };
   const shift = () => {
     const m = parseFloat($("esM").value), s0 = segInfo(); if (!s0 || !isFinite(m) || !m) return;
     let nx, ny; if (Math.abs(s0.A[1] - s0.B[1]) < 0.05) { nx = 0; ny = 1; } else if (Math.abs(s0.A[0] - s0.B[0]) < 0.05) { nx = 1; ny = 0; } else { nx = -(s0.B[1] - s0.A[1]) / s0.L; ny = (s0.B[0] - s0.A[0]) / s0.L; }
-    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); E.lastMove = (nx ? "x " : ny && Math.abs(nx) < 1e-9 && ny === 1 ? "y " : "") + (m > 0 ? "+" : "") + m.toFixed(2) + " mm"; $("esM").value = 0; weldCollinear(); syncSoon(); showSegPanel(true); render();
+    push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); E.lastMove = (nx ? "x " : ny && Math.abs(nx) < 1e-9 && ny === 1 ? "y " : "") + (m > 0 ? "+" : "") + m.toFixed(2) + " mm"; $("esM").value = 0; weldCollinear(); autoIntersect(); syncSoon(); showSegPanel(true); render();
   };
   $("esM").onchange = shift; $("esMb").onclick = shift;
   const setDist = (which, el) => {
     const s0 = segInfo(), rd = refDists(s0); if (!s0 || !rd || !rd[which]) return; const nv = parseFloat(el.value); if (!isFinite(nv) || nv < 0) return;
     const delta = which === "neg" ? nv - rd.neg.d : -(nv - rd.pos.d); if (Math.abs(delta) < 0.005) return;
     const nx = rd.horiz ? 0 : delta, ny = rd.horiz ? delta : 0; push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx, ny);
-    E.lastMove = (rd.horiz ? "y " : "x ") + (delta > 0 ? "+" : "") + delta.toFixed(2) + " mm"; weldCollinear(); syncSoon(); showSegPanel(true); render();
+    E.lastMove = (rd.horiz ? "y " : "x ") + (delta > 0 ? "+" : "") + delta.toFixed(2) + " mm"; weldCollinear(); autoIntersect(); syncSoon(); showSegPanel(true); render();
   };
   if ($("esDn")) $("esDn").onchange = () => setDist("neg", $("esDn")); if ($("esDp")) $("esDp").onchange = () => setDist("pos", $("esDp"));
 }
@@ -756,8 +832,9 @@ function showCirclePanel() {
   const p = $("edPanel"), info = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null;
   if (!info) { E.sel = null; p.style.display = "none"; return; }
   if (p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("ecR"); if (l && document.activeElement !== l) l.value = info.r.toFixed(2); return; }
+  const pinned = isPinned([info.cx, info.cy]);
   p.style.display = "flex";
-  p.innerHTML = `<b>${esc(t("e_circle"))}</b> ${esc(t("e_rad"))} <input type="number" step="0.1" min="0.1" id="ecR" value="${info.r.toFixed(2)}" style="width:80px"> mm <button class="btn sm" id="ecDel">✕</button>`;
+  p.innerHTML = `<b>${esc(t("e_circle"))}</b> ${esc(t("e_rad"))} <input type="number" step="0.1" min="0.1" id="ecR" value="${info.r.toFixed(2)}" style="width:80px"> mm <button class="btn sm" id="ecPin">${esc(t(pinned ? "e_unpin" : "e_pin"))}</button> <button class="btn sm" id="ecDel">✕</button>`;
   $("ecR").onchange = () => {
     /* re-check E.sel fresh: the browser can fire this "change" event on blur, which can land right
        after a click elsewhere already cleared the selection (e.g. clicking empty space to deselect
@@ -768,6 +845,7 @@ function showCirclePanel() {
     ST.box.paths[E.sel.pi].pts = circlePts(cur.cx, cur.cy, Math.round(nr * 100) / 100, n);
     syncSoon(); showCirclePanel(); render();
   };
+  $("ecPin").onclick = () => { const cur = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null; if (!cur) return; togglePin([cur.cx, cur.cy]); showCirclePanel(); render(); };
   $("ecDel").onclick = () => { if (!E.sel || !E.sel.circle) return; push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; p.style.display = "none"; syncSoon(); render(); };
 }
 function showNodePanel() {
@@ -776,10 +854,18 @@ function showNodePanel() {
   const p = $("edPanel"); if (!E.on || !E.sel || E.sel.ni === undefined || !ST.box.paths[E.sel.pi] || !ST.box.paths[E.sel.pi].pts[E.sel.ni]) { p.style.display = "none"; return; }
   const q = ST.box.paths[E.sel.pi].pts[E.sel.ni];
   if (p.style.display !== "none" && p.contains(document.activeElement)) return;
+  const pinned = isPinned(q);
   p.style.display = "flex";
-  p.innerHTML = `<b>${esc(t("e_sel"))}</b> x <input type="number" step="0.1" id="enx" value="${q[0]}"> y <input type="number" step="0.1" id="eny" value="${q[1]}"> mm <button class="btn sm" id="enDel">✕</button>`;
-  const apply = () => { const x = parseFloat($("enx").value), y = parseFloat($("eny").value); if (!isFinite(x) || !isFinite(y)) return; push(); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); weldCollinear(); syncSoon(); render(); };
-  $("enx").onchange = apply; $("eny").onchange = apply; $("enDel").onclick = () => { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); };
+  p.innerHTML = `<b>${esc(t("e_sel"))}</b> x <input type="number" step="0.1" id="enx" value="${q[0]}"> y <input type="number" step="0.1" id="eny" value="${q[1]}"> mm <button class="btn sm" id="enPin">${esc(t(pinned ? "e_unpin" : "e_pin"))}</button> <button class="btn sm" id="enDel">✕</button>`;
+  const apply = () => {
+    const x = parseFloat($("enx").value), y = parseFloat($("eny").value); if (!isFinite(x) || !isFinite(y)) return;
+    const cur = ST.box.paths[E.sel.pi] && ST.box.paths[E.sel.pi].pts[E.sel.ni]; if (!cur) return;
+    if (isPinned(cur)) { toast(t("e_pinned"), true); showNodePanel(); return; }
+    push(); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); weldCollinear(); autoIntersect(); syncSoon(); render();
+  };
+  $("enx").onchange = apply; $("eny").onchange = apply;
+  $("enPin").onclick = () => { if (!E.sel || E.sel.ni === undefined || !ST.box.paths[E.sel.pi]) return; const cur = ST.box.paths[E.sel.pi].pts[E.sel.ni]; if (!cur) return; togglePin(cur); showNodePanel(); render(); };
+  $("enDel").onclick = () => { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); };
 }
 function editorSvg() {
   let o = ""; const P = ST.box.paths, v = V();
@@ -851,9 +937,14 @@ function editorSvg() {
       if (sel || hovC || hovRing) o += `<circle cx="${cx}" cy="${cy}" r="${circ.r * V().s}" fill="none" stroke="${sel ? "#7c3aed" : "#f59f00"}" stroke-width="2" stroke-dasharray="4 3" style="pointer-events:none"/>`;
       const hcol = sel ? "#7c3aed" : hovC ? "#f59f00" : "#fff", scol = sel ? "#4c1d95" : "#344054";
       o += `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" fill="${hcol}" stroke="${scol}" stroke-width="1.2"/><line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="${scol}" stroke-width="1"/><line x1="${cx}" y1="${cy - 6}" x2="${cx}" y2="${cy + 6}" stroke="${scol}" stroke-width="1"/>`;
+      if (isPinned([circ.cx, circ.cy])) o += pinMark(cx, cy - 10);
       return;
     }
-    p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; });
+    p.pts.forEach((q, ni) => {
+      const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni;
+      o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`;
+      if (isPinned(q)) o += pinMark(sx(q[0]), sy(q[1]) - 9);
+    });
   });
   if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += cursorMark(E.cur); }
   if (E.tool === "circle") {

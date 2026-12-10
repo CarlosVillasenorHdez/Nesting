@@ -25,7 +25,15 @@ with sync_playwright() as p:
     assert nra == nrb + 1, "rectangle tool should add exactly one new closed path"
     rect_i = nra - 1
     rect = pg.evaluate(f"ST.box.paths[{rect_i}]")
-    assert rect["closed"] is True and len(rect["pts"]) == 4, rect
+    # exactly 4 points only when the rectangle didn't cross any existing line; autoIntersect() (added
+    # in v0.10.29) may have since inserted extra real anchor nodes wherever an edge of the rectangle
+    # crosses other geometry (e.g. the box template's own crease lines), which is correct and expected
+    # -- so just check it's still closed with at least the 4 corners, and genuinely rectangular.
+    assert rect["closed"] is True and len(rect["pts"]) >= 4, rect
+    xs = [q[0] for q in rect["pts"]]; ys = [q[1] for q in rect["pts"]]
+    xlo, xhi, ylo, yhi = min(xs), max(xs), min(ys), max(ys)
+    on_boundary = lambda q: abs(q[0] - xlo) < 0.05 or abs(q[0] - xhi) < 0.05 or abs(q[1] - ylo) < 0.05 or abs(q[1] - yhi) < 0.05
+    assert all(on_boundary(q) for q in rect["pts"]), rect
     active_tool_after_rect = pg.locator('[data-tool].on').get_attribute("data-tool")
     print("active tool right after finishing the rectangle:", active_tool_after_rect)
     assert active_tool_after_rect == "move", "should drop back into Nodes once the rectangle is placed"

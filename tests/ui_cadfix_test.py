@@ -59,7 +59,10 @@ with sync_playwright() as p:
     box = pg.locator("#view").bounding_box()
     pg.mouse.click(box["x"] + 600, box["y"] + 300); pg.mouse.click(box["x"] + 660, box["y"] + 300)
     circ2_i = pg.evaluate("ST.box.paths.length - 1")
-    r0 = pg.evaluate(f"""(() => {{ const p = ST.box.paths[{circ2_i}].pts; let cx=0,cy=0; p.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.length; cy/=p.length; return Math.hypot(p[0][0]-cx,p[0][1]-cy); }})()""")
+    # measure via the app's own closedShapeInfo() (bounding-box centre), not a naive arithmetic-mean
+    # centroid -- autoIntersect() (v0.10.29) can insert extra, asymmetrically-placed points at
+    # crossings with other lines, which would pull a plain mean off to one side.
+    r0 = pg.evaluate(f"closedShapeInfo({circ2_i}).r")
     print("circle2 radius before:", r0)
 
     pg.click('[data-tool="dim"]')
@@ -97,7 +100,7 @@ with sync_playwright() as p:
     pg.fill("#edmL", str(new_len))
     pg.dispatch_event("#edmL", "change")
     pg.wait_for_timeout(150)
-    r1 = pg.evaluate(f"""(() => {{ const p = ST.box.paths[{circ2_i}].pts; let cx=0,cy=0; p.forEach(q=>{{cx+=q[0];cy+=q[1];}}); cx/=p.length; cy/=p.length; return Math.hypot(p[0][0]-cx,p[0][1]-cy); }})()""")
+    r1 = pg.evaluate(f"closedShapeInfo({circ2_i}).r")
     print("circle2 radius after editing its dimension to", new_len, "->", r1, "expected ~", r0 * 1.5)
     assert abs(r1 - r0 * 1.5) < 0.5, (r0, r1, "editing the circle's own dimension should resize the whole circle")
 
