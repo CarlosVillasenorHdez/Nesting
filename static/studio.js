@@ -289,8 +289,8 @@ afterDesigns = function () {
 };
 
 /* ------------------------------------------------------------------ vector editor */
-Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der." });
-Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right" });
+Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio" });
+Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius" });
 const E = ST.ed;
 /* the "start editing" button stays inline with Seleccionar/Medir in the main toolbar; the full
    tool set only appears, as its own banded sub-toolbar under it, once editing is on — so the two
@@ -356,7 +356,17 @@ $("cw").insertAdjacentHTML("beforeend", `<div class="ov" id="edPanel" style="dis
 
 const segsOf = p => { const n = p.pts.length, c = p.closed ? n : n - 1, o = []; for (let i = 0; i < c; i++) o.push([i, (i + 1) % n]); return o; };
 function dSeg(px, py, a, b) { const ax = sx(a[0]), ay = sy(a[1]), bx = sx(b[0]), by = sy(b[1]), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy; let u = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0; u = Math.max(0, Math.min(1, u)); return [Math.hypot(px - (ax + u * dx), py - (ay + u * dy)), u]; }
-function hitNode(px, py) { let best = null, bd = 9; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = { pi, ni }; } })); return best; }
+function hitNode(px, py) {
+  let best = null, bd = 9;
+  ST.box.paths.forEach((p, pi) => {
+    const circ = p.closed ? closedShapeInfo(pi) : null;
+    /* a circle is ONE object with ONE handle — its centre — never its 64 tessellation points;
+       that's what lets you grab the whole thing instead of fighting with a ring of tiny nodes. */
+    if (circ) { const d = Math.hypot(sx(circ.cx) - px, sy(circ.cy) - py); if (d < bd) { bd = d; best = { pi, ni: -1, circle: true }; } return; }
+    p.pts.forEach((q, ni) => { const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = { pi, ni }; } });
+  });
+  return best;
+}
 function hitSeg(px, py) { let best = null, bd = 7; ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => { const [d, u] = dSeg(px, py, p.pts[i], p.pts[j]); if (d < bd) { bd = d; best = { pi, si: i, sj: j, u }; } })); return best; }
 function hitDim(px, py) { let best = null, bd = 9; (ST.box.dims || []).forEach((m, mi) => { const [d] = dSeg(px, py, m.a, m.b); if (d < bd) { bd = d; best = mi; } }); return best; }
 /* is this closed path effectively a circle (every point roughly the same distance from its own
@@ -516,7 +526,20 @@ svg.addEventListener("pointerdown", e => {
   if (e.target.closest && e.target.closest("#edPanel")) return;
   const hn = hitNode(px, py), hs = hitSeg(px, py);
   if (E.tool === "move") {
+    if (hn && hn.circle) {   /* the centre handle: drag moves the whole circle as one object */
+      e.stopImmediatePropagation(); E.sel = { pi: hn.pi, circle: true }; E.seg = null;
+      E.drag = { circleMove: true, pi: hn.pi, orig: ST.box.paths[hn.pi].pts.map(q => q.slice()), w0: [wx(px), wy(py)], moved: false, id: e.pointerId };
+      svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
+    }
     if (hn) { e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null; E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return; }
+    if (hs) {
+      const circ = ST.box.paths[hs.pi] && ST.box.paths[hs.pi].closed ? closedShapeInfo(hs.pi) : null;
+      if (circ) {   /* the ring itself: drag resizes the radius uniformly; a plain click (no drag) just selects the circle */
+        e.stopImmediatePropagation(); E.sel = { pi: hs.pi, circle: true }; E.seg = null;
+        E.drag = { circleResize: true, pi: hs.pi, cx: circ.cx, cy: circ.cy, r0: circ.r, moved: false, id: e.pointerId };
+        svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
+      }
+    }
     if (hs) {   /* a whole line: drag to move it, click to see / change its length */
       e.stopImmediatePropagation(); const P = ST.box.paths, p = P[hs.pi], a = { pi: hs.pi, ni: hs.si }, b = { pi: hs.pi, ni: hs.sj };
       const grp = []; [...linked(a.pi, a.ni), ...linked(b.pi, b.ni)].forEach(g => { if (!grp.some(h => h.pi === g.pi && h.ni === g.ni)) grp.push(g); });
@@ -595,6 +618,22 @@ svg.addEventListener("pointerdown", e => {
 svg.addEventListener("pointermove", e => {
   if (!E.on || state.tab !== "die" || E.space) return;
   const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
+  if (E.drag && E.drag.circleMove) {
+    const d = E.drag, dx = wx(px) - d.w0[0], dy = wy(py) - d.w0[1];
+    if (!d.moved && Math.hypot(dx, dy) * V().s < 3) { e.stopImmediatePropagation(); return; }
+    if (!d.moved) { push(); d.moved = true; }
+    const r2 = v => Math.round(v * 100) / 100;
+    ST.box.paths[d.pi].pts = d.orig.map(q => [r2(q[0] + dx), r2(q[1] + dy)]);
+    e.stopImmediatePropagation(); showNodePanel(); render(); return;
+  }
+  if (E.drag && E.drag.circleResize) {
+    const d = E.drag, nr = Math.max(0.1, Math.hypot(wx(px) - d.cx, wy(py) - d.cy));
+    if (!d.moved && Math.abs(nr - d.r0) * V().s < 3) { e.stopImmediatePropagation(); return; }
+    if (!d.moved) { push(); d.moved = true; }
+    const n = ST.box.paths[d.pi].pts.length;
+    ST.box.paths[d.pi].pts = circlePts(d.cx, d.cy, Math.round(nr * 100) / 100, n);
+    e.stopImmediatePropagation(); showNodePanel(); render(); return;
+  }
   if (E.drag && E.drag.seg) {
     const d = E.drag; let dx = wx(px) - d.w0[0], dy = wy(py) - d.w0[1];
     if (!d.moved && Math.hypot(dx, dy) * V().s < 3) { e.stopImmediatePropagation(); return; }
@@ -614,7 +653,12 @@ svg.addEventListener("pointermove", e => {
     if (!d.moved) { push(); d.moved = true; }
     d.grp.forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [p[0], p[1]]; }); d.cur = [p[0], p[1]]; e.stopImmediatePropagation(); showNodePanel(); render(); return;
   }
-  E.cur = snapEd(px, py, e.shiftKey, E.pend); E.hov = E.tool === "move" ? hitNode(px, py) : (hitSeg(px, py) || null); if (E.tool === "move" && !E.hov) E.hov = null;
+  E.cur = snapEd(px, py, e.shiftKey, E.pend);
+  if (E.tool === "move") {
+    let h = hitNode(px, py);
+    if (!h) { const hsv = hitSeg(px, py); if (hsv && ST.box.paths[hsv.pi] && ST.box.paths[hsv.pi].closed && closedShapeInfo(hsv.pi)) h = { pi: hsv.pi, ring: true }; }
+    E.hov = h || null;
+  } else { E.hov = hitSeg(px, py) || null; }
   E.hovDim = E.tool === "dim" ? hitDim(px, py) : null; scheduleRender();
 }, true);
 svg.addEventListener("pointerup", e => { if (E.drag) { const dd = E.drag; if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm"; const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) { weldCollinear(); syncSoon(); } showNodePanel(); render(); } }, true);
@@ -623,6 +667,7 @@ document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
   else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; showNodePanel(); render(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && E.sel && E.sel.circle) { push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
   else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
 });
@@ -707,9 +752,28 @@ function showSegPanel(force) {
   };
   if ($("esDn")) $("esDn").onchange = () => setDist("neg", $("esDn")); if ($("esDp")) $("esDp").onchange = () => setDist("pos", $("esDp"));
 }
+function showCirclePanel() {
+  const p = $("edPanel"), info = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null;
+  if (!info) { E.sel = null; p.style.display = "none"; return; }
+  if (p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("ecR"); if (l && document.activeElement !== l) l.value = info.r.toFixed(2); return; }
+  p.style.display = "flex";
+  p.innerHTML = `<b>${esc(t("e_circle"))}</b> ${esc(t("e_rad"))} <input type="number" step="0.1" min="0.1" id="ecR" value="${info.r.toFixed(2)}" style="width:80px"> mm <button class="btn sm" id="ecDel">✕</button>`;
+  $("ecR").onchange = () => {
+    /* re-check E.sel fresh: the browser can fire this "change" event on blur, which can land right
+       after a click elsewhere already cleared the selection (e.g. clicking empty space to deselect
+       while this input still had focus) — never trust the "info" this handler closed over. */
+    const cur = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null; if (!cur) return;
+    const nr = parseFloat($("ecR").value); if (!isFinite(nr) || nr <= 0 || Math.abs(nr - cur.r) < 0.005) return;
+    push(); const n = ST.box.paths[E.sel.pi].pts.length;
+    ST.box.paths[E.sel.pi].pts = circlePts(cur.cx, cur.cy, Math.round(nr * 100) / 100, n);
+    syncSoon(); showCirclePanel(); render();
+  };
+  $("ecDel").onclick = () => { if (!E.sel || !E.sel.circle) return; push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; p.style.display = "none"; syncSoon(); render(); };
+}
 function showNodePanel() {
   if (E.on && E.seg) { showSegPanel(); return; }
-  const p = $("edPanel"); if (!E.on || !E.sel || !ST.box.paths[E.sel.pi] || !ST.box.paths[E.sel.pi].pts[E.sel.ni]) { p.style.display = "none"; return; }
+  if (E.on && E.sel && E.sel.circle) { showCirclePanel(); return; }
+  const p = $("edPanel"); if (!E.on || !E.sel || E.sel.ni === undefined || !ST.box.paths[E.sel.pi] || !ST.box.paths[E.sel.pi].pts[E.sel.ni]) { p.style.display = "none"; return; }
   const q = ST.box.paths[E.sel.pi].pts[E.sel.ni];
   if (p.style.display !== "none" && p.contains(document.activeElement)) return;
   p.style.display = "flex";
@@ -769,7 +833,28 @@ function editorSvg() {
       o += `<line x1="${sx(d.start[0])}" y1="${sy(d.start[1])}" x2="${sx(d.cur[0])}" y2="${sy(d.cur[1])}" stroke="#667085" stroke-width="1.4" stroke-dasharray="5 4" style="pointer-events:none"/><circle cx="${sx(d.start[0])}" cy="${sy(d.start[1])}" r="4" fill="none" stroke="#667085"/>`;
       o += `<rect x="${sx(d.cur[0]) + 12}" y="${sy(d.cur[1]) - 30}" width="${lab.length * 7 + 12}" height="20" rx="4" fill="#6d28d9"/>` + TX(sx(d.cur[0]) + 18, sy(d.cur[1]) - 16, lab, { s: 12, c: "#fff", w: 700, a: "start", h: false });
     } }
-  if (E.tool === "move" || E.tool === "del") P.forEach((p, pi) => p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; }));
+  if (E.drag && E.drag.circleResize && E.drag.moved) {
+    const info = closedShapeInfo(E.drag.pi);
+    if (info) o += TX(sx(info.cx), sy(info.cy) - info.r * v.s - 10, `r ${fmt(info.r)} mm`, { s: 12, c: "#6d28d9", w: 700 });
+  }
+  if (E.drag && E.drag.circleMove && E.drag.moved) {
+    const info = closedShapeInfo(E.drag.pi);
+    if (info) o += TX(sx(info.cx), sy(info.cy) - info.r * v.s - 10, `x ${fmt(info.cx)}, y ${fmt(info.cy)} mm`, { s: 12, c: "#6d28d9", w: 700 });
+  }
+  if (E.tool === "move" || E.tool === "del") P.forEach((p, pi) => {
+    const circ = p.closed ? closedShapeInfo(pi) : null;
+    if (circ) {
+      /* one object, one handle: its centre. Dragging the centre moves the whole circle; dragging the
+         ring itself (highlighted on hover) resizes it. No 64 little tessellation nodes to fight with. */
+      const sel = E.sel && E.sel.pi === pi && E.sel.circle, hovC = E.hov && E.hov.pi === pi && E.hov.circle, hovRing = E.hov && E.hov.pi === pi && E.hov.ring;
+      const cx = sx(circ.cx), cy = sy(circ.cy);
+      if (sel || hovC || hovRing) o += `<circle cx="${cx}" cy="${cy}" r="${circ.r * V().s}" fill="none" stroke="${sel ? "#7c3aed" : "#f59f00"}" stroke-width="2" stroke-dasharray="4 3" style="pointer-events:none"/>`;
+      const hcol = sel ? "#7c3aed" : hovC ? "#f59f00" : "#fff", scol = sel ? "#4c1d95" : "#344054";
+      o += `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" fill="${hcol}" stroke="${scol}" stroke-width="1.2"/><line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="${scol}" stroke-width="1"/><line x1="${cx}" y1="${cy - 6}" x2="${cx}" y2="${cy + 6}" stroke="${scol}" stroke-width="1"/>`;
+      return;
+    }
+    p.pts.forEach((q, ni) => { const sel = E.sel && E.sel.pi === pi && E.sel.ni === ni, hov = E.hov && E.hov.pi === pi && E.hov.ni === ni; o += `<rect x="${sx(q[0]) - 3.5}" y="${sy(q[1]) - 3.5}" width="7" height="7" fill="${sel ? "#7c3aed" : hov ? "#f59f00" : "#fff"}" stroke="${sel ? "#4c1d95" : "#344054"}" stroke-width="1.2"/>`; });
+  });
   if (E.tool === "line") { if (E.pend) { const q = E.cur || E.pend; o += `<line x1="${sx(E.pend[0])}" y1="${sy(E.pend[1])}" x2="${sx(q[0])}" y2="${sy(q[1])}" stroke="${ROLE_COL[E.role]}" stroke-width="2" stroke-dasharray="5 3"/>` + TX((sx(E.pend[0]) + sx(q[0])) / 2, (sy(E.pend[1]) + sy(q[1])) / 2 - 8, `${Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]).toFixed(1)} mm`, { s: 12, c: "#6d28d9", w: 700 }); } if (E.cur) o += cursorMark(E.cur); }
   if (E.tool === "circle") {
     if (E.pend) { const q = E.cur || E.pend, rad = Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]);

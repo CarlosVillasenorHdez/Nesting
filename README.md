@@ -631,3 +631,34 @@ De las herramientas tipo SolidWorks pendientes, el cliente eligió estas dos par
   "Cambiar tipo" en un círculo cambia las 64 líneas que lo forman de una sola vez; editar la cota de
   un círculo cambia su radio en la proporción exacta escrita, y editar la cota de una línea mueve el
   extremo correcto sin tocar el otro; sin errores de consola.
+
+## v0.10.28 — El círculo se edita como un solo objeto (al estilo SolidWorks)
+
+El cliente pidió emular el entorno de dibujo de SolidWorks: que la selección no deje "basura"
+seleccionada, que un círculo se tome como una sola pieza en vez de sus 64 nodos, y que el centro
+sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
+
+- **Un círculo ya no muestra sus 64 nodos** en la herramienta "Nodos": ahora solo se ve una manija en
+  su centro (una cruz dentro de un cuadrito), igual que el punto de centro de un círculo de sketch en
+  SolidWorks. Esto aplica únicamente a figuras cerradas que de verdad son circulares (todos sus puntos
+  equidistantes de su propio centro); un rectángulo o una figura irregular se sigue editando nodo por
+  nodo como antes.
+- **Arrastrar el centro mueve el círculo completo** a cualquier parte del dibujo, sin deformarlo.
+- **Arrastrar el anillo (el borde) cambia el radio** de forma pareja alrededor del centro, con una
+  etiqueta flotante mostrando el radio en vivo mientras se arrastra.
+- **Un clic en el centro (sin arrastrar) selecciona el círculo completo** y abre un panel para escribir
+  el radio exacto en milímetros — cambia el tamaño al instante al valor escrito. El mismo panel tiene
+  un botón para borrar el círculo entero.
+- **Un clic en espacio vacío ahora sí quita la selección por completo** (del círculo, de una cota, de
+  cualquier cosa) — ya no se quedaba nada marcado de antes.
+- Suprimir (Delete/Backspace) con un círculo seleccionado borra la figura completa, no un solo punto.
+- Esto es puramente del editor: por dentro un círculo sigue siendo el mismo polígono de 64 puntos de
+  siempre (igual que las versiones anteriores), así que los archivos de caja, el troquel exportado y
+  el resto del sistema no cambian en nada — solo cambia cómo se ve y se manipula dentro de "Nodos".
+- Verificado con Playwright (app completa y NestBox Lite): al entrar a "Nodos" un círculo muestra
+  exactamente una manija de centro y ningún nodo de tessellation; arrastrar el anillo agranda el radio
+  sin mover el centro; arrastrar el centro mueve el círculo sin cambiar el radio; un clic en el centro
+  abre el panel de radio editable y escribir un número nuevo redimensiona exacto; un clic en vacío
+  cierra el panel y quita la selección; sin errores de consola ni regresiones en ninguna de las
+  pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
+  edición de segmentos).
