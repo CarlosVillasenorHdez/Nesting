@@ -289,8 +289,8 @@ afterDesigns = function () {
 };
 
 /* ------------------------------------------------------------------ vector editor */
-Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio", e_pin: "📌 Fijar", e_unpin: "📌 Desfijar", e_pinned: "Este nodo está fijado — desfíjalo para moverlo" });
-Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius", e_pin: "📌 Pin", e_unpin: "📌 Unpin", e_pinned: "This node is pinned — unpin it to move it" });
+Object.assign(I18N.es, { e_seg: "Línea", e_len: "Largo", e_ang: "Ángulo", e_shift: "Mover", e_fix: "Fijo", e_fixA: "extremo A", e_fixC: "centro", e_fixB: "extremo B", e_up: "arriba/derecha (+)", e_below: "dist. abajo", e_above: "dist. arriba", e_left: "dist. izq.", e_right: "dist. der.", e_rad: "Radio", e_pin: "📌 Fijar", e_unpin: "📌 Desfijar", e_pinned: "Este nodo está fijado — desfíjalo para moverlo", e_cancel: "✕ Cancelar", e_cancel_hint: "Descarta todos los cambios de esta edición y regresa a como estaba antes", e_confirm_cancel: "¿Descartar todos los cambios hechos en esta edición? No se puede deshacer." });
+Object.assign(I18N.en, { e_seg: "Line", e_len: "Length", e_ang: "Angle", e_shift: "Move", e_fix: "Keep fixed", e_fixA: "end A", e_fixC: "centre", e_fixB: "end B", e_up: "up/right (+)", e_below: "dist. below", e_above: "dist. above", e_left: "dist. left", e_right: "dist. right", e_rad: "Radius", e_pin: "📌 Pin", e_unpin: "📌 Unpin", e_pinned: "This node is pinned — unpin it to move it", e_cancel: "✕ Cancel", e_cancel_hint: "Discard every change made in this editing session and go back to how it was before", e_confirm_cancel: "Discard all changes made in this edit? This can't be undone." });
 const E = ST.ed;
 /* the "start editing" button stays inline with Seleccionar/Medir in the main toolbar; the full
    tool set only appears, as its own banded sub-toolbar under it, once editing is on — so the two
@@ -330,6 +330,7 @@ function renderEdTools() {
   edEntry.style.display = "none"; edBar.style.display = "flex"; updateEdCursor();
   const tools = [["move", "e_move"], ["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["role", "e_role"], ["dim", "e_dim"], ["del", "e_del"]];
   EL.innerHTML = `<button class="btn pri sm" id="edOff">${esc(t("e_done"))}</button>
+    <button class="btn sm" id="edCancel" title="${esc(t("e_cancel_hint"))}">${esc(t("e_cancel"))}</button>
     <span class="sep"></span>
     <span class="lbl">${esc(t("e_tools_lbl"))}</span>
     <span class="grp">${tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${ED_ICON[k]}<span>${esc(t(l))}</span></button>`).join("")}</span>
@@ -338,13 +339,32 @@ function renderEdTools() {
     <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
-  $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
+  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
   $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
 }
 function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) + (E.tool === "move" ? "" : " " + t("e_hint_pan")) : ""; }
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
-function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); ST.box.pins = JSON.parse(JSON.stringify(ST.box.pins || [])); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
-function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; E.selDim = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
+function startEdit() {
+  if (!edAvailable()) return;
+  E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; E.selDim = null;
+  /* a snapshot of the box exactly as it stood before this editing session, so "Cancelar" can throw
+     away every change made in it and return to this window untouched -- like closing a CAD sketch
+     without saving. Captured before anything (including the "edited" flag) is touched. */
+  E.origSnapshot = JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [], pins: ST.box.pins || [], edited: !!ST.box.edited });
+  ST.box.edited = true;
+  ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); ST.box.pins = JSON.parse(JSON.stringify(ST.box.pins || []));
+  state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit();
+}
+function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; E.selDim = null; E.origSnapshot = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
+/* "Cancelar": discard every change made in this editing session and restore the box exactly as it
+   was before "Editar líneas" was clicked -- the CAD equivalent of closing a sketch without saving. */
+function cancelEdit() {
+  if (!E.on) return;
+  if (E.hist.length && !confirm(t("e_confirm_cancel"))) return;
+  if (E.origSnapshot) { const s = JSON.parse(E.origSnapshot); ST.box.paths = s.paths; ST.box.dims = s.dims; ST.box.pins = s.pins; ST.box.edited = s.edited; }
+  endEdit();
+  syncSoon(); renderDesigner();
+}
 let syncT = 0;
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
 const snap_ = () => JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [] });
@@ -369,6 +389,27 @@ function hitNode(px, py) {
 }
 function hitSeg(px, py) { let best = null, bd = 7; ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => { const [d, u] = dSeg(px, py, p.pts[i], p.pts[j]); if (d < bd) { bd = d; best = { pi, si: i, sj: j, u }; } })); return best; }
 function hitDim(px, py) { let best = null, bd = 9; (ST.box.dims || []).forEach((m, mi) => { const [d] = dSeg(px, py, m.a, m.b); if (d < bd) { bd = d; best = mi; } }); return best; }
+function centerOfPts(pts) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  pts.forEach(q => { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; if (q[1] < minY) minY = q[1]; if (q[1] > maxY) maxY = q[1]; });
+  return [(minX + maxX) / 2, (minY + maxY) / 2];
+}
+/* Keep manually-placed dimensions (Cota) "anchored" like a SolidWorks smart dimension: whenever a
+   node/centre that a dimension's endpoint sits exactly on top of gets moved by some other edit
+   (dragging it in Nodos, moving/resizing a circle, a segment's length/shift/reference-distance
+   panel, or the node x/y panel), the dimension's endpoint moves right along with it instead of
+   staying frozen in space. `pairs` is a list of [oldPt, newPt]; any dim endpoint matching an oldPt
+   (within tolerance) is moved to the matching newPt. A dim whose endpoint never matches anything
+   that moved is simply left alone -- including one measuring between two arbitrary free points. */
+function syncDimsTo(pairs) {
+  if (!pairs || !pairs.length) return;
+  (ST.box.dims || []).forEach(m => {
+    ["a", "b"].forEach(k => {
+      const q = m[k];
+      for (const [o, n] of pairs) { if (Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.05) { m[k] = n.slice(); return; } }
+    });
+  });
+}
 /* is this closed path effectively a circle (every point roughly the same distance from its own
    centroid)? Lets editing a dimension placed across it resize the WHOLE circle evenly around its
    centre, instead of just dragging the one vertex nearest the dimension's endpoint out of shape. */
@@ -380,9 +421,7 @@ function closedShapeInfo(pi) {
      points would drag the estimated centre off to one side and make an otherwise-perfect circle fail
      the equidistance check below. The bounding box itself stays exact regardless of how many extra
      points sit between the original 64 vertices, because those always lie strictly inside the hull. */
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  p.pts.forEach(q => { if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; if (q[1] < minY) minY = q[1]; if (q[1] > maxY) maxY = q[1]; });
-  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const [cx, cy] = centerOfPts(p.pts);
   const rs = p.pts.map(q => Math.hypot(q[0] - cx, q[1] - cy)), rAvg = rs.reduce((a, b) => a + b, 0) / rs.length;
   const spread = Math.max(...rs) - Math.min(...rs);
   return (rAvg > 0.05 && spread < Math.max(0.05, rAvg * 0.015)) ? { pi, cx, cy, r: rAvg } : null;
@@ -404,15 +443,19 @@ function setDimDist(di, newDist) {
        exactly the "drag the dimension value to resize the part" behaviour a CAD program gives you. */
     push();
     const scale = newDist / L, p = ST.box.paths[aCirc.pi], sc = q => [rnd2(aCirc.cx + (q[0] - aCirc.cx) * scale), rnd2(aCirc.cy + (q[1] - aCirc.cy) * scale)];
+    const oldPts = p.pts.map(q => q.slice());
     p.pts = p.pts.map(sc); m.a = sc(m.a); m.b = sc(m.b);
+    syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]]));
     syncSoon(); render(); return;
   }
   /* otherwise: "a" anchors the measurement, "b" (and anything else sitting right on it) moves to
      match the new distance, along the line the dimension already runs on. */
   const ux = (m.b[0] - m.a[0]) / L, uy = (m.b[1] - m.a[1]) / L, delta = newDist - L;
   push();
+  const oldB = bNodes.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
   bNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
-  m.b = [rnd2(m.b[0] + ux * delta), rnd2(m.b[1] + uy * delta)];
+  m.b = [rnd2(m.b[0] + ux * delta), rnd2(m.b[1] + uy * delta)];   // set this dim's own endpoint first, so the sync below (for any OTHER dim anchored to the same node) can't double-apply the shift to it
+  syncDimsTo(oldB.map((o, i) => [o, ST.box.paths[bNodes[i].pi].pts[bNodes[i].ni]]));
   if (bNodes.length) { weldCollinear(); autoIntersect(); }
   syncSoon(); render();
 }
@@ -598,21 +641,21 @@ svg.addEventListener("pointerdown", e => {
   if (E.tool === "move") {
     if (hn && hn.circle) {   /* the centre handle: drag moves the whole circle as one object */
       const info = closedShapeInfo(hn.pi);
-      e.stopImmediatePropagation(); E.sel = { pi: hn.pi, circle: true }; E.seg = null;
+      e.stopImmediatePropagation(); E.sel = { pi: hn.pi, circle: true }; E.seg = null; E.selDim = null;
       if (info && isPinned([info.cx, info.cy])) { toast(t("e_pinned"), true); showNodePanel(); render(); return; }
       E.drag = { circleMove: true, pi: hn.pi, orig: ST.box.paths[hn.pi].pts.map(q => q.slice()), w0: [wx(px), wy(py)], moved: false, id: e.pointerId };
       svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
     if (hn) {
-      e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null;
+      e.stopImmediatePropagation(); const grp = e.altKey ? [hn] : linked(hn.pi, hn.ni); E.sel = hn; E.seg = null; E.selDim = null;
       if (isPinned(ST.box.paths[hn.pi].pts[hn.ni])) { toast(t("e_pinned"), true); showNodePanel(); render(); return; }
       E.drag = { grp, start: ST.box.paths[hn.pi].pts[hn.ni].slice(), moved: false, id: e.pointerId }; svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
     if (hs) {
       const circ = ST.box.paths[hs.pi] && ST.box.paths[hs.pi].closed ? closedShapeInfo(hs.pi) : null;
       if (circ) {   /* the ring itself: drag resizes the radius uniformly; a plain click (no drag) just selects the circle */
-        e.stopImmediatePropagation(); E.sel = { pi: hs.pi, circle: true }; E.seg = null;
-        E.drag = { circleResize: true, pi: hs.pi, cx: circ.cx, cy: circ.cy, r0: circ.r, moved: false, id: e.pointerId };
+        e.stopImmediatePropagation(); E.sel = { pi: hs.pi, circle: true }; E.seg = null; E.selDim = null;
+        E.drag = { circleResize: true, pi: hs.pi, orig: ST.box.paths[hs.pi].pts.map(q => q.slice()), cx: circ.cx, cy: circ.cy, r0: circ.r, moved: false, id: e.pointerId };
         svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
       }
     }
@@ -620,10 +663,15 @@ svg.addEventListener("pointerdown", e => {
       e.stopImmediatePropagation(); const P = ST.box.paths, p = P[hs.pi], a = { pi: hs.pi, ni: hs.si }, b = { pi: hs.pi, ni: hs.sj };
       const grp = []; [...linked(a.pi, a.ni), ...linked(b.pi, b.ni)].forEach(g => { if (!grp.some(h => h.pi === g.pi && h.ni === g.ni)) grp.push(g); });
       const A = p.pts[hs.si], B = p.pts[hs.sj], axis = Math.abs(A[1] - B[1]) < 0.05 ? "h" : Math.abs(A[0] - B[0]) < 0.05 ? "v" : "free";
-      E.sel = null; E.lastMove = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, oa: A.slice(), ob: B.slice(), dx: 0, dy: 0, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
+      E.sel = null; E.selDim = null; E.lastMove = null; E.seg = { pi: hs.pi, si: hs.si, sj: hs.sj }; E.drag = { seg: true, oa: A.slice(), ob: B.slice(), dx: 0, dy: 0, grp, orig: grp.map(g => P[g.pi].pts[g.ni].slice()), w0: [wx(px), wy(py)], axis, moved: false, id: e.pointerId };
       svg.setPointerCapture(e.pointerId); showNodePanel(); render(); return;
     }
-    E.sel = null; E.seg = null; showNodePanel(); return;
+    /* nothing else there: a manually-placed dimension (Cota) can be selected straight from Nodos too,
+       like any other sketch entity in a CAD program — no need to switch into the Cota tool just to
+       pick one up, delete it, or edit its value. */
+    { const diHit = hitDim(px, py);
+      if (diHit !== null) { e.stopImmediatePropagation(); E.sel = null; E.seg = null; E.selDim = diHit; showDimPanel(diHit); render(); return; } }
+    E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; showNodePanel(); return;
   }
   e.stopImmediatePropagation();
   if (E.tool === "line") { const p = snapEd(px, py, e.shiftKey, E.pend); if (!E.pend) E.pend = [p[0], p[1]]; else { push(); ST.box.paths.push({ g: E.role, closed: false, pts: [E.pend, [p[0], p[1]]] }); E.pend = null; weldCollinear(); autoIntersect(); syncSoon(); } render(); return; }
@@ -735,14 +783,32 @@ svg.addEventListener("pointermove", e => {
     if (!h) { const hsv = hitSeg(px, py); if (hsv && ST.box.paths[hsv.pi] && ST.box.paths[hsv.pi].closed && closedShapeInfo(hsv.pi)) h = { pi: hsv.pi, ring: true }; }
     E.hov = h || null;
   } else { E.hov = hitSeg(px, py) || null; }
-  E.hovDim = E.tool === "dim" ? hitDim(px, py) : null; scheduleRender();
+  E.hovDim = (E.tool === "dim" || E.tool === "move") ? hitDim(px, py) : null; scheduleRender();
 }, true);
-svg.addEventListener("pointerup", e => { if (E.drag) { const dd = E.drag; if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm"; const m = E.drag.moved || !E.drag.seg; E.drag = null; if (m) { weldCollinear(); autoIntersect(); syncSoon(); } showNodePanel(); render(); } }, true);
+svg.addEventListener("pointerup", e => {
+  if (E.drag) {
+    const dd = E.drag;
+    if (dd.seg && dd.moved) E.lastMove = ((dd.dx ? "x " + (dd.dx > 0 ? "+" : "") + dd.dx.toFixed(2) + " " : "") + (dd.dy ? "y " + (dd.dy > 0 ? "+" : "") + dd.dy.toFixed(2) + " " : "")).trim() + " mm";
+    if (dd.moved) {
+      /* keep any dimension (Cota) whose endpoint sat on a node/centre that just moved "anchored" to
+         it -- otherwise a dimension drawn from a node to a circle's centre, say, stays frozen in
+         place even after the circle is dragged elsewhere, which is not how a CAD dimension behaves. */
+      if (dd.circleMove) { const np = ST.box.paths[dd.pi].pts; syncDimsTo(dd.orig.map((o, i) => [o, np[i]]).concat([[centerOfPts(dd.orig), centerOfPts(np)]])); }
+      else if (dd.circleResize) { const np = ST.box.paths[dd.pi].pts; syncDimsTo(dd.orig.map((o, i) => [o, np[i]])); }
+      else if (dd.seg) { syncDimsTo(dd.grp.map((g, k) => [dd.orig[k], ST.box.paths[g.pi].pts[g.ni]])); }
+      else if (dd.grp && dd.start) { syncDimsTo([[dd.start, ST.box.paths[dd.grp[0].pi].pts[dd.grp[0].ni]]]); }
+    }
+    const m = E.drag.moved || !E.drag.seg; E.drag = null;
+    if (m) { weldCollinear(); autoIntersect(); syncSoon(); }
+    showNodePanel(); render();
+  }
+}, true);
 document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
   else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && E.selDim !== null && E.selDim !== undefined) { push(); ST.box.dims.splice(E.selDim, 1); E.selDim = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel && E.sel.circle) { push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
   else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
@@ -801,7 +867,7 @@ function showSegPanel(force) {
     ${E.lastMove ? `<span style="color:#6d28d9;font-weight:600">Δ ${esc(E.lastMove)}</span>` : ""}`;
   p.style.flexWrap = "wrap"; p.style.maxWidth = "820px";
   const nodesOf = k => { const q = ST.box.paths[E.seg.pi], n = k === "A" ? E.seg.si : E.seg.sj; return linked(E.seg.pi, n); };
-  const moveNodes = (list, dx, dy) => { const seen = new Set(); list.forEach(g => { const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key); const q = ST.box.paths[g.pi].pts[g.ni]; ST.box.paths[g.pi].pts[g.ni] = [Math.round((q[0] + dx) * 100) / 100, Math.round((q[1] + dy) * 100) / 100]; }); };
+  const moveNodes = (list, dx, dy) => { const seen = new Set(); list.forEach(g => { const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key); const q = ST.box.paths[g.pi].pts[g.ni]; const nq = [Math.round((q[0] + dx) * 100) / 100, Math.round((q[1] + dy) * 100) / 100]; syncDimsTo([[q, nq]]); ST.box.paths[g.pi].pts[g.ni] = nq; }); };
   $("esF").onchange = e => { SEGFIX = e.target.value; };
   $("esL").onchange = () => {
     const nl = parseFloat($("esL").value), s0 = segInfo(); if (!s0 || !isFinite(nl) || nl <= 0 || Math.abs(nl - s0.L) < 0.005) return;
@@ -841,8 +907,10 @@ function showCirclePanel() {
        while this input still had focus) — never trust the "info" this handler closed over. */
     const cur = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null; if (!cur) return;
     const nr = parseFloat($("ecR").value); if (!isFinite(nr) || nr <= 0 || Math.abs(nr - cur.r) < 0.005) return;
-    push(); const n = ST.box.paths[E.sel.pi].pts.length;
-    ST.box.paths[E.sel.pi].pts = circlePts(cur.cx, cur.cy, Math.round(nr * 100) / 100, n);
+    push(); const n = ST.box.paths[E.sel.pi].pts.length, oldPts = ST.box.paths[E.sel.pi].pts.map(q => q.slice());
+    const newPts = circlePts(cur.cx, cur.cy, Math.round(nr * 100) / 100, n);
+    syncDimsTo(oldPts.map((o, i) => [o, newPts[i]]));
+    ST.box.paths[E.sel.pi].pts = newPts;
     syncSoon(); showCirclePanel(); render();
   };
   $("ecPin").onclick = () => { const cur = E.sel && E.sel.circle ? closedShapeInfo(E.sel.pi) : null; if (!cur) return; togglePin([cur.cx, cur.cy]); showCirclePanel(); render(); };
@@ -861,7 +929,7 @@ function showNodePanel() {
     const x = parseFloat($("enx").value), y = parseFloat($("eny").value); if (!isFinite(x) || !isFinite(y)) return;
     const cur = ST.box.paths[E.sel.pi] && ST.box.paths[E.sel.pi].pts[E.sel.ni]; if (!cur) return;
     if (isPinned(cur)) { toast(t("e_pinned"), true); showNodePanel(); return; }
-    push(); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); weldCollinear(); autoIntersect(); syncSoon(); render();
+    push(); syncDimsTo([[cur, [x, y]]]); linked(E.sel.pi, E.sel.ni).forEach(g => { ST.box.paths[g.pi].pts[g.ni] = [x, y]; }); weldCollinear(); autoIntersect(); syncSoon(); render();
   };
   $("enx").onchange = apply; $("eny").onchange = apply;
   $("enPin").onclick = () => { if (!E.sel || E.sel.ni === undefined || !ST.box.paths[E.sel.pi]) return; const cur = ST.box.paths[E.sel.pi].pts[E.sel.ni]; if (!cur) return; togglePin(cur); showNodePanel(); render(); };
@@ -973,7 +1041,7 @@ function editorSvg() {
   /* manually-placed dimensions: permanent CAD-style annotations the user drops with the "dim" tool,
      kept separate from the cut/crease/perf/groove geometry so they never affect the dieline itself. */
   (ST.box.dims || []).forEach((m, mi) => {
-    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), active = E.tool === "dim" && (E.hovDim === mi || E.selDim === mi);
+    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), active = E.hovDim === mi || E.selDim === mi;
     o += `<g class="mdim${E.selDim === mi ? " sel" : ""}">` + cadDim(sx(m.a[0]), sy(m.a[1]), sx(m.b[0]), sy(m.b[1]), `${fmt(L)} mm`, active ? "#e03131" : "#d6336c") + `</g>`;
   });
   if (E.tool === "dim") {

@@ -663,6 +663,35 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.31 — Cotas "ancladas" (vivas), seleccionar/borrar una cota desde Nodos, y Cancelar edición
+
+El cliente probó a fijar con Cota la distancia de un nodo al centro de un círculo, movió el círculo
+después, y la cota se quedó congelada en su lugar — no estaba realmente "anclada" a nada, solo
+guardaba dos coordenadas fijas desde que se dibujó. También reportó que la "manita" (Nodos) no le
+dejaba seleccionar una cota para borrarla — tenía que entrar al modo Cota específicamente — y que no
+había ninguna forma de cancelar toda la sesión de edición y regresar a como estaba el diseño antes,
+sin guardar nada. Pidió pensar esta ventana como un programa CAD de verdad.
+
+Arreglado:
+- **Cotas ancladas de verdad**: cuando una cota se coloca tocando exactamente un nodo existente o el
+  centro de un círculo (el snap ya lo detecta), ese extremo queda "vivo": si luego mueves el nodo o el
+  círculo — arrastrándolo en Nodos, moviendo/redimensionando el círculo, o usando el panel de
+  Segmento/Nodo/Círculo para teclear un valor — la cota se mueve junto con él, igual que una cota
+  inteligente de SolidWorks. Una cota entre dos puntos libres (que nunca tocó geometría real) se
+  sigue comportando como antes, como anotación fija.
+- **Seleccionar y borrar una cota desde Nodos**: ya no hace falta entrar al modo Cota solo para
+  quitar una — un clic sobre la cota estando en Nodos la selecciona (resaltada igual que un nodo o
+  línea), abre su panel, y Delete/Backspace la borra directamente.
+- **Botón "Cancelar"**: junto a "Terminar edición" ahora hay un botón "✕ Cancelar" que descarta por
+  completo todo lo hecho en esa sesión de edición (líneas, círculos, cotas, nodos fijados — todo) y
+  regresa el diseño exactamente a como estaba antes de entrar a editar, sin guardar nada. Pide
+  confirmación si de verdad hubo cambios que perder.
+
+Verificado con pruebas automatizadas nuevas (app completa y Lite): mover un círculo anclado a una
+cota desplaza la cota con él; seleccionar y borrar una cota desde Nodos funciona sin pasar por Cota;
+Cancelar restaura exactamente el número de formas y cotas que había al empezar a editar. Sin
+regresiones ni errores de consola en toda la batería de pruebas anteriores.
+
 ## v0.10.30 — El centro del círculo ahora se ve siempre, y Escape regresa a Nodos
 
 El cliente reportó dos cosas tras probar v0.10.29: (1) el centro del círculo nunca le aparecía
