@@ -663,6 +663,38 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.33 — Las relaciones ya sobreviven al "soldado" automático de líneas, y ángulo editable
+
+Después de probar v0.10.32, el cliente reportó que una relación dejaba de sostenerse después de seguir
+editando ("se mantuvo la cota en el centro del círculo, pero no se mantuvo la relación con respecto a
+la línea"), que no lograba hacer una línea paralela a las de la orilla de la caja, y pidió poder
+escribir el ángulo directamente para ajustar una línea — pensando otra vez en el flujo de Sketch de
+SolidWorks.
+
+Causa encontrada y arreglada:
+- **El "soldado" automático de líneas perdía el id de la relación.** Cada vez que una edición hace que
+  dos líneas colineales que se tocan terminen siendo, en los hechos, una sola línea, el editor las
+  fusiona en un solo trazo (`weldCollinear`, ya existía desde antes) — pero al crear el trazo fusionado
+  se le olvidaba conservar el id estable del que depende una relación para encontrar su línea. En
+  cuanto esa fusión ocurría — por ejemplo, al mover o re-angular cualquier línea involucrada en una
+  relación hasta dejarla exactamente alineada con otra, como pasa naturalmente al intentar dejarla
+  paralela a la orilla de la caja — la relación quedaba huérfana para siempre, sin aviso. Ahora el
+  trazo fusionado conserva el id original, así que la relación lo sigue encontrando sin importar
+  cuántas fusiones más ocurran después.
+- **Ángulo editable en el panel de Línea**: junto a "Largo", ahora hay un campo "Ángulo" donde puedes
+  escribir el ángulo exacto que quieres que tenga la línea — gira alrededor del extremo que tengas
+  marcado como "Fijo" (extremo A, centro o extremo B), igual que ya funcionaba "Largo". Esto hace
+  mucho más fácil alinear una línea nueva exactamente con cualquier otra sin tener que arrastrarla a
+  ojo, y combinado con la relación Paralelo/Perpendicular ya corregida, ahora sí se puede dejar una
+  línea alineada con la orilla de la caja de forma confiable.
+
+Verificado con pruebas automatizadas nuevas: una relación Paralelo construida contra una línea que
+vive dentro de un trazo de la plantilla de la caja (no una línea suelta) sigue resolviendo
+correctamente después de que esa fusión automática ocurra y después de ediciones posteriores no
+relacionadas; el campo Ángulo gira la línea al valor exacto tecleado sin mover el extremo fijo ni
+cambiar el largo. Sin regresiones ni errores de consola en toda la batería de pruebas anteriores
+(relaciones geométricas, cotas ancladas, Cancelar edición, soldado/cruce automático, círculo, etc.).
+
 ## v0.10.32 — Relaciones geométricas (Paralelo, Perpendicular, Tangente, Concéntrico, Igual, Simétrico)
 
 El cliente insistió en que el editor necesita "todas las funcionalidades del Sketching", pensándolo

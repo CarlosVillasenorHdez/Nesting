@@ -789,7 +789,13 @@ function weldCollinear() {
         else if (samePt(pA, qB) && collinear3(p.pts[1], pA, q.pts[q.pts.length - 2])) merged = q.pts.concat(p.pts.slice(1));
         else if (samePt(pA, qA) && collinear3(p.pts[1], pA, q.pts[1])) merged = q.pts.slice().reverse().concat(p.pts.slice(1));
         if (merged) {
-          const np = { g: p.g, closed: false, pts: merged.map(pt => pt.slice()) };
+          /* keep whichever of the two source paths already had a stable id (see ensurePathIds, used
+             by sketch relations) -- otherwise welding two collinear lines into one silently orphans
+             any relation that pointed at either of them, even though the line itself didn't really
+             go anywhere. Point-array indices stored in a relation can still shift here (q's points
+             may now come BEFORE p's), but findLine()'s within-path lookup re-finds the segment by
+             its own coordinates when the index no longer lines up, so that part is already safe. */
+          const np = { g: p.g, closed: false, pts: merged.map(pt => pt.slice()), id: p.id !== undefined ? p.id : q.id };
           if (np.pts.length > 2 && samePt(np.pts[0], np.pts[np.pts.length - 1])) { np.pts.pop(); np.closed = true; }
           const lo = Math.min(i, j), hi = Math.max(i, j); P.splice(hi, 1); P.splice(lo, 1, np); changed = true;
         }
@@ -1127,12 +1133,16 @@ function cadDim(x1, y1, x2, y2, label, col) {   // screen coordinates, arrows at
 }
 function showSegPanel(force) {
   const p = $("edPanel"), si = segInfo(); if (!si) { E.seg = null; p.style.display = "none"; return; }
-  if (!force && p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("esL"); if (l && document.activeElement !== l) l.value = si.L.toFixed(2); return; }
+  if (!force && p.style.display !== "none" && p.contains(document.activeElement)) {
+    const l = $("esL"); if (l && document.activeElement !== l) l.value = si.L.toFixed(2);
+    const a = $("esA"); if (a && document.activeElement !== a) a.value = si.ang.toFixed(1);
+    return;
+  }
   p.style.display = "flex";
   p.innerHTML = `<b>${esc(t("e_seg"))}</b> ${esc(t("e_len"))} <input type="number" step="0.1" min="0.1" id="esL" value="${si.L.toFixed(2)}" style="width:80px"> mm
     ${esc(t("e_fix"))} <select id="esF"><option value="A" ${SEGFIX === "A" ? "selected" : ""}>${esc(t("e_fixA"))}</option><option value="C" ${SEGFIX === "C" ? "selected" : ""}>${esc(t("e_fixC"))}</option><option value="B" ${SEGFIX === "B" ? "selected" : ""}>${esc(t("e_fixB"))}</option></select>
     · ${esc(t("e_shift"))} <input type="number" step="0.1" id="esM" value="0" style="width:70px"> mm ${esc(t("e_up"))} <button class="btn sm" id="esMb">↵</button>
-    <span style="color:#667085">${esc(t("e_ang"))} ${si.ang.toFixed(1)}°</span>${(() => { const nb = segNeighbors(si), a = nb.prev ? _ang(si.A, si.B, nb.prev) : null, b = nb.next ? _ang(si.B, si.A, nb.next) : null; return (a !== null ? ` <span style="color:#b45309">∠A ${a.toFixed(1)}°</span>` : "") + (b !== null ? ` <span style="color:#b45309">∠B ${b.toFixed(1)}°</span>` : ""); })()}
+    · ${esc(t("e_ang"))} <input type="number" step="0.1" id="esA" value="${si.ang.toFixed(1)}" style="width:70px">°${(() => { const nb = segNeighbors(si), a = nb.prev ? _ang(si.A, si.B, nb.prev) : null, b = nb.next ? _ang(si.B, si.A, nb.next) : null; return (a !== null ? ` <span style="color:#b45309">∠A ${a.toFixed(1)}°</span>` : "") + (b !== null ? ` <span style="color:#b45309">∠B ${b.toFixed(1)}°</span>` : ""); })()}
     ${(() => { const rd = refDists(si); if (!rd) return ""; const nm = rd.horiz ? [t("e_below"), t("e_above")] : [t("e_left"), t("e_right")];
       return [["esDn", rd.neg, nm[0]], ["esDp", rd.pos, nm[1]]].filter(x => x[1]).map(([id, r, n]) => `<span>· ${esc(n)} <input type="number" step="0.1" min="0" id="${id}" value="${r.d.toFixed(2)}" style="width:76px"> mm</span>`).join(""); })()}
     ${E.lastMove ? `<span style="color:#6d28d9;font-weight:600">Δ ${esc(E.lastMove)}</span>` : ""}`;
@@ -1157,6 +1167,26 @@ function showSegPanel(force) {
     push(); moveNodes([...nodesOf("A"), ...nodesOf("B")], nx * m, ny * m); E.lastMove = (nx ? "x " : ny && Math.abs(nx) < 1e-9 && ny === 1 ? "y " : "") + (m > 0 ? "+" : "") + m.toFixed(2) + " mm"; $("esM").value = 0; weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); showSegPanel(true); render();
   };
   $("esM").onchange = shift; $("esMb").onclick = shift;
+  /* type an exact angle for the line, same idea as SolidWorks letting you dimension a sketch line's
+     direction directly instead of only dragging it close by eye. Rotates around whichever end "Fijo"
+     currently says is fixed (or the midpoint for "centro"), exactly like e_len's Fijo already does
+     for length changes. */
+  $("esA").onchange = () => {
+    const na = parseFloat($("esA").value), s0 = segInfo(); if (!s0 || !isFinite(na)) return;
+    let d = na - s0.ang; while (d > 180) d -= 360; while (d < -180) d += 360;
+    if (Math.abs(d) < 0.01) return;
+    const pivot = SEGFIX === "A" ? s0.A : SEGFIX === "B" ? s0.B : [(s0.A[0] + s0.B[0]) / 2, (s0.A[1] + s0.B[1]) / 2];
+    const rad = d * Math.PI / 180, cosA = Math.cos(rad), sinA = Math.sin(rad);
+    const rot = q => { const dx = q[0] - pivot[0], dy = q[1] - pivot[1]; return [Math.round((pivot[0] + dx * cosA - dy * sinA) * 100) / 100, Math.round((pivot[1] + dx * sinA + dy * cosA) * 100) / 100]; };
+    push();
+    const groups = SEGFIX === "A" ? [nodesOf("B")] : SEGFIX === "B" ? [nodesOf("A")] : [nodesOf("A"), nodesOf("B")];
+    const seen = new Set();
+    groups.forEach(list => list.forEach(g => {
+      const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key);
+      const q = ST.box.paths[g.pi].pts[g.ni], nq = rot(q); syncDimsTo([[q, nq]]); ST.box.paths[g.pi].pts[g.ni] = nq;
+    }));
+    weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); showSegPanel(true); render();
+  };
   const setDist = (which, el) => {
     const s0 = segInfo(), rd = refDists(s0); if (!s0 || !rd || !rd[which]) return; const nv = parseFloat(el.value); if (!isFinite(nv) || nv < 0) return;
     const delta = which === "neg" ? nv - rd.neg.d : -(nv - rd.pos.d); if (Math.abs(delta) < 0.005) return;
