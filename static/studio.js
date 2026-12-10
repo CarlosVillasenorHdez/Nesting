@@ -20,10 +20,11 @@ Object.assign(I18N.en, {
   e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
   e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels. Switches to Nodes once the circle is placed, so you can select or delete it right away.",
   e_hint_rect: "Click one corner, then the opposite corner (shown live). Esc cancels. Switches to Nodes once it's placed.",
-  e_hint_dim: "Click two points to drop a permanent dimension line between them, like Smart Dimension in a CAD program — keep clicking to add more. Shift+click an existing dimension to remove it.",
+  e_hint_dim: "Click two points (snaps to existing corners) to drop a permanent dimension — keep clicking to add more. Click an existing dimension to type a new value: on a circle's own dimension this resizes the whole circle; elsewhere it moves the end it's attached to. Shift+click an existing dimension to remove it.",
   e_hint_trim: "Click the part of a line you want to remove, up to where it crosses another line.",
-  e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "Click a line to turn it into the selected type.", e_hint_split: "Click a line to add a node there.",
+  e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "Click a closed shape (a circle, a rectangle) to turn the whole thing into the selected type — it's highlighted. On an open line, a click only changes that one stretch, so a single line can mix types.", e_hint_split: "Click a line to add a node there.",
   e_trim_none: "No crossing found on that line to trim to.",
+  e_hint_pan: "Hold Space (or drag with the middle mouse button) to pan the view without leaving this tool.",
   e_sel: "Node", e_len: "Length", e_open_ed: "✎ Edit in the designer", e_ed_on_nodes: "nodes",
   c_title: "Box catalogue", c_search: "Search…", c_empty: "No boxes yet. Design one and save it, or add the starter set.", c_seed: "Add starter boxes", c_open: "Open in designer", c_use: "Use in nesting", c_dup: "Duplicate", c_del: "Delete", c_confirm: "Delete this box?", c_all: "All",
   c_parametric: "parametric", c_custom: "custom / edited", c_copy: "copy", fam_folding: "Folding carton", fam_sleeve: "Sleeves", fam_tray: "Trays & lids", c_size: "flat",
@@ -47,10 +48,11 @@ Object.assign(I18N.es, {
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
   e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela. Al terminar pasa a Nodos, para que puedas seleccionar o borrar el círculo de una vez.",
   e_hint_rect: "Clic en una esquina y clic otra vez en la esquina opuesta (se ve en vivo). Esc cancela. Al terminar pasa a Nodos.",
-  e_hint_dim: "Clic en dos puntos para colocar una cota permanente entre ellos, como \"Cota inteligente\" en un programa CAD — sigue haciendo clic para agregar más. Shift+clic sobre una cota existente la borra.",
+  e_hint_dim: "Clic en dos puntos (se ajusta a esquinas existentes) para colocar una cota — sigue haciendo clic para agregar más. Clic en una cota ya puesta para escribir un valor nuevo: en la cota de un círculo esto redimensiona el círculo completo; en otros casos mueve el extremo al que está pegada. Shift+clic sobre una cota existente la borra.",
   e_hint_trim: "Clic en la parte de una línea que quieras quitar, hasta donde cruce otra línea.",
-  e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Clic en una línea para convertirla al tipo elegido.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
+  e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Clic en una figura cerrada (un círculo, un rectángulo) para convertirla completa al tipo elegido — se resalta. En una línea abierta, el clic solo cambia ese tramo, así una misma línea puede mezclar tipos.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_trim_none: "No se encontró un cruce en esa línea para recortar.",
+  e_hint_pan: "Mantén presionada la barra espaciadora (o arrastra con el botón central del mouse) para mover la vista sin salir de esta herramienta.",
   e_sel: "Nodo", e_len: "Largo", e_open_ed: "✎ Editar en el diseñador", e_ed_on_nodes: "nodos",
   c_title: "Catálogo de cajas", c_search: "Buscar…", c_empty: "Aún no hay cajas. Diseña una y guárdala, o agrega el set inicial.", c_seed: "Agregar cajas de ejemplo", c_open: "Abrir en el diseñador", c_use: "Usar en nesting", c_dup: "Duplicar", c_del: "Eliminar", c_confirm: "¿Eliminar esta caja?", c_all: "Todas",
   c_parametric: "paramétrica", c_custom: "personalizada / editada", c_copy: "copia", fam_folding: "Plegadiza", fam_sleeve: "Fundas", fam_tray: "Bandejas y tapas", c_size: "plano",
@@ -76,7 +78,7 @@ const PT = 0.0254, nearBoard = t_ => { const b = BOARDS.find(x => Math.abs(x[1] 
 const jpost = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /* ------------------------------------------------------------------ state */
-const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, seg: null, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null } };
+const ST = { box: null, idx: -1, seq: 0, tpl: [], ed: { on: false, seg: null, tool: "move", role: "crease", hist: [], fut: [], sel: null, hov: null, drag: null, pend: null, space: false, selDim: null } };
 const FAM_LBL = { folding: "fam_folding", sleeve: "fam_sleeve", tray: "fam_tray" };
 const ROLE_COL = { cut: "#e60000", crease: "#0057ff", perf: "#00a0a0", groove: "#9333ea", bleed: "#2f9e44" };
 const tplName = k => { const x = ST.tpl.find(q => q.key === k); return x ? x[lang] || x.en : k; };
@@ -314,7 +316,14 @@ const ED_ICON = {
 /* while placing or editing geometry (anything but Nodes) the pointer becomes a drafting crosshair,
    like the pencil/cross cursor in SolidWorks or AutoCAD, so it's obvious a click will place or
    affect something rather than just select it. */
-function updateEdCursor() { if (svg) svg.style.cursor = (E.on && E.tool !== "move") ? "crosshair" : ""; }
+function updateEdCursor() { if (svg) svg.style.cursor = (!E.on || E.space || E.tool === "move") ? "" : "crosshair"; }   /* "" falls back to the default grab/grabbing pair from CSS */
+/* Space is a universal "pan the view" override, the same way it works in most drawing/CAD apps —
+   it works no matter which tool is active, unlike the tool-specific clicks below, so there's always
+   a way to just look around without losing your place mid-drawing. (Dragging with the middle mouse
+   button already works for this too, further down, since those clicks never reach the tools at all.) */
+document.addEventListener("keydown", e => { if (e.code === "Space" && E.on && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !E.space) { E.space = true; updateEdCursor(); e.preventDefault(); } });
+document.addEventListener("keyup", e => { if (e.code === "Space" && E.space) { E.space = false; updateEdCursor(); } });
+window.addEventListener("blur", () => { if (E.space) { E.space = false; updateEdCursor(); } });
 function renderEdTools() {
   if (!EL) return;
   if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return; }
@@ -329,13 +338,13 @@ function renderEdTools() {
     <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
-  $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; renderEdTools(); hintEd(); render(); });
+  $("edOff").onclick = endEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
   $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
 }
-function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) : ""; }
+function hintEd() { $("hintbar").textContent = E.on ? t("e_hint_" + E.tool) + (E.tool === "move" ? "" : " " + t("e_hint_pan")) : ""; }
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
 function startEdit() { if (!edAvailable()) return; E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; ST.box.edited = true; ST.box.paths = JSON.parse(JSON.stringify(ST.box.paths)); ST.box.dims = JSON.parse(JSON.stringify(ST.box.dims || [])); state.tool = "ed"; $("cw").classList.add("editing"); renderEdTools(); renderDesigner(); fit(); }
-function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
+function endEdit() { if (!E.on) return; E.on = false; E.sel = null; E.seg = null; E.pend = null; E.drag = null; E.selDim = null; state.tool = "sel"; $("cw").classList.remove("editing"); $("edPanel").style.display = "none"; renderEdTools(); render(); }
 let syncT = 0;
 function syncSoon() { clearTimeout(syncT); syncT = setTimeout(async () => { const b = ST.box; if (!b) return; try { const r = await jpost("/api/box/from_paths", { name: b.name, paths: b.paths }); applyDie(r.dieline, null, false); } catch (e) { toast(e.message, true); } }, 400); }
 const snap_ = () => JSON.stringify({ paths: ST.box.paths, dims: ST.box.dims || [] });
@@ -350,6 +359,54 @@ function dSeg(px, py, a, b) { const ax = sx(a[0]), ay = sy(a[1]), bx = sx(b[0]),
 function hitNode(px, py) { let best = null, bd = 9; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = { pi, ni }; } })); return best; }
 function hitSeg(px, py) { let best = null, bd = 7; ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => { const [d, u] = dSeg(px, py, p.pts[i], p.pts[j]); if (d < bd) { bd = d; best = { pi, si: i, sj: j, u }; } })); return best; }
 function hitDim(px, py) { let best = null, bd = 9; (ST.box.dims || []).forEach((m, mi) => { const [d] = dSeg(px, py, m.a, m.b); if (d < bd) { bd = d; best = mi; } }); return best; }
+/* is this closed path effectively a circle (every point roughly the same distance from its own
+   centroid)? Lets editing a dimension placed across it resize the WHOLE circle evenly around its
+   centre, instead of just dragging the one vertex nearest the dimension's endpoint out of shape. */
+function closedShapeInfo(pi) {
+  const p = ST.box.paths[pi]; if (!p || !p.closed || p.pts.length < 8) return null;
+  let cx = 0, cy = 0; p.pts.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= p.pts.length; cy /= p.pts.length;
+  const rs = p.pts.map(q => Math.hypot(q[0] - cx, q[1] - cy)), rAvg = rs.reduce((a, b) => a + b, 0) / rs.length;
+  const spread = Math.max(...rs) - Math.min(...rs);
+  return (rAvg > 0.05 && spread < Math.max(0.05, rAvg * 0.015)) ? { pi, cx, cy, r: rAvg } : null;
+}
+/* every actual geometry node that sits right on top of a dimension's endpoint (usually none — a
+   dimension can measure between two arbitrary points — or one/more when it was snapped onto the
+   shape, which is what lets editing its value also move or resize that shape). */
+function dimNodesAt(pt, tol) {
+  const out = []; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (Math.hypot(q[0] - pt[0], q[1] - pt[1]) < (tol || 0.05)) out.push({ pi, ni }); })); return out;
+}
+function setDimDist(di, newDist) {
+  const m = ST.box.dims && ST.box.dims[di]; if (!m) return;
+  const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
+  if (!isFinite(newDist) || newDist <= 0 || Math.abs(newDist - L) < 0.005) return;
+  const aNodes = dimNodesAt(m.a), bNodes = dimNodesAt(m.b);
+  const aCirc = aNodes.length ? closedShapeInfo(aNodes[0].pi) : null;
+  if (aNodes.length && bNodes.length && aNodes[0].pi === bNodes[0].pi && aCirc) {
+    /* both ends sit on the same circle-like shape: scale the whole circle around its own centre,
+       exactly the "drag the dimension value to resize the part" behaviour a CAD program gives you. */
+    push();
+    const scale = newDist / L, p = ST.box.paths[aCirc.pi], sc = q => [rnd2(aCirc.cx + (q[0] - aCirc.cx) * scale), rnd2(aCirc.cy + (q[1] - aCirc.cy) * scale)];
+    p.pts = p.pts.map(sc); m.a = sc(m.a); m.b = sc(m.b);
+    syncSoon(); render(); return;
+  }
+  /* otherwise: "a" anchors the measurement, "b" (and anything else sitting right on it) moves to
+     match the new distance, along the line the dimension already runs on. */
+  const ux = (m.b[0] - m.a[0]) / L, uy = (m.b[1] - m.a[1]) / L, delta = newDist - L;
+  push();
+  bNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
+  m.b = [rnd2(m.b[0] + ux * delta), rnd2(m.b[1] + uy * delta)];
+  if (bNodes.length) weldCollinear();
+  syncSoon(); render();
+}
+function showDimPanel(di) {
+  const p = $("edPanel"), m = ST.box.dims && ST.box.dims[di]; if (!m) { p.style.display = "none"; return; }
+  const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
+  if (p.style.display !== "none" && p.contains(document.activeElement)) { const l = $("edmL"); if (l && document.activeElement !== l) l.value = L.toFixed(2); return; }
+  p.style.display = "flex";
+  p.innerHTML = `<b>${esc(t("e_dim"))}</b> ${esc(t("e_len"))} <input type="number" step="0.1" min="0.1" id="edmL" value="${L.toFixed(2)}" style="width:90px"> mm <button class="btn sm" id="edmDel">✕</button>`;
+  $("edmL").onchange = () => { setDimDist(di, parseFloat($("edmL").value)); showDimPanel(di); };
+  $("edmDel").onclick = () => { push(); ST.box.dims.splice(di, 1); E.selDim = null; p.style.display = "none"; syncSoon(); render(); };
+}
 function snapEd(px, py, ortho, from, skip) {
   let x = wx(px), y = wy(py), best = null, bd = 10;
   ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = q; } }));
@@ -454,7 +511,7 @@ function cursorMark(pt) {
 }
 
 svg.addEventListener("pointerdown", e => {
-  if (!E.on || state.tab !== "die" || e.button !== 0) return;
+  if (!E.on || state.tab !== "die" || e.button !== 0 || E.space) return;
   const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (e.target.closest && e.target.closest("#edPanel")) return;
   const hn = hitNode(px, py), hs = hitSeg(px, py);
@@ -495,7 +552,13 @@ svg.addEventListener("pointerdown", e => {
     render(); return;
   }
   if (E.tool === "dim") {
-    if (e.shiftKey) { const di = hitDim(px, py); if (di !== null) { push(); ST.box.dims.splice(di, 1); E.hovDim = null; syncSoon(); render(); return; } }
+    const diHit = hitDim(px, py);
+    if (e.shiftKey) { if (diHit !== null) { push(); ST.box.dims.splice(diHit, 1); E.hovDim = null; E.selDim = null; $("edPanel").style.display = "none"; syncSoon(); render(); } return; }
+    /* a plain click that lands on a dimension you already placed (and you're not mid-placement of a
+       new one) selects it instead, with a panel to type a new value — this is what lets you resize a
+       circle, or nudge a distance, by editing the number instead of dragging. */
+    if (!E.pend && diHit !== null) { E.selDim = diHit; showDimPanel(diHit); render(); return; }
+    E.selDim = null; $("edPanel").style.display = "none";
     const p = snapEd(px, py, e.shiftKey, E.pend);
     if (!E.pend) { E.pend = [p[0], p[1]]; }
     else {
@@ -517,11 +580,20 @@ svg.addEventListener("pointerdown", e => {
     else if (hs) { push(); deleteSeg(hs.pi, hs.si); E.hov = null; syncSoon(); }
     render(); return;
   }
-  if (E.tool === "role" && hs) { push(); setSegRole(hs.pi, hs.si, E.role); syncSoon(); render(); return; }
+  if (E.tool === "role" && hs) {
+    const p = ST.box.paths[hs.pi];
+    /* a closed shape (circle, rectangle, imported outline) is ONE element to the user, same reasoning
+       as the Borrar tool: changing its type should recolor it all at once, not just the one tiny
+       tessellation segment that happened to be clicked. An open hand-drawn line still lets you give
+       different stretches of it different types, one segment at a time. */
+    if (p.closed) { if (p.g !== E.role) { push(); p.g = E.role; syncSoon(); } }
+    else { push(); setSegRole(hs.pi, hs.si, E.role); syncSoon(); }
+    render(); return;
+  }
   if (E.tool === "split" && hs) { const p = ST.box.paths[hs.pi], a = p.pts[hs.si], b = p.pts[hs.sj]; push(); splitSeg(hs.pi, hs.si, [Math.round((a[0] + (b[0] - a[0]) * hs.u) * 100) / 100, Math.round((a[1] + (b[1] - a[1]) * hs.u) * 100) / 100]); syncSoon(); render(); }
 }, true);
 svg.addEventListener("pointermove", e => {
-  if (!E.on || state.tab !== "die") return;
+  if (!E.on || state.tab !== "die" || E.space) return;
   const r = gbr(svg), px = (e.clientX - r.left) / r.k, py = (e.clientY - r.top) / r.k;
   if (E.drag && E.drag.seg) {
     const d = E.drag; let dx = wx(px) - d.w0[0], dy = wy(py) - d.w0[1];
@@ -550,9 +622,9 @@ document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
-  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; showNodePanel(); render(); }
+  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; $("edPanel").style.display = "none"; showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
-  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; renderEdTools(); hintEd(); render(); } }
+  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
 });
 function segInfo() {
   if (!E.seg) return null; const p = ST.box.paths[E.seg.pi]; if (!p || !p.pts[E.seg.si] || !p.pts[E.seg.sj]) return null;
@@ -658,6 +730,7 @@ function editorSvg() {
   });
   if (E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi]; if (p) { const a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) { o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#f59f00" stroke-width="4" stroke-opacity=".7"/>` + TX((sx(a[0]) + sx(b[0])) / 2, (sy(a[1]) + sy(b[1])) / 2 - 8, `${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} mm`, { s: 12, c: "#b54708", w: 700 }); } } }
   if (E.tool === "del" && E.hov) { const p = P[E.hov.pi]; if (p && p.closed) o += `<path d="M${p.pts.map(q => `${sx(q[0])},${sy(q[1])}`).join("L")}Z" fill="#e03131" fill-opacity=".08" stroke="#e03131" stroke-width="3" stroke-opacity=".75"/>`; }
+  if (E.tool === "role" && E.hov) { const p = P[E.hov.pi]; if (p && p.closed) o += `<path d="M${p.pts.map(q => `${sx(q[0])},${sy(q[1])}`).join("L")}Z" fill="${ROLE_COL[E.role]}" fill-opacity=".1" stroke="${ROLE_COL[E.role]}" stroke-width="3" stroke-opacity=".8"/>`; }
   { const si = E.tool === "move" ? segInfo() : null; if (si) { const ax = sx(si.A[0]), ay = sy(si.A[1]), bx = sx(si.B[0]), by = sy(si.B[1]);
       o += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#7c3aed" stroke-width="4" stroke-opacity=".75" stroke-linecap="round"/>` + TX((ax + bx) / 2 + 14, (ay + by) / 2 - 8, `${si.L.toFixed(1)} mm`, { s: 13, c: "#6d28d9", w: 700 }); } }
   { const si = E.tool === "move" ? segInfo() : null, rd = si ? refDists(si) : null;
@@ -714,8 +787,8 @@ function editorSvg() {
   /* manually-placed dimensions: permanent CAD-style annotations the user drops with the "dim" tool,
      kept separate from the cut/crease/perf/groove geometry so they never affect the dieline itself. */
   (ST.box.dims || []).forEach((m, mi) => {
-    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), hov = E.tool === "dim" && E.hovDim === mi;
-    o += `<g class="mdim">` + cadDim(sx(m.a[0]), sy(m.a[1]), sx(m.b[0]), sy(m.b[1]), `${fmt(L)} mm`, hov ? "#e03131" : "#d6336c") + `</g>`;
+    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), active = E.tool === "dim" && (E.hovDim === mi || E.selDim === mi);
+    o += `<g class="mdim${E.selDim === mi ? " sel" : ""}">` + cadDim(sx(m.a[0]), sy(m.a[1]), sx(m.b[0]), sy(m.b[1]), `${fmt(L)} mm`, active ? "#e03131" : "#d6336c") + `</g>`;
   });
   if (E.tool === "dim") {
     if (E.pend) { const q = E.cur || E.pend, L = Math.hypot(q[0] - E.pend[0], q[1] - E.pend[1]);

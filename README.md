@@ -602,3 +602,32 @@ De las herramientas tipo SolidWorks pendientes, el cliente eligió estas dos par
   cerrada de 4 puntos y vuelve a Nodos; la cota se queda activa tras colocar una, permite colocar
   varias seguidas, Shift+clic borra la correcta, y las cotas sobreviven guardar y volver a abrir la
   caja desde el catálogo; sin errores de consola.
+
+## v0.10.27 — Tres correcciones reportadas al probar Rectángulo y Cota
+- **No había forma de solo moverse**: con cualquier herramienta de dibujo activa (Línea, Rectángulo,
+  Círculo, Recortar, Dividir, Cambiar tipo, Cota, Borrar) ya no se podía arrastrar la vista — solo con
+  "Nodos" se podía. Ahora, mantener presionada la barra espaciadora (o arrastrar con el botón central
+  del mouse, que ya funcionaba) mueve la vista sin importar qué herramienta esté activa ni perder el
+  lugar donde se estaba dibujando. El cursor cambia a manita mientras tanto. Se agregó un recordatorio
+  de esto en el texto de ayuda de cada herramienta.
+- **"Cambiar tipo" tomaba cada línea suelta, no la figura completa**: en una figura cerrada (un
+  círculo, un rectángulo), un clic con "Cambiar tipo" solo convertía el pequeño tramo de la
+  tessellation donde se dio clic, dejando el resto del círculo con su tipo anterior — se veía como un
+  pedacito de otro color pegado a la figura. Ahora, igual que con "Borrar", un clic en una figura
+  cerrada cambia el tipo de la figura completa de una vez (se resalta con el color del tipo elegido
+  antes de hacer clic). Una línea abierta dibujada a mano sigue permitiendo mezclar tipos tramo por
+  tramo, que es útil ahí.
+- **Las cotas no se podían ajustar**: no había manera de escribir un valor distinto para una cota ya
+  puesta, ni de usarla para cambiar el tamaño del círculo que mide. Ahora, clic en una cota ya puesta
+  (sin Shift) abre un panel con la medida actual para escribir un número nuevo:
+  - Si la cota mide entre dos puntos del mismo círculo (por ejemplo su diámetro), cambiar el número
+    redimensiona el círculo completo de forma pareja alrededor de su propio centro — tal cual una cota
+    "manejadora" de un programa CAD.
+  - Si mide cualquier otra cosa (una línea, una distancia libre), el extremo donde se originó la cota
+    queda fijo y el otro extremo (junto con cualquier nodo real pegado a él) se mueve para que la
+    distancia coincida con el número escrito.
+  - Shift+clic sigue borrando la cota, como antes.
+- Verificado con Playwright: arrastrar con espacio mantiene la herramienta y no empieza a dibujar;
+  "Cambiar tipo" en un círculo cambia las 64 líneas que lo forman de una sola vez; editar la cota de
+  un círculo cambia su radio en la proporción exacta escrita, y editar la cota de una línea mueve el
+  extremo correcto sin tocar el otro; sin errores de consola.
