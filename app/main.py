@@ -1120,6 +1120,12 @@ class PathReq(BaseModel):
 class DimReq(BaseModel):
     a: list[float] = Field(min_length=2, max_length=2)
     b: list[float] = Field(min_length=2, max_length=2)
+    # optional "anchor" tags (circleCenter/circleEdge/line) that let a dimension's endpoint stay glued
+    # to a circle's edge or a line's perpendicular foot as the geometry moves -- kept loose like a
+    # dict, same reasoning as ConstraintReq above, since this is annotation the JS re-derives/re-uses,
+    # not load-bearing geometry the backend itself ever interprets.
+    aAnchor: dict | None = None
+    bAnchor: dict | None = None
 
 
 class ConstraintReq(BaseModel):
@@ -1310,7 +1316,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.33"
+APP_VERSION = "0.10.34"
 
 
 class ClientLogReq(BaseModel):

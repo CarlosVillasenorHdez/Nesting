@@ -663,6 +663,49 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.34 — Cota de radio y cota centro-a-línea realmente "vivas"
+
+El cliente reportó, justo después de recibir v0.10.33: "Mismo problema con la cota a una línea, se
+mueve la cota, no se modifica la distancia entre la línea y el centro del círculo. Y quise hacer cota
+de radio, pero de nuevo, se movió la cota y no modificó el tamaño del círculo".
+
+Causa encontrada: el sistema de Cotas sólo reconocía como "ancladas" las que caían exactamente sobre un
+punto literal de la pieza (uno de los nodos de la malla) — nunca el centro de un círculo (que no es
+ninguno de sus 64 puntos de malla, es un punto calculado) ni un punto cualquiera sobre el interior de
+una línea. Por eso una cota "de radio" (centro → orilla) o una cota de distancia (centro de un círculo
+→ una línea) se dibujaban una sola vez con las coordenadas crudas del clic y se quedaban congeladas ahí
+para siempre: mover la línea o el círculo movía la cota visualmente (porque el renderizado sigue
+dibujando lo que hay guardado) pero la DISTANCIA medida y la capacidad de editar el valor para cambiar
+la geometría nunca funcionaron, porque no había ningún concepto de "esta cota mide hasta la orilla de
+este círculo" o "esta cota mide hasta esta línea".
+
+Arreglado con un sistema de "anclas" para las cotas, igual en espíritu a como ya funcionan las
+relaciones geométricas:
+- Al colocar una Cota, si un clic cae sobre el centro de un círculo, sobre su orilla (sin necesidad de
+  caer exactamente en uno de sus 64 puntos de malla — ahora se reconoce toda la circunferencia), o
+  sobre el interior de una línea (no sólo sus puntas), la cota queda "anclada" a ese elemento en vez de
+  sólo a una coordenada congelada.
+- Cada vez que algo pudo haberse movido, la cota recalcula en vivo el punto exacto: el centro anclado
+  sigue al centro actual del círculo; la orilla anclada sigue el punto exacto de la circunferencia
+  actual al mismo ángulo donde se ancló (sin importar si el círculo se movió, o se agrandó por
+  arrastre, por el panel de radio, o por otra cota); el punto anclado a una línea se recalcula como el
+  pie de la perpendicular sobre la línea en su posición actual.
+- Una cota de **radio** (centro + orilla del mismo círculo) ahora, al escribir un nuevo valor, cambia el
+  radio real del círculo — exactamente el mismo comportamiento que ya existía para una cota de diámetro
+  (orilla a orilla), extendido al caso centro-a-orilla que antes no se reconocía en absoluto.
+- Una cota **centro-de-círculo a línea** ahora, al escribir un nuevo valor, mueve el círculo
+  perpendicularmente a esa línea (la línea se queda fija) hasta lograr exactamente la distancia
+  escrita.
+- Las cotas sin ancla (la gran mayoría ya existentes — punto a punto, punto a nodo) siguen
+  funcionando exactamente igual que antes; esto es puramente aditivo.
+
+Verificado con dos pruebas automatizadas nuevas: una cota de radio que sigue midiendo el radio real
+después de mover el círculo, de cambiar su radio desde el panel, y de escribir un nuevo valor en la
+propia cota; y una cota centro-a-línea que sigue midiendo la distancia perpendicular real después de
+inclinar la línea, y que al escribir un nuevo valor mueve el círculo (no la línea) a la distancia
+pedida. Sin regresiones ni errores de consola en toda la batería de pruebas anteriores (relaciones
+geométricas, cotas ancladas clásicas, ángulo editable, soldado/cruce automático, círculo, etc.).
+
 ## v0.10.33 — Las relaciones ya sobreviven al "soldado" automático de líneas, y ángulo editable
 
 Después de probar v0.10.32, el cliente reportó que una relación dejaba de sostenerse después de seguir

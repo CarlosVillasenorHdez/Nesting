@@ -360,7 +360,7 @@ function renderEdTools() {
     ${E.tool === "rel" ? `<span class="lbl">${esc(t("e_rel"))}:</span><select id="edRelType">${relTypes.map(r => `<option value="${r}" ${E.relType === r ? "selected" : ""}>${esc(t("e_rel_" + r))}</option>`).join("")}</select>` : ""}
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
-  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
+  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
   $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
   if ($("edRelType")) $("edRelType").onchange = e => { E.relType = e.target.value; E.relPicks = []; hintEd(); render(); };
 }
@@ -373,7 +373,7 @@ function hintEd() {
 function edAvailable() { return state.mode === "design" && state.tab === "die" && ST.box; }
 function startEdit() {
   if (!edAvailable()) return;
-  E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; E.selDim = null; E.selRel = null; E.relPicks = [];
+  E.on = true; E.hist = []; E.fut = []; E.sel = null; E.seg = null; E.pend = null; E.pendAnchor = null; E.pendPx = null; E.selDim = null; E.selRel = null; E.relPicks = [];
   /* a snapshot of the box exactly as it stood before this editing session, so "Cancelar" can throw
      away every change made in it and return to this window untouched -- like closing a CAD sketch
      without saving. Captured before anything (including the "edited" flag) is touched. */
@@ -637,8 +637,42 @@ function applyOneConstraint(c) {
    converges") so a short chain of relations gets a chance to settle, without ever looping forever
    on a pair that can't be fully satisfied at once. */
 function solveConstraints() {
+  syncDimAnchors();   // keep "anchored" dimension endpoints (circle edge, perpendicular foot on a line) glued, every single time anything may have moved -- see syncDimAnchors() itself
   const list = ST.box.constraints || []; if (!list.length) return;
   for (let pass = 0; pass < 3; pass++) list.forEach(applyOneConstraint);
+}
+/* perpendicular foot of P onto the INFINITE line through A-B (not clamped to the segment: a dimension
+   anchored to a line should keep following that line's own direction even right at its tip). */
+function projectOntoSeg(P, A, B) {
+  const dx = B[0] - A[0], dy = B[1] - A[1], len2 = dx * dx + dy * dy; if (len2 < 1e-9) return A.slice();
+  const t = ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / len2;
+  return [rnd2(A[0] + t * dx), rnd2(A[1] + t * dy)];
+}
+/* A dimension endpoint placed near a circle's centre, its edge, or a line's interior (via
+   dimClickPoint, below) is tagged with an "anchor" describing WHAT it's really measuring from/to,
+   not just the raw coordinate it happened to land on at that moment -- the raw coordinate goes stale
+   the instant the circle moves/resizes or the line rotates. This recomputes every tagged endpoint's
+   live position from its anchor, every time solveConstraints() runs (i.e. after every edit that can
+   move geometry): a circleCenter endpoint tracks that circle's current centre; a circleEdge endpoint
+   tracks the point on that circle's CURRENT edge at the angle it was originally placed at (so it
+   stays glued to the boundary through a move AND a resize, however the resize happened: drag, the
+   radius panel, or another Cota's own typed value); a line endpoint tracks the perpendicular foot of
+   its OTHER endpoint projected onto that line's current position. Untagged dims (the vast majority --
+   plain point-to-point/point-to-node measurements, including ones loaded from an older save) are left
+   completely alone, exactly as before this existed. */
+function syncDimAnchors() {
+  const dims = ST.box.dims || [];
+  /* circle anchors FIRST, on every dim -- a "line" anchor on the other endpoint (below) projects
+     onto this endpoint's CURRENT position, so it must already be up to date by then. */
+  dims.forEach(m => ["a", "b"].forEach(k => {
+    const anchor = m[k + "Anchor"]; if (!anchor) return;
+    if (anchor.kind === "circleCenter") { const f = findCircle(anchor.ref); if (f) m[k] = [rnd2(f.cx), rnd2(f.cy)]; }
+    else if (anchor.kind === "circleEdge") { const f = findCircle(anchor.ref); if (f) m[k] = [rnd2(f.cx + f.r * Math.cos(anchor.angle)), rnd2(f.cy + f.r * Math.sin(anchor.angle))]; }
+  }));
+  dims.forEach(m => ["a", "b"].forEach(k => {
+    const anchor = m[k + "Anchor"]; if (!anchor || anchor.kind !== "line") return;
+    const f = findLine(anchor.ref); if (f) m[k] = projectOntoSeg(m[k === "a" ? "b" : "a"], f.A, f.B);
+  }));
 }
 function relGlyphPos(c) {
   if (c.type === "symmetric") { const A = findPoint(c.a); return A ? A.pt : null; }
@@ -683,6 +717,51 @@ function setDimDist(di, newDist) {
   const m = ST.box.dims && ST.box.dims[di]; if (!m) return;
   const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
   if (!isFinite(newDist) || newDist <= 0 || Math.abs(newDist - L) < 0.005) return;
+  /* RADIUS dimension: one end anchored to a circle's centre, the other to that SAME circle's edge --
+     the most direct "measure the radius, type a new value" CAD workflow. Resize the whole circle
+     around its own centre, same as the legacy same-circle-both-ends case below, just triggered by
+     the anchor tags instead of requiring both ends to sit on literal tessellation vertices (which a
+     centre, not being one of the 64 boundary points, never does). */
+  const centerAnchor = (m.aAnchor && m.aAnchor.kind === "circleCenter") ? m.aAnchor : (m.bAnchor && m.bAnchor.kind === "circleCenter") ? m.bAnchor : null;
+  const edgeAnchor = (m.aAnchor && m.aAnchor.kind === "circleEdge") ? m.aAnchor : (m.bAnchor && m.bAnchor.kind === "circleEdge") ? m.bAnchor : null;
+  if (centerAnchor && edgeAnchor && centerAnchor.ref.pathId === edgeAnchor.ref.pathId) {
+    const info = findCircle(centerAnchor.ref);
+    if (info) {
+      push();
+      const p = ST.box.paths[info.pi], oldPts = p.pts.map(q => q.slice());
+      p.pts = circlePts(info.cx, info.cy, Math.max(0.01, rnd2(newDist)), p.pts.length);
+      syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]]));
+      solveConstraints(); syncSoon(); render(); return;
+    }
+  }
+  /* POINT/CENTRE-TO-LINE dimension: one end anchored to a line (its perpendicular foot), the other a
+     free point (often a circle's centre). Move the free end -- and whatever real geometry it's
+     attached to -- perpendicular to the line by the needed delta; the line itself doesn't move, and
+     the foot re-projects onto it automatically next time syncDimAnchors() runs. */
+  const lineAnchor = (m.aAnchor && m.aAnchor.kind === "line") ? m.aAnchor : (m.bAnchor && m.bAnchor.kind === "line") ? m.bAnchor : null;
+  const freeIsA = m.bAnchor && m.bAnchor.kind === "line";
+  if (lineAnchor && !(m.aAnchor && m.aAnchor.kind === "line" && m.bAnchor && m.bAnchor.kind === "line")) {
+    const found = findLine(lineAnchor.ref);
+    if (found) {
+      const freeKey = freeIsA ? "a" : "b", freeAnchor = freeIsA ? m.aAnchor : m.bAnchor, freePt = m[freeKey];
+      const dx = found.B[0] - found.A[0], dy = found.B[1] - found.A[1], len = Math.hypot(dx, dy) || 1e-6;
+      const nx = -dy / len, ny = dx / len;
+      const signed = (freePt[0] - found.A[0]) * nx + (freePt[1] - found.A[1]) * ny, dir = signed >= 0 ? 1 : -1;
+      const delta = (newDist - Math.abs(signed)) * dir, ddx = nx * delta, ddy = ny * delta;
+      push();
+      if (freeAnchor && freeAnchor.kind === "circleCenter") {
+        const info = findCircle(freeAnchor.ref);
+        if (info) { const p = ST.box.paths[info.pi], oldPts = p.pts.map(q => q.slice());
+          p.pts = p.pts.map(q => [rnd2(q[0] + ddx), rnd2(q[1] + ddy)]); syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]])); }
+      } else {
+        const hits = dimNodesAt(freePt), oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
+        hits.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ddx), rnd2(q[1] + ddy)]; });
+        syncDimsTo(oldPts.map((o, i) => [o, ST.box.paths[hits[i].pi].pts[hits[i].ni]]));
+      }
+      m[freeKey] = [rnd2(freePt[0] + ddx), rnd2(freePt[1] + ddy)];
+      weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
+    }
+  }
   const aNodes = dimNodesAt(m.a), bNodes = dimNodesAt(m.b);
   const aCirc = aNodes.length ? closedShapeInfo(aNodes[0].pi) : null;
   if (aNodes.length && bNodes.length && aNodes[0].pi === bNodes[0].pi && aCirc) {
@@ -732,6 +811,45 @@ function snapEd(px, py, ortho, from, skip) {
   if (gx !== null) x = gx; if (gy !== null) y = gy;
   if (ortho && from) { if (Math.abs(x - from[0]) > Math.abs(y - from[1])) y = from[1]; else x = from[0]; }
   return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, false];
+}
+/* Like snapEd, but for the Cota tool specifically: it also recognises a click near a circle's
+   BOUNDARY (not just its centre or one of its 64 tessellation vertices) as a radius-style anchor,
+   and a click on a line's INTERIOR (not on one of its endpoints) as a perpendicular-foot anchor --
+   neither of those is a literal existing point, so plain snapEd has no way to express them. Returns
+   {p:[x,y], anchor} where anchor is null for an ordinary node/centre/free-space click (exactly what
+   snapEd already gave you) and otherwise one of the tags syncDimAnchors()/setDimDist() understand:
+   {kind:"circleCenter", ref}, {kind:"circleEdge", ref, angle} or {kind:"line", ref}. */
+function dimClickPoint(px, py, ortho, from) {
+  const [sxp, syp, snapped] = snapEd(px, py, ortho, from);
+  if (snapped) {
+    let anchor = null;
+    ST.box.paths.forEach((p, pi) => { if (!p.closed) return; const info = closedShapeInfo(pi); if (!info) return;
+      if (Math.hypot(info.cx - sxp, info.cy - syp) < 0.02) anchor = { kind: "circleCenter", ref: circleRef(info) }; });
+    return { p: [sxp, syp], anchor };
+  }
+  const k = sx(1) - sx(0);   // screen px per world mm, so a 10px tolerance can be compared to the circle's own screen-space ring
+  let best = null, bd = 10;
+  ST.box.paths.forEach((p, pi) => {
+    if (!p.closed) return; const info = closedShapeInfo(pi); if (!info) return;
+    const scx = sx(info.cx), scy = sy(info.cy), scr = info.r * k, d = Math.abs(Math.hypot(px - scx, py - scy) - scr);
+    if (d < bd) { bd = d; const ang = Math.atan2(wy(py) - info.cy, wx(px) - info.cx);
+      best = { p: [rnd2(info.cx + info.r * Math.cos(ang)), rnd2(info.cy + info.r * Math.sin(ang))], anchor: { kind: "circleEdge", ref: circleRef(info), angle: ang } }; }
+  });
+  if (best) return best;
+  bd = 8;
+  ST.box.paths.forEach((p, pi) => segsOf(p).forEach(([i, j]) => {
+    const A = p.pts[i], B = p.pts[j], [d, u] = dSeg(px, py, A, B);
+    if (u > 0.03 && u < 0.97 && d < bd) { bd = d;
+      /* the stored point is the perpendicular foot of the dimension's OTHER end ("from", the first
+         point already placed) projected onto this line -- not of the raw click -- so a centre-to-line
+         Cota reads the true perpendicular distance from the moment it's placed, rather than only
+         converging to it the next time something else triggers a sync pass. For the FIRST click of a
+         new dimension there's no "from" yet, so fall back to the click's own position. */
+      const foot = from ? projectOntoSeg(from, A, B) : [rnd2(A[0] + (B[0] - A[0]) * u), rnd2(A[1] + (B[1] - A[1]) * u)];
+      best = { p: foot, anchor: { kind: "line", ref: lineRef(pi, i, j, A, B) } }; }
+  }));
+  if (best) return best;
+  return { p: [sxp, syp], anchor: null };
 }
 function deleteSeg(pi, si) {
   const P = ST.box.paths, p = P[pi], n = p.pts.length;
@@ -962,12 +1080,24 @@ svg.addEventListener("pointerdown", e => {
        circle, or nudge a distance, by editing the number instead of dragging. */
     if (!E.pend && diHit !== null) { E.selDim = diHit; showDimPanel(diHit); render(); return; }
     E.selDim = null; $("edPanel").style.display = "none";
-    const p = snapEd(px, py, e.shiftKey, E.pend);
-    if (!E.pend) { E.pend = [p[0], p[1]]; }
+    const pick = dimClickPoint(px, py, e.shiftKey, E.pend);
+    if (!E.pend) { E.pend = pick.p; E.pendAnchor = pick.anchor; E.pendPx = [px, py]; }
     else {
-      const d = Math.hypot(p[0] - E.pend[0], p[1] - E.pend[1]);
-      if (d > 0.05) { push(); (ST.box.dims = ST.box.dims || []).push({ a: E.pend, b: [p[0], p[1]] }); syncSoon(); }
-      E.pend = null;   /* a dimension tool stays active, like Smart Dimension in a CAD program, so several can be placed in a row */
+      /* "did the user actually click a second, different spot" has to be judged from the raw
+         screen click, NOT from the final (possibly anchor-projected) world point: when the second
+         click is tagged with a "line" anchor, its stored point is the perpendicular FOOT OF THE
+         FIRST POINT onto that line -- if the first point already sits on that very line (e.g. both
+         clicks landed near the same existing line), that foot is the first point itself, a spurious
+         zero world-distance that would otherwise silently swallow an entirely legitimate dimension. */
+      const d = Math.hypot(px - E.pendPx[0], py - E.pendPx[1]);
+      if (d > 3) {
+        push();
+        const dim = { a: E.pend, b: pick.p };
+        if (E.pendAnchor) dim.aAnchor = E.pendAnchor;
+        if (pick.anchor) dim.bAnchor = pick.anchor;
+        (ST.box.dims = ST.box.dims || []).push(dim); syncSoon();
+      }
+      E.pend = null; E.pendAnchor = null; E.pendPx = null;   /* a dimension tool stays active, like Smart Dimension in a CAD program, so several can be placed in a row */
     }
     render(); return;
   }
@@ -1083,12 +1213,12 @@ document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
-  else if (e.key === "Escape") { E.pend = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
+  else if (e.key === "Escape") { E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.selDim !== null && E.selDim !== undefined) { push(); ST.box.dims.splice(E.selDim, 1); E.selDim = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.selRel !== null && E.selRel !== undefined) { push(); ST.box.constraints.splice(E.selRel, 1); E.selRel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel && E.sel.circle) { push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel) { push(); deleteNode(E.sel.pi, E.sel.ni); E.sel = null; showNodePanel(); syncSoon(); render(); }
-  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.selDim = null; E.selRel = null; E.relPicks = []; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
+  else { const k = { v: "move", l: "line", c: "circle", b: "rect", t: "trim", x: "del", r: "role", s: "split", d: "dim" }[e.key.toLowerCase()]; if (k && !e.ctrlKey) { E.tool = k; E.pend = null; E.pendAnchor = null; E.pendPx = null; E.selDim = null; E.selRel = null; E.relPicks = []; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); } }
 });
 function segInfo() {
   if (!E.seg) return null; const p = ST.box.paths[E.seg.pi]; if (!p || !p.pts[E.seg.si] || !p.pts[E.seg.sj]) return null;
