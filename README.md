@@ -663,6 +663,39 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.39 — Una cota de TAMAÑO de una figura ya no se desarma al editar su cota de DISTANCIA
+
+El cliente probó un caso más: un rectángulo (hendido) con dos cotas — una de su propio alto (30 mm,
+entre dos nodos del mismo rectángulo) y otra de distancia a la pared de corte (10 mm). Al editar la
+cota de distancia a 15 mm, la cota de alto del rectángulo también cambió sola, a 25 mm. Su observación:
+"si pongo una cota de tamaño para una figura, debe mantenerse aunque cambie la cota de distancia".
+
+Causa: el arreglo de v0.10.37 mueve el borde tocado por la cota de distancia (y cualquier nodo soldado
+a él), pero el rectángulo es una figura de 4 nodos cerrada — mover solo 2 de esos 4 nodos (el borde
+cercano) y dejar los otros 2 quietos no traslada el rectángulo, lo **estira** (cambia su alto). La cota
+de tamaño nunca actuaba como una restricción real; solo mostraba la medida en el momento de crearla.
+
+Arreglo: nueva función `rigidShapeHits()` — cuando el nodo/borde que una Cota o relación va a mover
+pertenece a un **rectángulo simple de 4 puntos o a un círculo de verdad** (detectado igual que antes,
+por redondez), ahora se mueven TODOS sus nodos por igual: la figura se traslada completa en vez de
+estirarse, así que cualquier cota que mida su propio tamaño (alto, ancho, radio) se mantiene intacta.
+Esto es deliberadamente angosto: el contorno PRINCIPAL de la caja también es una figura cerrada (todo
+suaje es un contorno continuo), pero casi nunca es un rectángulo de 4 puntos ni redondo — así que sigue
+comportándose exactamente igual que antes (mover solo la esquina tocada), evitando que una sola cota
+accidentalmente arrastre todo el suaje completo.
+
+Esta misma regla ahora la usan, de forma consistente, la rama línea-a-línea de `setDimDist`, el
+respaldo genérico de nodo literal, la cota libre-a-línea, **y** las relaciones Paralelo/Perpendicular
+(`rotateLineAround`) — así que girar un borde de un rectángulo pequeño por una relación también gira la
+figura completa, no solo esa arista.
+
+Prueba nueva `ui_dim_rigid_shape_test.py`: un rectángulo con su propia cota de alto (40 mm) y una cota
+de distancia a una pared; tras editar solo la cota de distancia, confirma que el alto del rectángulo
+sigue siendo 40 mm y que el rectángulo se desplazó completo (ambos bordes por el mismo delta). Se
+actualizaron las aserciones de `ui_dim_edge_interior_test.py` para reflejar el nuevo comportamiento
+(antes esperaba que solo el borde cercano se moviera; ahora, correctamente, se mueve la figura
+completa). Se re-corrió toda la suite existente sin fallos.
+
 ## v0.10.38 — "Fijar línea" (ancla) para Cotas y relaciones, y Perpendicular/Tangente/etc. ya existían
 
 El cliente probó v0.10.37 con un caso real: una cota entre una pared de corte (con quiebres/dobleces a

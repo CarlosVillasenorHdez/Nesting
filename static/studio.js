@@ -538,7 +538,7 @@ function moveLineBy(found, dx, dy) { moveLineByTracked(found, dx, dy); }
    to do (move it, move the other side instead, or give up and toast). */
 function linkedMovableHits(found) {
   const hits = [], seen = new Set();
-  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => {
+  [...rigidShapeHits(found.pi, found.i), ...rigidShapeHits(found.pi, found.j)].forEach(g => {
     const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key);
     if (isPinned(ST.box.paths[g.pi].pts[g.ni])) return;
     hits.push(g);
@@ -561,9 +561,16 @@ function moveLineByTracked(found, dx, dy) {
 function rotateLineAround(found, pivot, dAngle) {
   const r2 = v => Math.round(v * 100) / 100, cosA = Math.cos(dAngle), sinA = Math.sin(dAngle);
   const rot = q => { const dx = q[0] - pivot[0], dy = q[1] - pivot[1]; return [r2(pivot[0] + dx * cosA - dy * sinA), r2(pivot[1] + dx * sinA + dy * cosA)]; };
-  // same 📌 fijado (pinned) exclusion as moveLineByTracked -- a Paralelo/Perpendicular relation must
-  // not swing a node the user deliberately locked.
-  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => { if (isPinned(ST.box.paths[g.pi].pts[g.ni])) return; ST.box.paths[g.pi].pts[g.ni] = rot(ST.box.paths[g.pi].pts[g.ni]); });
+  // same rigid-whole-shape set as moveLineByTracked (see rigidShapeHits) -- rotating one edge of a
+  // closed rectangle/circle rotates the WHOLE part, not just that edge's two corners -- plus the
+  // same 📌 fijado (pinned) exclusion: a Paralelo/Perpendicular relation must not swing a node the
+  // user deliberately locked.
+  const seen = new Set();
+  [...rigidShapeHits(found.pi, found.i), ...rigidShapeHits(found.pi, found.j)].forEach(g => {
+    const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key);
+    if (isPinned(ST.box.paths[g.pi].pts[g.ni])) return;
+    ST.box.paths[g.pi].pts[g.ni] = rot(ST.box.paths[g.pi].pts[g.ni]);
+  });
 }
 function applyParallel(c) {
   const A = findLine(c.a), B = findLine(c.b); if (!A || !B) return;
@@ -739,25 +746,18 @@ function showRelPanel(ci) {
 function dimNodesAt(pt, tol) {
   const out = []; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (Math.hypot(q[0] - pt[0], q[1] - pt[1]) < (tol || 0.05)) out.push({ pi, ni }); })); return out;
 }
-/* Expands a set of touched {pi,ni} node hits so that, for any touched node belonging to a
-   standalone 2-point line (an open path with exactly two points -- the kind the Línea tool draws,
-   and the usual way a "distance between two lines" Cota is built), its OTHER endpoint is included
-   too. A 2-point line has no shape of its own beyond its position and angle, so a Cota that drags
-   one of its ends is, in effect, a constraint on the WHOLE line -- moving only the touched end would
-   silently bend a straight reference line into a kink. A corner of a bigger shape (a box corner, a
-   polyline vertex) is NOT expanded this way: there, moving just that one vertex to reshape an
-   adjacent edge is the existing, intended behaviour, and the other vertices already have their own
-   positions independently defined. */
+/* Expands a set of touched {pi,ni} node hits to the full rigidShapeHits() set for each one -- a
+   standalone 2-point line's other endpoint, or (new) EVERY vertex of a closed shape (a rectangle, a
+   circle) the touched node belongs to, so moving one of its corners/edges translates the WHOLE part
+   instead of reshaping it. That matters once the shape has its OWN size Cota (its height, its
+   width): without this, a distance-to-something-else Cota that only moved the touched edge would
+   silently shrink/grow that other dimension too -- exactly the client's report: "si pongo una cota de
+   tamaño para una figura, debe mantenerse aunque cambie la cota de distancia". A corner of a bigger
+   OPEN polyline (a box corner, a die outline's own vertex) is NOT expanded this way: there, moving
+   just that one vertex to reshape an adjacent edge remains the existing, intended behaviour. */
 function expandRigidLineHits(hits) {
   const out = [], seen = new Set();
-  hits.forEach(h => {
-    const key = h.pi + ":" + h.ni; if (seen.has(key)) return; seen.add(key); out.push(h);
-    const p = ST.box.paths[h.pi];
-    if (p && !p.closed && p.pts.length === 2) {
-      const other = h.ni === 0 ? 1 : 0, okey = h.pi + ":" + other;
-      if (!seen.has(okey)) { seen.add(okey); out.push({ pi: h.pi, ni: other }); }
-    }
-  });
+  hits.forEach(h => { rigidShapeHits(h.pi, h.ni).forEach(g => { const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key); out.push(g); }); });
   return out;
 }
 function setDimDist(di, newDist) {
@@ -1013,6 +1013,33 @@ function deleteNode(pi, ni) { const P = ST.box.paths, p = P[pi]; p.pts.splice(ni
 function setSegRole(pi, si, role) { const p = ST.box.paths[pi]; if (p.g === role) return; const j = (si + 1) % p.pts.length, a = p.pts[si].slice(), b = p.pts[j].slice(); deleteSeg(pi, si); ST.box.paths.push({ g: role, closed: false, pts: [a, b] }); }
 function splitSeg(pi, si, pt) { ST.box.paths[pi].pts.splice(si + 1, 0, pt); }
 function linked(pi, ni) { const q = ST.box.paths[pi].pts[ni], out = []; ST.box.paths.forEach((p, a) => p.pts.forEach((r, b) => { if (Math.hypot(r[0] - q[0], r[1] - q[1]) < 0.06) out.push({ pi: a, ni: b }); })); return out; }
+/* The full set of nodes that should move TOGETHER, rigidly, with the given one -- used by every
+   "drag this edge to a new distance/length" path (a Cota's line-to-line move, moveLineByTracked's
+   weld-following, and the plain node fallback's expandRigidLineHits) so a dimension FIXING a shape's
+   own size (its height, its width -- another Cota measured between two of ITS OWN nodes/edges) keeps
+   meaning what it says even after some OTHER Cota (say, its distance to a nearby wall) moves it:
+   - a plain 4-point closed RECTANGLE, or a genuine CIRCLE (closedShapeInfo, which checks roundness,
+     not just "closed") -- a small, self-contained "part" like a flap or crease cutout -- moves as a
+     whole: every one of its own vertices shifts by the same amount, so its own size never silently
+     changes just because something touched one of its edges. Deliberately NARROW: the box's own main
+     outline is ALSO a closed path (every folding carton is one continuous contour), often with dozens
+     of vertices for its flaps -- treating THAT as "one rigid part to drag whole" from a single Cota
+     touching any one of its corners would be a disaster, so only the two genuinely unambiguous,
+     simple-shape cases above qualify; closedShapeInfo's own roundness check is what keeps the main
+     outline out of the circle case, and the exact-4-points check keeps it out of the rectangle case.
+   - an OPEN path with exactly two points (a free-standing reference line) also moves as a whole --
+     see expandRigidLineHits's original v0.10.36 reasoning: a 2-point line has no shape beyond its own
+     position and angle, so moving only one end would bend it.
+   - anything else (the box's main outline, or any other open multi-segment polyline) is left alone
+     beyond the literal weld-linked point: there's no single well-defined "whole part" to drag along
+     with it, and dragging dozens of unrelated vertices together would be worse than the bug this is
+     fixing. */
+function rigidShapeHits(pi, ni) {
+  const p = ST.box.paths[pi];
+  if (p && p.closed && (p.pts.length === 4 || closedShapeInfo(pi))) return p.pts.map((_, j) => ({ pi, ni: j }));
+  if (p && !p.closed && p.pts.length === 2) return [{ pi, ni: 0 }, { pi, ni: 1 }];
+  return linked(pi, ni);
+}
 /* Fijar/desfijar ("pin") a node so it can't be dragged by accident -- useful above all for a circle's
    centre, kept as a fixed reference point to measure other things from. Pins are identified by their
    own coordinate (not a path/node index, which can shift as autoIntersect()/weldCollinear() insert or

@@ -1,11 +1,16 @@
-"""UI test (v0.10.37): a Cota placed between the INTERIOR of two different lines/edges -- neither end
-landing exactly on a literal corner vertex -- must move real geometry when edited, not just redraw its
-own arrow. Client's report (with screenshots): a Cota from a closed rectangle's (a flap/crease
-outline's) edge down to a separate cut line; after typing a new value, "lo que se movió fue la cota,
-no el rectángulo" -- nothing on the drawing actually moved.
+"""UI test (v0.10.37, assertions updated for v0.10.39): a Cota placed between the INTERIOR of two
+different lines/edges -- neither end landing exactly on a literal corner vertex -- must move real
+geometry when edited, not just redraw its own arrow. Client's report (with screenshots): a Cota from a
+closed rectangle's (a flap/crease outline's) edge down to a separate cut line; after typing a new
+value, "lo que se movió fue la cota, no el rectángulo" -- nothing on the drawing actually moved.
 Root cause: when BOTH ends of a Cota land on an edge's interior (a perpendicular-foot projection, not
 one of the path's own vertices), setDimDist()'s dimNodesAt() lookup finds no literal node at either
 end, so none of its branches had anything real to move.
+v0.10.39 update: a later client report showed that moving only the touched edge (stretching the
+rectangle) silently changed the rectangle's OWN size -- see rigidShapeHits() in studio.js and
+ui_dim_rigid_shape_test.py. A plain 4-point rectangle (or a genuine circle) now moves as a WHOLE when
+one of its edges is dragged this way, so this test's own assertions were updated to expect the far
+edge to move too (by the same amount), keeping the rectangle's height constant.
 Server: uvicorn app.main:app --port 8720"""
 import os, math
 from playwright.sync_api import sync_playwright
@@ -81,12 +86,14 @@ with sync_playwright() as p:
     for o, n in zip(line0, line1):
         assert math.hypot(o[0] - n[0], o[1] - n[1]) < 0.05, "the cut line (the fixed 'a' side) must stay put"
 
-    # the rectangle's NEAR edge (originally y=400) must have moved to y=430 (300+130), and the
-    # rectangle must still be a proper (non-kinked) rectangle -- its FAR edge (y=440) stays put
+    # the rectangle's NEAR edge (originally y=400) must have moved to y=430 (300+130), and -- since a
+    # plain 4-point rectangle now moves as a rigid whole (rigidShapeHits) -- its FAR edge (originally
+    # y=440) must have shifted by the exact same +30mm, to y=470, keeping the rectangle's own 40mm
+    # height intact rather than stretching it.
     near_after = [p for p in rect1 if abs(p[1] - 430) < 0.5]
-    far_after = [p for p in rect1 if abs(p[1] - 440) < 0.5]
+    far_after = [p for p in rect1 if abs(p[1] - 470) < 0.5]
     assert len(near_after) == 2, f"expected both near-edge corners to shift to y=430 (300+130), got {rect1}"
-    assert len(far_after) == 2, "the rectangle's far edge (y=440) must stay put -- only the near edge should have moved"
+    assert len(far_after) == 2, f"expected the far edge to shift by the SAME +30mm too (to y=470), keeping the rectangle's height intact, got {rect1}"
     new_dist = abs(300 - 430)
     assert abs(new_dist - new_val) < 0.5, f"the gap should now equal the typed value (130mm), got {new_dist}"
 
