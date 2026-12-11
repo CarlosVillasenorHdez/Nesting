@@ -536,9 +536,10 @@ function moveLineBy(found, dx, dy) { moveLineByTracked(found, dx, dy); }
    e_pinned). Exposed separately from moveLineByTracked so a caller can check WITHOUT mutating
    anything -- e.g. "is there actually anything free to move on this side?" -- before deciding what
    to do (move it, move the other side instead, or give up and toast). */
-function linkedMovableHits(found) {
+function linkedMovableHits(found, plain) {
   const hits = [], seen = new Set();
-  [...rigidShapeHits(found.pi, found.i), ...rigidShapeHits(found.pi, found.j)].forEach(g => {
+  const base = plain ? [...linked(found.pi, found.i), ...linked(found.pi, found.j)] : [...rigidShapeHits(found.pi, found.i), ...rigidShapeHits(found.pi, found.j)];
+  base.forEach(g => {
     const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key);
     if (isPinned(ST.box.paths[g.pi].pts[g.ni])) return;
     hits.push(g);
@@ -550,10 +551,16 @@ function linkedMovableHits(found) {
    dimensions anchored to those same nodes (via syncDimsTo) can update them too. Pinned nodes are
    skipped (see linkedMovableHits) so a Cota edit or a Paralelo/Perpendicular/Tangente relation can't
    silently drag something the user deliberately locked in place -- if every one of a line's own
-   touched nodes turns out to be pinned, this simply moves nothing and returns an empty list. */
-function moveLineByTracked(found, dx, dy) {
+   touched nodes turns out to be pinned, this simply moves nothing and returns an empty list.
+   Pass plain=true to move ONLY this line's own two endpoints (plus weld-linked ones), bypassing
+   rigidShapeHits's whole-shape expansion -- needed when the OTHER end of the same Cota is anchored to
+   a DIFFERENT edge of this SAME small rigid shape (e.g. measuring a rectangle's own width between its
+   left and right edges): rigid-whole-shape-translate there would leave the measured distance
+   unchanged while sliding the whole shape, the exact same self-reference bug fixed in the plain
+   node-to-node branch below. */
+function moveLineByTracked(found, dx, dy, plain) {
   const r2 = v => Math.round(v * 100) / 100;
-  const hits = linkedMovableHits(found);
+  const hits = linkedMovableHits(found, plain);
   const oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
   hits.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [r2(q[0] + dx), r2(q[1] + dy)]; });
   return hits.map((h, idx) => [oldPts[idx], ST.box.paths[h.pi].pts[h.ni]]);
@@ -815,20 +822,26 @@ function setDimDist(di, newDist) {
     const foundA = findLine(m.aAnchor.ref), foundB = findLine(m.bAnchor.ref);
     if (foundA && foundB && !(m.aAnchor.ref.pathId === m.bAnchor.ref.pathId && m.aAnchor.ref.i === m.bAnchor.ref.i && m.aAnchor.ref.j === m.bAnchor.ref.j)) {
       const ux2 = (m.b[0] - m.a[0]) / L, uy2 = (m.b[1] - m.a[1]) / L, delta2 = newDist - L;
+      /* Both ends on the SAME small rigid shape (e.g. a rectangle's own left edge vs. its right edge
+         -- measuring its own width) is a SIZE dimension on that one part, not a distance to something
+         else: moving "plain" (just the touched edge's own 2 corners) stretches it correctly, instead
+         of rigid-whole-shape-translating (which would leave the measured distance unchanged while
+         sliding the whole shape -- the same self-reference bug fixed below for plain node Cotas). */
+      const samePart = foundA.pi === foundB.pi;
       /* Normally "b" (the second-clicked side) moves and "a" stays put. But if the user pinned every
          node on "b"'s side precisely so it CAN'T be dragged, try "a" instead (the opposite direction)
          rather than silently updating only the Cota's own number while nothing real changes -- that's
          the exact bug this whole branch exists to fix, just re-introduced via pins. If BOTH sides are
          pinned solid, there's genuinely nothing this Cota can move: say so and leave everything alone. */
-      if (linkedMovableHits(foundB).length) {
+      if (linkedMovableHits(foundB, samePart).length) {
         push();
-        const moved = moveLineByTracked(foundB, rnd2(ux2 * delta2), rnd2(uy2 * delta2));
+        const moved = moveLineByTracked(foundB, rnd2(ux2 * delta2), rnd2(uy2 * delta2), samePart);
         m.b = [rnd2(m.b[0] + ux2 * delta2), rnd2(m.b[1] + uy2 * delta2)];   // own endpoint first, same reasoning as the generic fallback below
         syncDimsTo(moved);
         weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
-      } else if (linkedMovableHits(foundA).length) {
+      } else if (linkedMovableHits(foundA, samePart).length) {
         push();
-        const moved = moveLineByTracked(foundA, rnd2(-ux2 * delta2), rnd2(-uy2 * delta2));
+        const moved = moveLineByTracked(foundA, rnd2(-ux2 * delta2), rnd2(-uy2 * delta2), samePart);
         m.a = [rnd2(m.a[0] - ux2 * delta2), rnd2(m.a[1] - uy2 * delta2)];
         syncDimsTo(moved);
         weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
@@ -891,11 +904,30 @@ function setDimDist(di, newDist) {
     solveConstraints(); syncSoon(); render(); return;
   }
   /* otherwise: "a" anchors the measurement, "b" (and anything else sitting right on it -- including
-     the REST of a standalone 2-point line if "b" is one of its ends, see expandRigidLineHits) moves
-     to match the new distance, along the line the dimension already runs on. */
+     the REST of a standalone 2-point line, or every vertex of a small rigid shape, if "b" is one of
+     its own nodes, see expandRigidLineHits) moves to match the new distance, along the line the
+     dimension already runs on.
+     EXCEPT: when "a" is ALSO a literal corner of that SAME rigid shape -- i.e. this Cota measures
+     the shape's OWN size (its height/width, between two of its own corners), not its distance to
+     something else. Rigid-whole-shape-translate would be wrong there: moving every corner together
+     (including "a") by the same delta leaves the measured distance between them UNCHANGED (the edit
+     would silently do nothing to the size) while still sliding the whole shape sideways, disturbing
+     any OTHER dimension anchored to it -- exactly the client's follow-up report: "la cota de 15mm
+     [distancia a la pared] se vio afectada sin que la tocaras" after editing the rectangle's own
+     height. In that case, stretch the shape the old way instead: move "b"'s own corner plus its
+     *other* neighbour (the one that ISN'T adjacent to "a"), so only the near edge moves and the far
+     edge (through "a") stays put -- same as editing a rectangle's height in any CAD program. */
   const ux = (m.b[0] - m.a[0]) / L, uy = (m.b[1] - m.a[1]) / L, delta = newDist - L;
-  // pinned nodes are excluded, same contract as moveLineByTracked
-  const moveNodes = expandRigidLineHits(bNodes).filter(h => !isPinned(ST.box.paths[h.pi].pts[h.ni]));
+  const aSameRect = aNodes.length && bNodes.length && aNodes[0].pi === bNodes[0].pi && (() => { const pp = ST.box.paths[bNodes[0].pi]; return pp && pp.closed && pp.pts.length === 4; })();
+  let moveNodes;
+  if (aSameRect) {
+    const pi = bNodes[0].pi, n = 4, ib = bNodes[0].ni, ia = aNodes[0].ni;
+    const prev = (ib - 1 + n) % n, next = (ib + 1) % n;
+    moveNodes = prev === ia ? [{ pi, ni: ib }, { pi, ni: next }] : next === ia ? [{ pi, ni: ib }, { pi, ni: prev }] : [{ pi, ni: ib }];   // diagonal pair -- ambiguous, just move the touched corner
+  } else {
+    moveNodes = expandRigidLineHits(bNodes);
+  }
+  moveNodes = moveNodes.filter(h => !isPinned(ST.box.paths[h.pi].pts[h.ni]));   // pinned nodes are excluded, same contract as moveLineByTracked
   push();
   const oldB = moveNodes.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
   moveNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });

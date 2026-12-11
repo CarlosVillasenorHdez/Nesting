@@ -663,6 +663,42 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.40 — Editar la cota de TAMAÑO propio de una figura ya la redimensiona de verdad (antes no hacía nada)
+
+El cliente probó el caso contrario al de v0.10.39: un rectángulo con su propia cota de alto (35 mm,
+entre dos de sus propias esquinas) y una cota de distancia a la pared (15 mm). Al editar la cota de
+ALTO (35 → 30 mm), "hace cosas raras" — y, según su respuesta a la pregunta de seguimiento, la cota de
+15 mm (la de distancia a la pared) se vio afectada sin tocarla.
+
+Causa: el mismo `rigidShapeHits()` de v0.10.39 que corrigió el caso anterior (una cota de DISTANCIA
+movía solo un borde y desarmaba el ALTO) ahora se aplicaba también cuando los DOS extremos de la cota
+son esquinas del mismo rectángulo — es decir, cuando la cota mide el tamaño de la figura consigo misma,
+no su distancia a otra cosa. En ese caso, expandir el lado "b" a las 4 esquinas incluye también la
+esquina "a" (el ancla de la medición): las dos se mueven juntas, la distancia medida entre ellas nunca
+cambia (la cota de alto no hacía nada real) y aun así el rectángulo completo se desplazaba, afectando
+de rebote cualquier otra cota anclada a él — justo lo que el cliente vio con la cota de 15 mm.
+
+Arreglo: en el respaldo genérico de `setDimDist` (nodo literal a nodo literal) y en la rama
+línea-a-línea, se detecta ahora cuándo "a" y "b" son dos esquinas del MISMO rectángulo de 4 puntos. En
+ese caso ya no se usa `rigidShapeHits`/traslado rígido completo: se estira la figura de la forma
+correcta — se mueve solo la esquina "b" más su otra esquina vecina (la que NO comparte con "a"), dejando
+fija la esquina/arista "a" (el ancla). Así la cota de tamaño sí cambia el tamaño real, y cualquier otra
+cota que dependía de la esquina/arista que quedó fija (como la distancia a la pared, si el clic al crear
+la cota de alto puso esa esquina como "a") permanece intacta; si el lado que se mueve es precisamente el
+que comparte esquina con otra cota, esa otra cota cambiará, pero como una consecuencia física real y
+esperada de haber estirado la figura por ese lado — no como el error (la cota sin efecto real) que esto
+corrige. Se añadió el mismo "modo plano" (`moveLineByTracked`/`linkedMovableHits` con un nuevo parámetro
+`plain`) a la rama línea-a-línea, por si el cliente mide el ancho de un rectángulo clicando el interior
+de su borde izquierdo y derecho en vez de sus esquinas — el mismo caso, con anclas de tipo "línea" en vez
+de nodo literal.
+
+Prueba nueva `ui_dim_self_size_test.py`: un rectángulo (crease) con su propia cota de alto (40 mm, entre
+la esquina del lado de la pared y la esquina opuesta) y una cota de distancia a una pared/corte (100 mm);
+al editar SOLO la cota de alto a 30 mm, confirma que el alto ahora sí cambia (30 mm), que el borde
+cercano a la pared no se movió, y que la cota de distancia se mantiene en 100 mm. Se re-corrió toda la
+suite existente (`ui_dim_rigid_shape_test`, `ui_dim_pin_test`, `ui_dim_edge_interior_test`, etc.) sin
+fallos, confirmando que el arreglo de v0.10.39 (cota de DISTANCIA ya no desarma el TAMAÑO) sigue intacto.
+
 ## v0.10.39 — Una cota de TAMAÑO de una figura ya no se desarma al editar su cota de DISTANCIA
 
 El cliente probó un caso más: un rectángulo (hendido) con dos cotas — una de su propio alto (30 mm,
