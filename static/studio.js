@@ -531,15 +531,29 @@ function findPoint(ref, tol) {
   return best;
 }
 function moveLineBy(found, dx, dy) { moveLineByTracked(found, dx, dy); }
-/* Same move as moveLineBy (both endpoints of a line, plus anything welded to either one, by a fixed
-   offset) but returns the [oldPt, newPt] pairs it actually touched, so a caller that also has OTHER
-   dimensions anchored to those same nodes (via syncDimsTo) can update them too. */
-function moveLineByTracked(found, dx, dy) {
-  const r2 = v => Math.round(v * 100) / 100;
+/* The set of a line's own two endpoints plus anything welded to either one, MINUS any 📌 fijado
+   (pinned) node -- same contract as dragging a node by hand (which already refuses and shows
+   e_pinned). Exposed separately from moveLineByTracked so a caller can check WITHOUT mutating
+   anything -- e.g. "is there actually anything free to move on this side?" -- before deciding what
+   to do (move it, move the other side instead, or give up and toast). */
+function linkedMovableHits(found) {
   const hits = [], seen = new Set();
   [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => {
-    const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key); hits.push(g);
+    const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key);
+    if (isPinned(ST.box.paths[g.pi].pts[g.ni])) return;
+    hits.push(g);
   });
+  return hits;
+}
+/* Same move as moveLineBy (both endpoints of a line, plus anything welded to either one, by a fixed
+   offset) but returns the [oldPt, newPt] pairs it actually touched, so a caller that also has OTHER
+   dimensions anchored to those same nodes (via syncDimsTo) can update them too. Pinned nodes are
+   skipped (see linkedMovableHits) so a Cota edit or a Paralelo/Perpendicular/Tangente relation can't
+   silently drag something the user deliberately locked in place -- if every one of a line's own
+   touched nodes turns out to be pinned, this simply moves nothing and returns an empty list. */
+function moveLineByTracked(found, dx, dy) {
+  const r2 = v => Math.round(v * 100) / 100;
+  const hits = linkedMovableHits(found);
   const oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
   hits.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [r2(q[0] + dx), r2(q[1] + dy)]; });
   return hits.map((h, idx) => [oldPts[idx], ST.box.paths[h.pi].pts[h.ni]]);
@@ -547,7 +561,9 @@ function moveLineByTracked(found, dx, dy) {
 function rotateLineAround(found, pivot, dAngle) {
   const r2 = v => Math.round(v * 100) / 100, cosA = Math.cos(dAngle), sinA = Math.sin(dAngle);
   const rot = q => { const dx = q[0] - pivot[0], dy = q[1] - pivot[1]; return [r2(pivot[0] + dx * cosA - dy * sinA), r2(pivot[1] + dx * sinA + dy * cosA)]; };
-  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => { ST.box.paths[g.pi].pts[g.ni] = rot(ST.box.paths[g.pi].pts[g.ni]); });
+  // same 📌 fijado (pinned) exclusion as moveLineByTracked -- a Paralelo/Perpendicular relation must
+  // not swing a node the user deliberately locked.
+  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => { if (isPinned(ST.box.paths[g.pi].pts[g.ni])) return; ST.box.paths[g.pi].pts[g.ni] = rot(ST.box.paths[g.pi].pts[g.ni]); });
 }
 function applyParallel(c) {
   const A = findLine(c.a), B = findLine(c.b); if (!A || !B) return;
@@ -796,14 +812,29 @@ function setDimDist(di, newDist) {
      (moveLineByTracked -- which also drags along anything welded to its endpoints, e.g. the
      rectangle's adjacent sides) along the dimension's own current direction by the needed delta. */
   if (m.aAnchor && m.aAnchor.kind === "line" && m.bAnchor && m.bAnchor.kind === "line") {
-    const foundB = findLine(m.bAnchor.ref);
-    if (foundB && !(m.aAnchor.ref.pathId === m.bAnchor.ref.pathId && m.aAnchor.ref.i === m.bAnchor.ref.i && m.aAnchor.ref.j === m.bAnchor.ref.j)) {
+    const foundA = findLine(m.aAnchor.ref), foundB = findLine(m.bAnchor.ref);
+    if (foundA && foundB && !(m.aAnchor.ref.pathId === m.bAnchor.ref.pathId && m.aAnchor.ref.i === m.bAnchor.ref.i && m.aAnchor.ref.j === m.bAnchor.ref.j)) {
       const ux2 = (m.b[0] - m.a[0]) / L, uy2 = (m.b[1] - m.a[1]) / L, delta2 = newDist - L;
-      push();
-      const moved = moveLineByTracked(foundB, rnd2(ux2 * delta2), rnd2(uy2 * delta2));
-      m.b = [rnd2(m.b[0] + ux2 * delta2), rnd2(m.b[1] + uy2 * delta2)];   // own endpoint first, same reasoning as the generic fallback below
-      syncDimsTo(moved);
-      weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
+      /* Normally "b" (the second-clicked side) moves and "a" stays put. But if the user pinned every
+         node on "b"'s side precisely so it CAN'T be dragged, try "a" instead (the opposite direction)
+         rather than silently updating only the Cota's own number while nothing real changes -- that's
+         the exact bug this whole branch exists to fix, just re-introduced via pins. If BOTH sides are
+         pinned solid, there's genuinely nothing this Cota can move: say so and leave everything alone. */
+      if (linkedMovableHits(foundB).length) {
+        push();
+        const moved = moveLineByTracked(foundB, rnd2(ux2 * delta2), rnd2(uy2 * delta2));
+        m.b = [rnd2(m.b[0] + ux2 * delta2), rnd2(m.b[1] + uy2 * delta2)];   // own endpoint first, same reasoning as the generic fallback below
+        syncDimsTo(moved);
+        weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
+      } else if (linkedMovableHits(foundA).length) {
+        push();
+        const moved = moveLineByTracked(foundA, rnd2(-ux2 * delta2), rnd2(-uy2 * delta2));
+        m.a = [rnd2(m.a[0] - ux2 * delta2), rnd2(m.a[1] - uy2 * delta2)];
+        syncDimsTo(moved);
+        weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
+      } else {
+        toast(t("e_pinned"), true); return;
+      }
     }
   }
   /* POINT/CENTRE-TO-LINE dimension: one end anchored to a line (its perpendicular foot), the other a
@@ -826,7 +857,9 @@ function setDimDist(di, newDist) {
         if (info) { const p = ST.box.paths[info.pi], oldPts = p.pts.map(q => q.slice());
           p.pts = p.pts.map(q => [rnd2(q[0] + ddx), rnd2(q[1] + ddy)]); syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]])); }
       } else {
-        const hits = expandRigidLineHits(dimNodesAt(freePt)), oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
+        // pinned nodes are excluded, same contract as moveLineByTracked -- a Cota can't drag a 📌
+        // fijado point even when it's a plain free point rather than a whole line's endpoint.
+        const hits = expandRigidLineHits(dimNodesAt(freePt)).filter(h => !isPinned(ST.box.paths[h.pi].pts[h.ni])), oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
         hits.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ddx), rnd2(q[1] + ddy)]; });
         syncDimsTo(oldPts.map((o, i) => [o, ST.box.paths[hits[i].pi].pts[hits[i].ni]]));
       }
@@ -861,7 +894,8 @@ function setDimDist(di, newDist) {
      the REST of a standalone 2-point line if "b" is one of its ends, see expandRigidLineHits) moves
      to match the new distance, along the line the dimension already runs on. */
   const ux = (m.b[0] - m.a[0]) / L, uy = (m.b[1] - m.a[1]) / L, delta = newDist - L;
-  const moveNodes = expandRigidLineHits(bNodes);
+  // pinned nodes are excluded, same contract as moveLineByTracked
+  const moveNodes = expandRigidLineHits(bNodes).filter(h => !isPinned(ST.box.paths[h.pi].pts[h.ni]));
   push();
   const oldB = moveNodes.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
   moveNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
@@ -1394,11 +1428,26 @@ function showSegPanel(force) {
     · ${esc(t("e_ang"))} <input type="number" step="0.1" id="esA" value="${si.ang.toFixed(1)}" style="width:70px">°${(() => { const nb = segNeighbors(si), a = nb.prev ? _ang(si.A, si.B, nb.prev) : null, b = nb.next ? _ang(si.B, si.A, nb.next) : null; return (a !== null ? ` <span style="color:#b45309">∠A ${a.toFixed(1)}°</span>` : "") + (b !== null ? ` <span style="color:#b45309">∠B ${b.toFixed(1)}°</span>` : ""); })()}
     ${(() => { const rd = refDists(si); if (!rd) return ""; const nm = rd.horiz ? [t("e_below"), t("e_above")] : [t("e_left"), t("e_right")];
       return [["esDn", rd.neg, nm[0]], ["esDp", rd.pos, nm[1]]].filter(x => x[1]).map(([id, r, n]) => `<span>· ${esc(n)} <input type="number" step="0.1" min="0" id="${id}" value="${r.d.toFixed(2)}" style="width:76px"> mm</span>`).join(""); })()}
-    ${E.lastMove ? `<span style="color:#6d28d9;font-weight:600">Δ ${esc(E.lastMove)}</span>` : ""}`;
+    ${E.lastMove ? `<span style="color:#6d28d9;font-weight:600">Δ ${esc(E.lastMove)}</span>` : ""}
+    <button class="btn sm" id="esPin">${esc(t(isPinned(si.A) && isPinned(si.B) ? "e_unpin" : "e_pin"))}</button>`;
   p.style.flexWrap = "wrap"; p.style.maxWidth = "820px";
   const nodesOf = k => { const q = ST.box.paths[E.seg.pi], n = k === "A" ? E.seg.si : E.seg.sj; return linked(E.seg.pi, n); };
-  const moveNodes = (list, dx, dy) => { const seen = new Set(); list.forEach(g => { const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key); const q = ST.box.paths[g.pi].pts[g.ni]; const nq = [Math.round((q[0] + dx) * 100) / 100, Math.round((q[1] + dy) * 100) / 100]; syncDimsTo([[q, nq]]); ST.box.paths[g.pi].pts[g.ni] = nq; }); };
+  /* 📌 fijado (pinned) nodes are skipped here too -- the same rule a Cota edit, Paralelo/Perpendicular
+     relation and a direct node-drag all already follow -- so "Fijar" this line (below) genuinely
+     anchors it against every other editing path, not just the one you happened to pin it from. */
+  const moveNodes = (list, dx, dy) => { const seen = new Set(); list.forEach(g => { const key = g.pi + "_" + g.ni; if (seen.has(key)) return; seen.add(key); const q = ST.box.paths[g.pi].pts[g.ni]; if (isPinned(q)) return; const nq = [Math.round((q[0] + dx) * 100) / 100, Math.round((q[1] + dy) * 100) / 100]; syncDimsTo([[q, nq]]); ST.box.paths[g.pi].pts[g.ni] = nq; }); };
   $("esF").onchange = e => { SEGFIX = e.target.value; };
+  /* "Fijar línea" pins BOTH of this segment's own endpoints at once (📌, same mechanism as pinning a
+     node from the Nodos panel or a circle's centre) -- a one-click way to lock a reference line (a
+     cut wall, say) so no Cota edit or Paralelo/Perpendicular/Tangente relation can drag it later,
+     without having to go find and pin each of its endpoints individually. "Desfijar línea" only
+     appears once BOTH ends are already pinned, and un-pins both. */
+  $("esPin").onclick = () => {
+    const s1 = segInfo(); if (!s1) return;
+    const bothPinned = isPinned(s1.A) && isPinned(s1.B);
+    [s1.A, s1.B].forEach(pt => { if (isPinned(pt) === bothPinned) togglePin(pt); });
+    showSegPanel(true); render();
+  };
   $("esL").onchange = () => {
     const nl = parseFloat($("esL").value), s0 = segInfo(); if (!s0 || !isFinite(nl) || nl <= 0 || Math.abs(nl - s0.L) < 0.005) return;
     /* end A = left (or lower) end, end B = right (or upper) end, so "fixed" has a visible meaning */

@@ -663,6 +663,53 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.38 — "Fijar línea" (ancla) para Cotas y relaciones, y Perpendicular/Tangente/etc. ya existían
+
+El cliente probó v0.10.37 con un caso real: una cota entre una pared de corte (con quiebres/dobleces a
+los lados) y un rectángulo (hendido). Al editar la cota, esta vez se movió la PARED de corte en vez del
+rectángulo — "ahora empujo la línea en vez de mover el rectángulo" — y preguntó si hacía falta una regla
+de qué línea mover, o una herramienta para "anclar" líneas, notando además que solo veía la relación
+Paralelo, no Perpendicular ni nada parecido a un ancla.
+
+Dos cosas distintas aquí:
+
+1. **Cuál lado se mueve ya es, técnicamente, decisión del usuario — por orden de clic**, igual que en
+   v0.10.36/v0.10.37: el primer punto que marcas ("a") se queda fijo, el segundo ("b") es el que se
+   mueve al editar el valor. Si el cliente hizo clic primero en el rectángulo y después en la pared, la
+   pared es la que se mueve — no es un bug, pero sí una convención fácil de no notar, y en una pared de
+   corte con quiebres a los lados, moverla puede verse "raro" porque esos quiebres se re-acomodan.
+
+2. **Perpendicular, Tangente, Concéntrico, Igual y Simétrico ya existen** — hay un menú desplegable
+   junto a "Relación" (visible solo cuando esa herramienta está activa) para elegir el tipo; por defecto
+   se queda en "Paralelo" la próxima vez. Si no se ve, probablemente la barra de herramientas esté
+   recortada por el ancho de la ventana (en las capturas del cliente se ve "Hen…" cortado a la derecha) —
+   conviene maximizar la ventana o hacerla más angosta de zoom del navegador para que quepa completa.
+
+Lo que SÍ era un hueco real: la función de **"fijar" (📌) un nodo**, que ya existía para impedir que se
+arrastre con el mouse, **no se respetaba** en ninguna de las rutas automáticas — ni al editar una Cota,
+ni al aplicar una relación Paralelo/Perpendicular/Tangente. Es decir, fijar un nodo solo protegía contra
+arrastrarlo a mano; cualquier otra edición indirecta igual podía moverlo o rotarlo — justo la causa de
+fondo detrás de "cosas raras" como el desastre que salió al aplicar Paralelo sobre el segmento
+equivocado de la pared (capturas del cliente): esa relación rotó un tramo del contorno sin que nada se
+lo impidiera.
+
+Arreglo:
+- **Cotas y relaciones ahora respetan los nodos fijados.** `moveLineByTracked()` (usada por Cotas de
+  línea-a-línea y por la relación Tangente) y `rotateLineAround()` (usada por Paralelo/Perpendicular)
+  excluyen cualquier nodo marcado como fijado — igual que ya pasa al intentar arrastrarlo a mano. Si al
+  editar una Cota el lado "b" resulta estar completamente fijado, el código ahora prueba mover el lado
+  "a" en su lugar (en vez de solo actualizar el número de la cota sin mover nada real); si ambos lados
+  están fijados, no cambia nada y se avisa con el mismo mensaje que ya usa fijar un nodo.
+- **Botón nuevo "Fijar línea" / "Desfijar línea"** en el panel de edición de una línea (el que aparece
+  al seleccionar un tramo con la herramienta Nodos): fija o desfija los DOS extremos de ese tramo de un
+  solo clic, en vez de tener que ir a fijar cada nodo por separado. Esto es justo la "herramienta para
+  anclar líneas" que pedía el cliente — ahora se puede fijar la pared de corte (o cualquier línea de
+  referencia) para que ninguna Cota ni relación geométrica la pueda mover después.
+
+Prueba nueva `ui_dim_pin_test.py`: fija la pared de corte con "Fijar línea", confirma que una Cota
+línea-a-línea edita el RECTÁNGULO en su lugar (sin tocar la pared), y confirma que un intento de relación
+Paralelo tampoco mueve ni rota la pared fijada. Se re-corrió toda la suite existente sin fallos.
+
 ## v0.10.37 — Cota entre el interior de dos líneas (p. ej. una pared y una figura cerrada): ahora sí mueve la figura real
 
 Después de v0.10.36, el cliente probó el mismo tipo de arreglo con un **rectángulo** (el contorno de un
