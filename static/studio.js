@@ -530,9 +530,19 @@ function findPoint(ref, tol) {
   ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { const d = Math.hypot(q[0] - ref.p[0], q[1] - ref.p[1]); if (d < bd) { bd = d; best = { pi, ni, pt: q }; } }));
   return best;
 }
-function moveLineBy(found, dx, dy) {
+function moveLineBy(found, dx, dy) { moveLineByTracked(found, dx, dy); }
+/* Same move as moveLineBy (both endpoints of a line, plus anything welded to either one, by a fixed
+   offset) but returns the [oldPt, newPt] pairs it actually touched, so a caller that also has OTHER
+   dimensions anchored to those same nodes (via syncDimsTo) can update them too. */
+function moveLineByTracked(found, dx, dy) {
   const r2 = v => Math.round(v * 100) / 100;
-  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => { const q = ST.box.paths[g.pi].pts[g.ni]; ST.box.paths[g.pi].pts[g.ni] = [r2(q[0] + dx), r2(q[1] + dy)]; });
+  const hits = [], seen = new Set();
+  [...linked(found.pi, found.i), ...linked(found.pi, found.j)].forEach(g => {
+    const key = g.pi + ":" + g.ni; if (seen.has(key)) return; seen.add(key); hits.push(g);
+  });
+  const oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
+  hits.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [r2(q[0] + dx), r2(q[1] + dy)]; });
+  return hits.map((h, idx) => [oldPts[idx], ST.box.paths[h.pi].pts[h.ni]]);
 }
 function rotateLineAround(found, pivot, dAngle) {
   const r2 = v => Math.round(v * 100) / 100, cosA = Math.cos(dAngle), sinA = Math.sin(dAngle);
@@ -774,6 +784,26 @@ function setDimDist(di, newDist) {
         syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]]));
         solveConstraints(); syncSoon(); render(); return;
       }
+    }
+  }
+  /* LINE-TO-LINE dimension: BOTH ends anchored to a line's INTERIOR (a perpendicular-foot
+     projection, not a literal vertex on either side) -- e.g. the gap between a crease/flap edge and
+     a cut line, clicked somewhere along each edge rather than exactly on a corner. Without this,
+     neither end's dimNodesAt() lookup (below) finds any real geometry to move -- a point sitting in
+     the middle of an edge is never one of that path's own vertices -- so editing the value only
+     changed the Cota's own stored endpoint, never the actual line: "lo que se movió fue la cota, no
+     el rectángulo". Keep "a"'s line fixed as the reference and move the WHOLE "b" line rigidly
+     (moveLineByTracked -- which also drags along anything welded to its endpoints, e.g. the
+     rectangle's adjacent sides) along the dimension's own current direction by the needed delta. */
+  if (m.aAnchor && m.aAnchor.kind === "line" && m.bAnchor && m.bAnchor.kind === "line") {
+    const foundB = findLine(m.bAnchor.ref);
+    if (foundB && !(m.aAnchor.ref.pathId === m.bAnchor.ref.pathId && m.aAnchor.ref.i === m.bAnchor.ref.i && m.aAnchor.ref.j === m.bAnchor.ref.j)) {
+      const ux2 = (m.b[0] - m.a[0]) / L, uy2 = (m.b[1] - m.a[1]) / L, delta2 = newDist - L;
+      push();
+      const moved = moveLineByTracked(foundB, rnd2(ux2 * delta2), rnd2(uy2 * delta2));
+      m.b = [rnd2(m.b[0] + ux2 * delta2), rnd2(m.b[1] + uy2 * delta2)];   // own endpoint first, same reasoning as the generic fallback below
+      syncDimsTo(moved);
+      weldCollinear(); autoIntersect(); solveConstraints(); syncSoon(); render(); return;
     }
   }
   /* POINT/CENTRE-TO-LINE dimension: one end anchored to a line (its perpendicular foot), the other a

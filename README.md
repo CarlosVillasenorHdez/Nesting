@@ -663,6 +663,35 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.37 — Cota entre el interior de dos líneas (p. ej. una pared y una figura cerrada): ahora sí mueve la figura real
+
+Después de v0.10.36, el cliente probó el mismo tipo de arreglo con un **rectángulo** (el contorno de un
+hendido/solapa) en vez de una línea suelta: colocó una cota desde una pared de corte hasta el borde del
+rectángulo y, al escribir un valor nuevo, reportó: "lo que se movió fue la cota, no el rectángulo" — es
+decir, nada en el dibujo se movió, solo la flecha de la cota cambió de tamaño.
+
+Causa: v0.10.36 arregló el caso donde la cota toca el NODO de una línea suelta de 2 puntos. Pero aquí el
+clic cayó en el **interior** de cada borde (ni sobre un nodo literal del rectángulo ni de la pared),
+así que la cota quedó marcada con una referencia de tipo "línea" en AMBOS extremos (`aAnchor`/`bAnchor`
+de tipo `line`). El código ya tenía una rama para "un extremo con referencia de línea + el otro extremo
+libre" (de v0.10.34), pero explícitamente **no entraba en ningún lado** cuando los DOS extremos eran de
+tipo línea — y la rama genérica de respaldo busca nodos literales en esos puntos, que no existen (son
+proyecciones, no vértices), así que no había nada real que mover.
+
+Arreglo: nueva rama "LÍNEA A LÍNEA" en `setDimDist` — cuando los dos extremos de la cota son referencias
+de línea, el lado "a" (el primer clic) se queda fijo como referencia, y el lado "b" (el segundo clic) se
+mueve **completo** mediante una nueva función `moveLineByTracked()` (una versión de la función interna
+`moveLineBy()` — ya usada para la relación de tangencia — que además reporta qué nodos movió, para que
+cualquier otra cota pegada a esos mismos nodos se actualice). `moveLineBy`/`moveLineByTracked` no solo
+mueve los dos extremos de ese borde: también arrastra cualquier nodo soldado a ellos (por ejemplo, los
+lados contiguos del mismo rectángulo), así que el rectángulo se estira de forma correcta — el borde
+cercano se mueve a la nueva distancia y el borde opuesto se queda donde estaba, sin deformarse.
+
+Prueba nueva `ui_dim_edge_interior_test.py`: una pared de corte y un rectángulo (hendido) separados por
+una cota colocada en el interior de ambos bordes; al editar el valor, confirma que la pared (lado "a")
+no se mueve, que el borde cercano del rectángulo (lado "b") se desplaza exactamente a la nueva distancia,
+y que el borde opuesto del rectángulo se queda intacto. Se re-corrió toda la suite existente sin fallos.
+
 ## v0.10.36 — Al editar una cota entre líneas, se mueve la línea completa, no solo el nodo tocado
 
 El cliente reportó (con capturas) que una cota de distancia entre dos líneas paralelas, al editarla,
