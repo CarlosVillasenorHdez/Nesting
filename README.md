@@ -663,6 +663,44 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.36 — Al editar una cota entre líneas, se mueve la línea completa, no solo el nodo tocado
+
+El cliente reportó (con capturas) que una cota de distancia entre dos líneas paralelas, al editarla,
+solo movía el nodo que la cota tocaba directamente — el otro extremo de esa misma línea se quedaba
+atrás, torciendo lo que debía seguir siendo una línea recta. Preguntó además si existe (o debería
+existir) una jerarquía general: la cota manda sobre la posición de la geometría que referencia, salvo
+que una relación explícita (paralelo, perpendicular, concéntrico, etc.) diga otra cosa.
+
+Causa: `setDimDist` (en las dos ramas que mueven geometría al editar una cota) solo movía los nodos que
+coinciden exactamente con el extremo de la cota (`dimNodesAt`), sin enterarse de que ese nodo es uno de
+los DOS puntos de una línea independiente de 2 puntos (la que dibuja la herramienta "Línea"). Una línea
+de 2 puntos no tiene más forma que su posición y ángulo, así que mover solo uno de sus extremos la
+dobla — nunca es lo que se quiere.
+
+Arreglo: nueva función `expandRigidLineHits()` — cuando el nodo que la cota va a mover pertenece a una
+línea independiente de 2 puntos, se incluye también su OTRO extremo, para que la línea completa se
+traslade de forma rígida (ambos extremos por el mismo delta), en vez de solo el nodo tocado. Esto
+**no** aplica a la esquina de una figura más grande (un rectángulo, una polilínea): ahí mover solo esa
+esquina para reformar el tramo adyacente sigue siendo el comportamiento ya existente y deseado — la
+diferencia es si la línea es, por sí sola, una entidad de 2 puntos o solo una esquina de algo más
+grande.
+
+Sobre la jerarquía que preguntó el cliente: en un CAD paramétrico "de verdad" (SolidWorks, Fusion 360,
+OnShape) no hay en realidad una prioridad fija "cota primero, relación después" — todo (cotas +
+relaciones geométricas) se resuelve a la vez como un sistema de ecuaciones; si algo queda
+sobre-definido o en conflicto, el programa lo avisa. NestBox Lite no trae un solver de ese tamaño, pero
+sigue en la práctica la misma idea que describió el cliente: al editar una cota, la geometría que
+referencia se mueve PRIMERO según esa cota, y justo después se vuelven a aplicar las relaciones ya
+creadas (`solveConstraints()`, paralelo/perpendicular/concéntrico/igual/simétrico) para que sigan
+cumpliéndose — en ese sentido, la cota sí "manda" y las relaciones existentes se reacomodan alrededor
+de ella, no al revés.
+
+Prueba nueva `ui_dim_line_rigid_test.py`: dos líneas verticales independientes, una cota entre sus
+nodos superiores; al editar su valor, confirma que la segunda línea se desplaza completa y recta (los
+dos extremos se mueven exactamente el mismo delta en x, el extremo inferior no cambia de y). Se
+re-corrió toda la suite existente (radio, centro-a-línea, sobrepaso, relaciones, soldado de nodos,
+etc.) sin fallos.
+
 ## v0.10.35 — Arreglo real del "selector" de la Cota: radio, diámetro vs. cuerda, y centro-a-pared
 
 Apenas entregada v0.10.34, el cliente probó las dos cotas nuevas y reportó tres problemas concretos

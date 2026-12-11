@@ -713,6 +713,27 @@ function showRelPanel(ci) {
 function dimNodesAt(pt, tol) {
   const out = []; ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (Math.hypot(q[0] - pt[0], q[1] - pt[1]) < (tol || 0.05)) out.push({ pi, ni }); })); return out;
 }
+/* Expands a set of touched {pi,ni} node hits so that, for any touched node belonging to a
+   standalone 2-point line (an open path with exactly two points -- the kind the Línea tool draws,
+   and the usual way a "distance between two lines" Cota is built), its OTHER endpoint is included
+   too. A 2-point line has no shape of its own beyond its position and angle, so a Cota that drags
+   one of its ends is, in effect, a constraint on the WHOLE line -- moving only the touched end would
+   silently bend a straight reference line into a kink. A corner of a bigger shape (a box corner, a
+   polyline vertex) is NOT expanded this way: there, moving just that one vertex to reshape an
+   adjacent edge is the existing, intended behaviour, and the other vertices already have their own
+   positions independently defined. */
+function expandRigidLineHits(hits) {
+  const out = [], seen = new Set();
+  hits.forEach(h => {
+    const key = h.pi + ":" + h.ni; if (seen.has(key)) return; seen.add(key); out.push(h);
+    const p = ST.box.paths[h.pi];
+    if (p && !p.closed && p.pts.length === 2) {
+      const other = h.ni === 0 ? 1 : 0, okey = h.pi + ":" + other;
+      if (!seen.has(okey)) { seen.add(okey); out.push({ pi: h.pi, ni: other }); }
+    }
+  });
+  return out;
+}
 function setDimDist(di, newDist) {
   const m = ST.box.dims && ST.box.dims[di]; if (!m) return;
   const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]);
@@ -775,7 +796,7 @@ function setDimDist(di, newDist) {
         if (info) { const p = ST.box.paths[info.pi], oldPts = p.pts.map(q => q.slice());
           p.pts = p.pts.map(q => [rnd2(q[0] + ddx), rnd2(q[1] + ddy)]); syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]])); }
       } else {
-        const hits = dimNodesAt(freePt), oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
+        const hits = expandRigidLineHits(dimNodesAt(freePt)), oldPts = hits.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
         hits.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ddx), rnd2(q[1] + ddy)]; });
         syncDimsTo(oldPts.map((o, i) => [o, ST.box.paths[hits[i].pi].pts[hits[i].ni]]));
       }
@@ -806,15 +827,17 @@ function setDimDist(di, newDist) {
     syncDimsTo(oldPts.map((o, i) => [o, p.pts[i]]));
     solveConstraints(); syncSoon(); render(); return;
   }
-  /* otherwise: "a" anchors the measurement, "b" (and anything else sitting right on it) moves to
-     match the new distance, along the line the dimension already runs on. */
+  /* otherwise: "a" anchors the measurement, "b" (and anything else sitting right on it -- including
+     the REST of a standalone 2-point line if "b" is one of its ends, see expandRigidLineHits) moves
+     to match the new distance, along the line the dimension already runs on. */
   const ux = (m.b[0] - m.a[0]) / L, uy = (m.b[1] - m.a[1]) / L, delta = newDist - L;
+  const moveNodes = expandRigidLineHits(bNodes);
   push();
-  const oldB = bNodes.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
-  bNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
+  const oldB = moveNodes.map(h => ST.box.paths[h.pi].pts[h.ni].slice());
+  moveNodes.forEach(h => { const q = ST.box.paths[h.pi].pts[h.ni]; ST.box.paths[h.pi].pts[h.ni] = [rnd2(q[0] + ux * delta), rnd2(q[1] + uy * delta)]; });
   m.b = [rnd2(m.b[0] + ux * delta), rnd2(m.b[1] + uy * delta)];   // set this dim's own endpoint first, so the sync below (for any OTHER dim anchored to the same node) can't double-apply the shift to it
-  syncDimsTo(oldB.map((o, i) => [o, ST.box.paths[bNodes[i].pi].pts[bNodes[i].ni]]));
-  if (bNodes.length) { weldCollinear(); autoIntersect(); solveConstraints(); }
+  syncDimsTo(oldB.map((o, i) => [o, ST.box.paths[moveNodes[i].pi].pts[moveNodes[i].ni]]));
+  if (moveNodes.length) { weldCollinear(); autoIntersect(); solveConstraints(); }
   syncSoon(); render();
 }
 function showDimPanel(di) {
