@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sketch2 — prototipo del nuevo sketcher 2D</title>
+<style>
+  :root { --bg:#1e2228; --panel:#262b33; --line:#3a4150; --accent:#ff9f43; --blue:#4aa3ff; --ink:#eef1f5; --muted:#9aa5b5; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.4 -apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
+  #app { display:flex; height:100%; }
+  #toolbar { width:190px; flex:none; background:var(--panel); border-right:1px solid var(--line); padding:10px; overflow-y:auto; }
+  #toolbar h3 { margin:14px 0 6px; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  #toolbar h3:first-child { margin-top:0; }
+  button { width:100%; text-align:left; background:#2d333d; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:7px 9px; margin:3px 0; cursor:pointer; font-size:12.5px; }
+  button:hover:not(:disabled) { background:#363e4a; }
+  button.active { background:var(--accent); color:#1a1200; border-color:var(--accent); }
+  button:disabled { opacity:.35; cursor:default; }
+  #canvasWrap { flex:1; position:relative; }
+  svg { width:100%; height:100%; display:block; background:
+      linear-gradient(90deg, #272c34 1px, transparent 1px),
+      linear-gradient(#272c34 1px, transparent 1px), #20242b;
+      background-size: 40px 40px, 40px 40px; }
+  #status { position:absolute; left:10px; bottom:10px; background:rgba(20,22,27,.9); border:1px solid var(--line); border-radius:7px; padding:7px 12px; font-size:12px; }
+  #status b { font-weight:600; }
+  #hint { position:absolute; left:10px; top:10px; background:rgba(20,22,27,.85); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font-size:12px; color:var(--muted); max-width:420px; }
+  .pt { cursor:pointer; }
+  .pt.free { fill:var(--blue); }
+  .pt.fixed { fill:#e8ebef; }
+  .pt.sel { fill:var(--accent) !important; }
+  .ln { stroke:#c9d2df; stroke-width:2; cursor:pointer; }
+  .ln.sel { stroke:var(--accent); stroke-width:2.5; }
+  .circ { fill:none; stroke:#c9d2df; stroke-width:2; cursor:pointer; }
+  .circ.sel { stroke:var(--accent); stroke-width:2.5; }
+  .dim { stroke:#7c8794; stroke-width:1; }
+  .dimtxt { fill:#d8dee6; font-size:11px; cursor:pointer; user-select:none; }
+  .dimtxt:hover { fill:var(--accent); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <h3>Dibujar</h3>
+    <button data-tool="select">↖ Seleccionar (Esc)</button>
+    <button data-tool="line">╱ Línea</button>
+    <button data-tool="rect">▭ Rectángulo</button>
+    <button data-tool="circle">○ Círculo</button>
+    <button data-tool="dim">📏 Cota</button>
+
+    <h3>Relaciones (según selección)</h3>
+    <button id="relFixed">📌 Fijo</button>
+    <button id="relHoriz">— Horizontal</button>
+    <button id="relVert">| Vertical</button>
+    <button id="relParallel">∥ Paralelo</button>
+    <button id="relPerp">⟂ Perpendicular</button>
+    <button id="relEqual">= Igual</button>
+    <button id="relCoincident">• Coincidente</button>
+    <button id="relConcentric">◎ Concéntrico</button>
+    <button id="relTangent">⌒ Tangente</button>
+
+    <h3>Edición</h3>
+    <button id="delSel">🗑 Eliminar selección</button>
+    <button id="clearAll">⟲ Limpiar todo</button>
+
+    <h3>Demo</h3>
+    <button id="demoRect">Cargar: rectángulo cotado</button>
+    <button id="demoFillet">Cargar: esquina con tangencia</button>
+  </div>
+  <div id="canvasWrap">
+    <div id="hint">Selecciona dos líneas y pulsa una relación (p. ej. Perpendicular), o arrastra un punto libre (azul) — el resto del boceto se reacomoda solo. Así trabaja SolidWorks; antes cada caso se parchaba a mano.</div>
+    <svg id="view" viewBox="0 0 1000 700"></svg>
+    <div id="status"></div>
+  </div>
+</div>
+<script src="/sketch2static/solver.js"></script>
+<script>
+"use strict";
+// NOTE: can't destructure as `const { SketchSystem } = window.Sketch2` here -- classic <script>
+// tags share one global lexical scope, and solver.js already declared a top-level `class
+// SketchSystem`, so a second same-named `const` collides with it ("already declared").
+const SketchSystemCtor = window.Sketch2.SketchSystem;
+let sys = new SketchSystemCtor();
+// parallel bookkeeping the solver itself doesn't keep: our own line list (solver.js only hands
+// back {p1,p2} objects, it doesn't store them) and dimension display metadata.
+let lines = [];     // { p1, p2 }  (point indices)
+let dims = [];      // { type:'distance'|'radius', ci: constraintIndex, ...points/circle involved }
+
+const svg = document.getElementById("view");
+const VB = { x: -50, y: -50, w: 1000, h: 700 };
+svg.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
+const SCALE = 4; // 1mm -> 4 screen units, y flipped to feel like CAD (y-up)
+function w2s(x, y) { return [x * SCALE, -y * SCALE]; }
+function s2w(sx, sy) { return [sx / SCALE, -sy / SCALE]; }
+
+function clientToWorld(evt) {
+  const r = svg.getBoundingClientRect();
+  const sx = VB.x + (evt.clientX - r.left) / r.width * VB.w;
+  const sy = VB.y + (evt.clientY - r.top) / r.height * VB.h;
+  return s2w(sx, sy);
+}
+
+// ---------------- tool / selection state ----------------
+let tool = "select";
+let sel = { points: new Set(), lines: new Set(), circles: new Set() };
+let pending = null; // in-progress multi-click construction (line/rect/circle)
+let drag = null;     // { kind:'point', i, wasFixed }
+
+function setTool(t) {
+  tool = t; pending = null;
+  clearSel();
+  document.querySelectorAll("#toolbar [data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+}
+document.querySelectorAll("#toolbar [data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+window.addEventListener("keydown", e => { if (e.key === "Escape") setTool("select"); if (e.key === "Delete" || e.key === "Backspace") { if (document.activeElement === document.body) deleteSelection(); } });
+
+function clearSel() { sel.points.clear(); sel.lines.clear(); sel.circles.clear(); render(); }
+
+// ---------------- geometry helpers ----------------
+function pdist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+function P(i) { return [sys.points[i].x, sys.points[i].y]; }
+
+function snapPoint(worldPt, tolMm) {
+  // returns an existing point index within tolerance, else null (caller then creates a new point)
+  let best = -1, bestD = tolMm;
+  sys.points.forEach((p, i) => { const d = pdist([p.x, p.y], worldPt); if (d < bestD) { bestD = d; best = i; } });
+  return best;
+}
+
+function hitTest(worldPt, tolMm) {
+  // priority: point > circle edge > line
+  let best = snapPoint(worldPt, tolMm);
+  if (best >= 0) return { kind: "point", i: best };
+  for (let i = 0; i < sys.circles.length; i++) {
+    const c = sys.circles[i], d = Math.abs(pdist(P(c.c), worldPt) - c.r);
+    if (d < tolMm) return { kind: "circle", i };
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const a = P(lines[i].p1), b = P(lines[i].p2);
+    const d = segDist(worldPt, a, b);
+    if (d < tolMm) return { kind: "line", i };
+  }
+  return null;
+}
+function segDist(p, a, b) {
+  const vx = b[0] - a[0], vy = b[1] - a[1], len2 = vx * vx + vy * vy;
+  let t = len2 > 1e-9 ? ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return pdist(p, [a[0] + t * vx, a[1] + t * vy]);
+}
+
+// ---------------- building entities ----------------
+function ensurePoint(worldPt) {
+  const i = snapPoint(worldPt, 3);
+  if (i >= 0) return i;
+  return sys.addPoint(worldPt[0], worldPt[1], false);
+}
+function addLineBetween(i1, i2) { const l = sys.addLine(i1, i2); lines.push(l); return l; }
+
+function countEq(type) {
+  return { coincident: 2, horizontal: 1, vertical: 1, distance: 1, radius: 1, parallel: 1, perpendicular: 1,
+    angle: 1, equalLength: 1, concentric: 2, tangentLC: 1, tangentCC: 1, pointOnLine: 1, fixedPoint: 2 }[type] || 0;
+}
+
+function resolve(opts) { return sys.solve(opts); }
+
+// ---------------- pointer handling ----------------
+svg.addEventListener("pointerdown", e => {
+  const wp = clientToWorld(e);
+  if (tool === "select") {
+    const hit = hitTest(wp, 3);
+    if (!hit) { if (!e.shiftKey) clearSel(); return; }
+    if (!e.shiftKey) clearSel();
+    if (hit.kind === "point") {
+      sel.points.add(hit.i);
+      const p = sys.points[hit.i];
+      if (!p.fixed) { drag = { i: hit.i }; svg.setPointerCapture(e.pointerId); }
+    } else if (hit.kind === "line") sel.lines.add(hit.i);
+    else sel.circles.add(hit.i);
+    render();
+    return;
+  }
+  if (tool === "line") {
+    if (!pending) { pending = { kind: "line", a: ensurePoint(wp) }; }
+    else {
+      const b = ensurePoint(wp);
+      if (b !== pending.a) addLineBetween(pending.a, b);
+      pending = null; resolve(); render();
+    }
+    return;
+  }
+  if (tool === "rect") {
+    if (!pending) { pending = { kind: "rect", a: wp }; }
+    else {
+      makeRect(pending.a, wp); pending = null; resolve(); render();
+    }
+    return;
+  }
+  if (tool === "circle") {
+    if (!pending) { pending = { kind: "circle", center: ensurePoint(wp) }; }
+    else {
+      const c = P(pending.center), r = pdist(c, wp);
+      sys.addCircle(pending.center, Math.max(1, r), false);
+      pending = null; resolve(); render();
+    }
+    return;
+  }
+  if (tool === "dim") {
+    const hit = hitTest(wp, 3);
+    if (!hit) return;
+    if (hit.kind === "circle") { addRadiusDim(hit.i); return; }
+    if (hit.kind === "line") { addDistanceDim(lines[hit.i].p1, lines[hit.i].p2); return; }
+    if (hit.kind === "point") {
+      if (!pending || pending.kind !== "dimpt") { pending = { kind: "dimpt", a: hit.i }; sel.points.add(hit.i); render(); return; }
+      addDistanceDim(pending.a, hit.i); pending = null;
+    }
+    return;
+  }
+});
+svg.addEventListener("pointermove", e => {
+  if (drag) {
+    const wp = clientToWorld(e);
+    const p = sys.points[drag.i];
+    const wasFixed = p.fixed;
+    p.fixed = true; p.x = wp[0]; p.y = wp[1];
+    resolve({ maxIter: 30 });
+    p.fixed = wasFixed; // release back to free (value stays where it was dragged + solved)
+    render();
+    return;
+  }
+  if (pending && (pending.kind === "rect")) { renderPreviewRect(pending.a, clientToWorld(e)); }
+  else if (pending && pending.kind === "circle") { renderPreviewCircle(P(pending.center), clientToWorld(e)); }
+});
+window.addEventListener("pointerup", () => { if (drag) { resolve(); drag = null; render(); } });
+
+function makeRect(a, b) {
+  const p0 = sys.addPoint(a[0], a[1], false);
+  const p1 = sys.addPoint(b[0], a[1], false);
+  const p2 = sys.addPoint(b[0], b[1], false);
+  const p3 = sys.addPoint(a[0], b[1], false);
+  const l01 = addLineBetween(p0, p1), l12 = addLineBetween(p1, p2), l23 = addLineBetween(p2, p3), l30 = addLineBetween(p3, p0);
+  // "smart rectangle": auto-apply the relations that make it behave as a rectangle under drag,
+  // same discipline SolidWorks' corner-rectangle tool uses -- no bespoke rigid-shape code needed.
+  sys.constrain({ type: "horizontal", line: l01 });
+  sys.constrain({ type: "perpendicular", line: l01, line2: l12 });
+  sys.constrain({ type: "perpendicular", line: l12, line2: l23 });
+  sys.constrain({ type: "perpendicular", line: l23, line2: l30 });
+}
+
+function addDistanceDim(p1, p2) {
+  const val = Math.round(pdist(P(p1), P(p2)) * 100) / 100;
+  const input = prompt("Valor de la cota (mm):", val);
+  if (input === null) return;
+  const v = parseFloat(input); if (!isFinite(v) || v <= 0) return;
+  const ci = sys.constrain({ type: "distance", p1, p2, value: v });
+  dims.push({ type: "distance", ci, p1, p2 });
+  resolve(); render();
+}
+function addRadiusDim(circleIdx) {
+  const c = sys.circles[circleIdx];
+  const input = prompt("Radio (mm):", Math.round(c.r * 100) / 100);
+  if (input === null) return;
+  const v = parseFloat(input); if (!isFinite(v) || v <= 0) return;
+  c.rFixed = false; // make it a free, dimensioned radius rather than a bare drawn value
+  const ci = sys.constrain({ type: "radius", circle: circleIdx, value: v });
+  dims.push({ type: "radius", ci, circle: circleIdx });
+  resolve(); render();
+}
+function editDim(d) {
+  const c = sys.constraints[d.ci];
+  const input = prompt("Nuevo valor (mm):", c.value);
+  if (input === null) return;
+  const v = parseFloat(input); if (!isFinite(v) || v <= 0) return;
+  c.value = v; resolve(); render();
+}
+
+// ---------------- relations toolbar ----------------
+function selCounts() { return { p: sel.points.size, l: sel.lines.size, c: sel.circles.size }; }
+function selLines() { return [...sel.lines].map(i => lines[i]); }
+function selPoints() { return [...sel.points]; }
+function selCircles() { return [...sel.circles]; }
+
+const relDefs = [
+  ["relFixed", s => s.p >= 1 && s.l === 0 && s.c === 0, () => { selPoints().forEach(i => sys.points[i].fixed = true); resolve(); render(); }],
+  ["relHoriz", s => s.l === 1, () => { sys.constrain({ type: "horizontal", line: selLines()[0] }); afterRel(); }],
+  ["relVert", s => s.l === 1, () => { sys.constrain({ type: "vertical", line: selLines()[0] }); afterRel(); }],
+  ["relParallel", s => s.l === 2, () => { const [a, b] = selLines(); sys.constrain({ type: "parallel", line: a, line2: b }); afterRel(); }],
+  ["relPerp", s => s.l === 2, () => { const [a, b] = selLines(); sys.constrain({ type: "perpendicular", line: a, line2: b }); afterRel(); }],
+  ["relEqual", s => s.l === 2 || s.c === 2, () => {
+    if (sel.lines.size === 2) { const [a, b] = selLines(); sys.constrain({ type: "equalLength", line: a, line2: b }); }
+    else { const [a, b] = selCircles(); sys.constrain({ type: "radius", circle: b, value: sys.circles[a].r }); sys.circles[b].rFixed = false; }
+    afterRel();
+  }],
+  ["relCoincident", s => s.p === 2, () => { const [a, b] = selPoints(); sys.constrain({ type: "coincident", p1: a, p2: b }); afterRel(); }],
+  ["relConcentric", s => s.c === 2, () => { const [a, b] = selCircles(); sys.constrain({ type: "concentric", c1: sys.circles[a].c, c2: sys.circles[b].c }); afterRel(); }],
+  ["relTangent", s => (s.l === 1 && s.c === 1) || s.c === 2, () => {
+    if (sel.circles.size === 2) { const [a, b] = selCircles(); sys.constrain({ type: "tangentCC", circle1: a, circle2: b }); }
+    else { const l = selLines()[0], ci = selCircles()[0]; sys.constrain({ type: "tangentLC", line: l, center: sys.circles[ci].c, circle: ci }); }
+    afterRel();
+  }],
+];
+function afterRel() { resolve(); render(); }
+relDefs.forEach(([id]) => document.getElementById(id).onclick = () => { const d = relDefs.find(r => r[0] === id); if (d[1](selCounts())) d[2](); });
+
+function updateRelButtons() {
+  const s = selCounts();
+  relDefs.forEach(([id, pred]) => document.getElementById(id).disabled = !pred(s));
+}
+
+document.getElementById("delSel").onclick = deleteSelection;
+document.getElementById("clearAll").onclick = () => { sys = new SketchSystemCtor(); lines = []; dims = []; clearSel(); render(); };
+
+function deleteSelection() {
+  // MVP: only support deleting whole lines/circles cleanly; points are left for a later pass
+  // (dangling-reference cleanup is exactly the kind of bookkeeping the OLD engine got wrong --
+  // worth doing carefully later, not rushed here).
+  lines = lines.filter((_, i) => !sel.lines.has(i));
+  sys.circles = sys.circles.filter((_, i) => !sel.circles.has(i));
+  clearSel();
+}
+
+// ---------------- demo loaders (quick ways to see the two proof scenarios interactively) ----------------
+document.getElementById("demoRect").onclick = () => {
+  sys = new SketchSystemCtor(); lines = []; dims = [];
+  const p0 = sys.addPoint(0, 0, true);
+  const p1 = sys.addPoint(50, 1, false), p2 = sys.addPoint(51, 20, false), p3 = sys.addPoint(-1, 19, false);
+  const l01 = addLineBetween(p0, p1), l12 = addLineBetween(p1, p2), l23 = addLineBetween(p2, p3), l30 = addLineBetween(p3, p0);
+  sys.constrain({ type: "horizontal", line: l01 });
+  sys.constrain({ type: "perpendicular", line: l01, line2: l12 });
+  sys.constrain({ type: "perpendicular", line: l12, line2: l23 });
+  sys.constrain({ type: "perpendicular", line: l23, line2: l30 });
+  const wc = sys.constrain({ type: "distance", p1: p0, p2: p1, value: 50 });
+  const hc = sys.constrain({ type: "distance", p1: p1, p2: p2, value: 20 });
+  dims.push({ type: "distance", ci: wc, p1: p0, p2: p1 }, { type: "distance", ci: hc, p1: p1, p2: p2 });
+  resolve(); clearSel();
+};
+document.getElementById("demoFillet").onclick = () => {
+  sys = new SketchSystemCtor(); lines = []; dims = [];
+  const w0 = sys.addPoint(0, 0, true), w1 = sys.addPoint(100, 0, true);
+  const w2 = sys.addPoint(0, 0, true), w3 = sys.addPoint(0, 80, true);
+  const wallA = addLineBetween(w0, w1), wallB = addLineBetween(w2, w3);
+  const center = sys.addPoint(30, 25, false);
+  const ci = sys.addCircle(center, 10, true);
+  sys.constrain({ type: "tangentLC", line: wallA, center, circle: ci });
+  sys.constrain({ type: "tangentLC", line: wallB, center, circle: ci });
+  resolve(); clearSel();
+};
+
+// ---------------- rendering ----------------
+function svgEl(tag, attrs) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+function renderPreviewRect(a, b) { render(); const [sa, sb] = [w2s(a[0], a[1]), w2s(b[0], b[1])]; svg.appendChild(svgEl("rect", { x: Math.min(sa[0], sb[0]), y: Math.min(sa[1], sb[1]), width: Math.abs(sa[0] - sb[0]), height: Math.abs(sa[1] - sb[1]), fill: "none", stroke: "#ff9f43", "stroke-dasharray": "4 3" })); }
+function renderPreviewCircle(c, edge) { render(); const sc = w2s(c[0], c[1]); svg.appendChild(svgEl("circle", { cx: sc[0], cy: sc[1], r: pdist(c, edge) * SCALE, fill: "none", stroke: "#ff9f43", "stroke-dasharray": "4 3" })); }
+
+function render() {
+  svg.innerHTML = "";
+  // dimensions first (behind geometry)
+  dims.forEach((d, idx) => {
+    if (d.type === "distance") {
+      const a = P(d.p1), b = P(d.p2), sa = w2s(a[0], a[1]), sb = w2s(b[0], b[1]);
+      const mx = (sa[0] + sb[0]) / 2, my = (sa[1] + sb[1]) / 2;
+      svg.appendChild(svgEl("line", Object.assign({ class: "dim" }, { x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] })));
+      const t = svgEl("text", { class: "dimtxt", x: mx + 6, y: my - 6 });
+      t.textContent = (Math.round(pdist(a, b) * 100) / 100) + " mm";
+      t.onclick = () => editDim(d);
+      svg.appendChild(t);
+    } else if (d.type === "radius") {
+      const c = sys.circles[d.circle], ctr = P(c.c), sc = w2s(ctr[0], ctr[1]);
+      const t = svgEl("text", { class: "dimtxt", x: sc[0] + 6, y: sc[1] - c.r * SCALE - 6 });
+      t.textContent = "R" + (Math.round(c.r * 100) / 100);
+      t.onclick = () => editDim(d);
+      svg.appendChild(t);
+    }
+  });
+  lines.forEach((l, i) => {
+    const a = P(l.p1), b = P(l.p2), sa = w2s(a[0], a[1]), sb = w2s(b[0], b[1]);
+    svg.appendChild(svgEl("line", { class: "ln" + (sel.lines.has(i) ? " sel" : ""), x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] }));
+  });
+  sys.circles.forEach((c, i) => {
+    const ctr = P(c.c), sc = w2s(ctr[0], ctr[1]);
+    svg.appendChild(svgEl("circle", { class: "circ" + (sel.circles.has(i) ? " sel" : ""), cx: sc[0], cy: sc[1], r: c.r * SCALE }));
+  });
+  sys.points.forEach((p, i) => {
+    const s = w2s(p.x, p.y);
+    const cls = "pt " + (sel.points.has(i) ? "sel" : p.fixed ? "fixed" : "free");
+    svg.appendChild(svgEl("circle", { class: cls, cx: s[0], cy: s[1], r: 4.5 }));
+  });
+  updateRelButtons();
+  updateStatus();
+}
+
+function updateStatus() {
+  const layout = sys._layout();
+  const free = layout.x0.length;
+  const used = sys.constraints.reduce((a, c) => a + countEq(c.type), 0);
+  const dof = free - used;
+  const el = document.getElementById("status");
+  let label, color;
+  if (sys.points.length === 0) { label = "Boceto vacío"; color = "var(--muted)"; }
+  else if (dof > 0) { label = `Sin definir — quedan ${dof} grado(s) de libertad`; color = "var(--blue)"; }
+  else if (dof === 0) { label = "Totalmente definido"; color = "#6fd17a"; }
+  else { label = `Posiblemente sobre-definido (revisar relaciones redundantes/conflicto)`; color = "#ff6b6b"; }
+  el.innerHTML = `<b style="color:${color}">●</b> ${label} &nbsp;·&nbsp; puntos: ${sys.points.length} · líneas: ${lines.length} · círculos: ${sys.circles.length} · relaciones: ${sys.constraints.length}`;
+}
+
+render();
+</script>
+</body>
+</html>

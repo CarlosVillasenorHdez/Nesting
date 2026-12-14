@@ -1413,7 +1413,19 @@ def index():
     return FileResponse(os.path.join(STATIC, "index.html"))
 
 
+_SKETCH2 = os.path.join(os.path.dirname(STATIC), "sketch2")
+
+
+@app.get("/sketch2")
+def sketch2_index():
+    # Prototype of the new, constraint-based 2D sketcher (replacing static/studio.js). Not
+    # linked from the main app yet -- reachable only by typing /sketch2, so it doesn't disturb
+    # the current production editor while it's being built and tried out.
+    return FileResponse(os.path.join(_SKETCH2, "prototype.html"))
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+app.mount("/sketch2static", StaticFiles(directory=_SKETCH2), name="sketch2static")
 
 if NESTBOX_LITE:
     # engineering's "lite" build: nesting (upload/edit/bleed/dims/multi-box pack) and PDF/DXF export only.
