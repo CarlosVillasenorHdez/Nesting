@@ -663,6 +663,43 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.42 — Nueva herramienta "Redondear esquina" (fillet); el botón "📏 Cota" ya mide la línea completa, no solo el tramo clicado
+
+El cliente probó el botón "📏 Cota" de v0.10.41 y reportó que "no [funcionó] correctamente lo de
+seleccionar una línea y que automáticamente aparezca la cota de esa línea completa, solo aparece una
+línea de cota a un punto en el aire". Causa: lo que se ve como UNA línea recta en pantalla a veces son
+varias líneas pequeñas por debajo — un cruce con otra línea (`autoIntersect()`) parte una línea recta en
+el punto de cruce para poder recortarla ahí después, sin que se note ningún quiebre visual, y ese corte
+NO se vuelve a fusionar automáticamente (a diferencia de un punto duplicado por accidente, que sí se
+fusiona con `weldCollinear()`). El botón media solo el tramo físico bajo el clic, deteniéndose en ese
+punto de cruce invisible — exactamente "una cota a un punto en el aire". Arreglo: nueva función
+`visualLineExtent()` — el botón ahora camina desde el tramo clicado por sus vecinos colineales en ambas
+direcciones hasta encontrar el verdadero final visual de la línea, antes de colocar la cota.
+
+También probó hacer redondeos de esquina a mano (dibujar un círculo cerca de la esquina, intentar
+dejarlo tangente a ojo, y usar Recortar para cortar la esquina) y le salió "No se encontró un cruce en
+esa línea para recortar" — y por separado reportó que "hacer que el círculo sea tangente a las líneas
+fue muy difícil, ya que no hay relación que las pueda enlazar". Ambos apuntan al mismo problema: ese
+workflow manual es frágil (si el círculo se queda aunque sea una fracción de milímetro corto de tocar
+la línea, Recortar no encuentra cruce — eso no era un bug, era el workaround fallando por imprecisión).
+En vez de arreglar el workaround, se agregó una herramienta dedicada **"Redondear esquina"**: clic en
+una esquina (donde se juntan dos bordes rectos), escribe el radio, Enter — y calcula e inserta el arco
+tangente exacto ella sola (la construcción CAD estándar: punto de tangencia a `R / tan(ángulo/2)` de la
+esquina sobre cada borde, centro del arco sobre la bisectriz a `R / sin(ángulo/2)`), sin círculo manual,
+sin tangencia a ojo, sin recorte aparte. Si el radio no cabe en esa esquina (los bordes son más cortos
+que lo que el radio necesita), avisa y no cambia nada.
+
+(Nota: la relación Tangente círculo-línea SÍ existe ya — pero mueve la LÍNEA hacia el círculo, no el
+círculo hacia la línea, lo cual probablemente era parte de la dificultad si el cliente no quería mover
+sus paredes. Para redondear esquinas ya no hace falta de todos modos, gracias a la herramienta nueva.)
+
+Pruebas nuevas: `ui_dim_visual_line_test.py` (línea de 150mm cruzada por otras dos, partida en 3 tramos
+por `autoIntersect`; clic en el tramo de en medio + botón "Cota" debe medir los 150mm completos, no los
+~40mm del tramo clicado) y `ui_fillet_test.py` (redondea una esquina de 90° a 10mm, confirma los puntos
+de tangencia, que la esquina original desaparece, que los puntos del arco quedan a exactamente 10mm del
+centro, y que un radio demasiado grande para la esquina se rechaza sin tocar la figura). Se re-corrió
+toda la suite existente, incluida la Lite, sin fallos.
+
 ## v0.10.41 — El rectángulo ya no se puede deformar arrastrando un nodo; cota de una línea en un clic; cotas desplazables (como SolidWorks)
 
 El cliente probó tres cosas más, con un ejemplo donde un rectángulo terminó deformado hasta parecer un
