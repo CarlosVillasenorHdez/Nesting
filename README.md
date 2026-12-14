@@ -663,6 +663,43 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.41 — El rectángulo ya no se puede deformar arrastrando un nodo; cota de una línea en un clic; cotas desplazables (como SolidWorks)
+
+El cliente probó tres cosas más, con un ejemplo donde un rectángulo terminó deformado hasta parecer un
+triángulo:
+
+1. "me permitió mover los nodos hasta hacer algo totalmente distinto a un rectángulo ... si así lo
+   escogí, ¿por qué puedo modificarlo hasta hacer algo que no es un rectángulo?" — tenía razón: una
+   cota de tamaño, una cota de distancia o una relación Paralelo/Perpendicular ya trataban un
+   rectángulo de 4 puntos como una sola pieza rígida (v0.10.39/40), pero arrastrar un nodo suyo a mano
+   en la herramienta Nodos seguía moviendo solo ESE punto, libre de deformarlo en cualquier
+   cuadrilátero. Arreglo: nueva función `rectCornerResize()` — arrastrar una esquina de un rectángulo
+   ahora mueve también las dos esquinas vecinas (deslizándolas sobre sus propios bordes actuales, así
+   que un rectángulo ya girado por una relación se redimensiona sobre SUS propios ejes, no los del
+   mundo) y deja fija la esquina diagonalmente opuesta — el rectángulo nunca deja de ser un rectángulo.
+   Mantener Alt mientras se arrastra sigue permitiendo deformarlo a mano, para quien de verdad quiera
+   eso.
+2. "cuando pongo una cota en la línea, debo seleccionar cada nodo de la línea para poder ponerla, lo
+   cual es tardado, si selecciono la línea automáticamente me debería poder dejar poner la cota de esa
+   línea" — nuevo botón **"📏 Cota"** en el panel de la Línea (el mismo donde ya está "Largo", "Ángulo",
+   "📌 Fijar"): con la línea ya seleccionada en Nodos, un clic coloca su cota de largo, sin tener que
+   cambiar a la herramienta Cota ni clicar cada extremo.
+3. "me está poniendo la línea de cota sobre la misma línea, debería poder ser como en SolidWorks de que
+   pueda ponerla arriba o abajo, o a los lados" — las cotas ahora se pueden ARRASTRAR a un lado (un
+   "offset" perpendicular), con líneas de referencia punteadas que las conectan de vuelta a los puntos
+   reales que miden — igual que en SolidWorks. Una cota nueva que mide el largo de una línea consigo
+   misma (ambos clics sobre nodos literales y adyacentes de la misma línea) ahora además arranca con un
+   offset por defecto hacia afuera de la figura, para no nacer encimada en la línea; cualquier otra cota
+   (de distancia, de radio, etc.) sigue naciendo igual que siempre.
+
+Pruebas nuevas: `ui_rect_corner_test.py` (arrastra una esquina de un rectángulo, confirma que los 4
+ángulos siguen siendo de 90° y que la esquina opuesta no se movió; confirma que Alt+arrastre sigue
+permitiendo deformarlo) y `ui_dim_offset_test.py` (botón "📏 Cota" del panel de línea, offset por
+defecto no-cero en una cota de largo propio, arrastre de una cota ya colocada, y una cota de distancia
+normal que sigue naciendo con offset 0). Se actualizó `ui_dim_self_size_test.py` para seleccionar la
+cota de alto por su posición dibujada (ya desplazada), no por el punto medio crudo. Se re-corrió toda
+la suite existente (incluida la Lite) sin fallos.
+
 ## v0.10.40 — Editar la cota de TAMAÑO propio de una figura ya la redimensiona de verdad (antes no hacía nada)
 
 El cliente probó el caso contrario al de v0.10.39: un rectángulo con su propia cota de alto (35 mm,

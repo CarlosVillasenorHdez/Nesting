@@ -68,7 +68,10 @@ with sync_playwright() as p:
     # --- edit ONLY the height Cota (40 -> 30mm): the gap-to-wall Cota must NOT change, because the
     #     near edge (y=400, closest to the wall) must stay put -- only the FAR edge (y=440) moves ---
     size_dim0 = pg.evaluate(f"ST.box.dims[{size_di}]")
-    mid = [(size_dim0["a"][0] + size_dim0["b"][0]) / 2, (size_dim0["a"][1] + size_dim0["b"][1]) / 2]
+    # a self-length Cota (both ends on the same rectangle's own corners) now gets an automatic
+    # default offset (v0.10.41) so it doesn't land right on top of the edge -- click where it's
+    # actually drawn, not the raw a/b midpoint, to select it.
+    mid = pg.evaluate(f"(() => {{ const {{A,B}} = dimOffsetLine(ST.box.dims[{size_di}]); return [(A[0]+B[0])/2, (A[1]+B[1])/2]; }})()")
     ms = to_client(mid[0], mid[1])
     pg.click('[data-tool="dim"]')
     pg.mouse.click(ms[0], ms[1]); pg.wait_for_timeout(100)
