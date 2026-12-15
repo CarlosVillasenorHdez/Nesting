@@ -22,7 +22,7 @@
       background-size: 40px 40px, 40px 40px; }
   #status { position:absolute; left:10px; bottom:10px; background:rgba(20,22,27,.9); border:1px solid var(--line); border-radius:7px; padding:7px 12px; font-size:12px; }
   #status b { font-weight:600; }
-  #hint { position:absolute; left:10px; top:10px; background:rgba(20,22,27,.85); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font-size:12px; color:var(--muted); max-width:420px; }
+  #hint { position:absolute; left:10px; top:10px; background:rgba(20,22,27,.85); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font-size:12px; color:var(--muted); max-width:420px; pointer-events:none; }
   .pt { cursor:pointer; }
   .pt.free { fill:var(--blue); }
   .pt.fixed { fill:#e8ebef; }
@@ -66,7 +66,7 @@
     <button id="demoFillet">Cargar: esquina con tangencia</button>
   </div>
   <div id="canvasWrap">
-    <div id="hint">Selecciona dos líneas y pulsa una relación (p. ej. Perpendicular), o arrastra un punto libre (azul) — el resto del boceto se reacomoda solo. Así trabaja SolidWorks; antes cada caso se parchaba a mano.</div>
+    <div id="hint">Dibuja, luego selecciona dos líneas/círculos y pulsa una relación. Herramienta Cota: clic en una línea = su largo completo; clic en dos puntos (esquinas o, con Alt, cualquier punto de una arista) = cota entre ellos. Clic en una cota ya puesta = nuevo valor; shift+clic = borrarla; arrastra una cota para despegarla a un lado. Arrastra un punto libre (azul) y el resto del boceto se reacomoda solo.</div>
     <svg id="view" viewBox="0 0 1000 700"></svg>
     <div id="status"></div>
   </div>
@@ -102,7 +102,8 @@ function clientToWorld(evt) {
 let tool = "select";
 let sel = { points: new Set(), lines: new Set(), circles: new Set() };
 let pending = null; // in-progress multi-click construction (line/rect/circle)
-let drag = null;     // { kind:'point', i, wasFixed }
+let drag = null;      // { i } -- dragging a free point
+let dimDrag = null;   // { d, base:{a,b}, startOffset, moved } -- dragging a distance dim sideways
 
 function setTool(t) {
   tool = t; pending = null;
@@ -155,15 +156,31 @@ function ensurePoint(worldPt) {
 }
 function addLineBetween(i1, i2) { const l = sys.addLine(i1, i2); lines.push(l); return l; }
 
+/** A standalone point "on edge" -- a real SolidWorks entity: it doesn't split the line, it just
+ * carries a pointOnLine constraint tying it to wherever it lands on that line. That's what lets
+ * you dimension from an arbitrary spot along a side (not only its two corners) without touching
+ * the line itself. */
+function addPointOnLine(lineIdx, worldPt) {
+  const l = lines[lineIdx], a = P(l.p1), b = P(l.p2);
+  const vx = b[0] - a[0], vy = b[1] - a[1], len2 = vx * vx + vy * vy;
+  let t = len2 > 1e-9 ? ((worldPt[0] - a[0]) * vx + (worldPt[1] - a[1]) * vy) / len2 : 0;
+  t = Math.max(0.02, Math.min(0.98, t));
+  const pi = sys.addPoint(a[0] + t * vx, a[1] + t * vy, false);
+  sys.constrain({ type: "pointOnLine", p: pi, line: l });
+  return pi;
+}
+
 function countEq(type) {
   return { coincident: 2, horizontal: 1, vertical: 1, distance: 1, radius: 1, parallel: 1, perpendicular: 1,
     angle: 1, equalLength: 1, concentric: 2, tangentLC: 1, tangentCC: 1, pointOnLine: 1, fixedPoint: 2 }[type] || 0;
 }
 
-function resolve(opts) { return sys.solve(opts); }
+let lastSolve = null;
+function resolve(opts) { lastSolve = sys.solve(opts); return lastSolve; }
 
 // ---------------- pointer handling ----------------
 svg.addEventListener("pointerdown", e => {
+  if (e.target.classList && e.target.classList.contains("dimtxt")) return; // let the label's own click handler (edit/shift-delete) own this click
   const wp = clientToWorld(e);
   if (tool === "select") {
     const hit = hitTest(wp, 3);
@@ -207,15 +224,31 @@ svg.addEventListener("pointerdown", e => {
     const hit = hitTest(wp, 3);
     if (!hit) return;
     if (hit.kind === "circle") { addRadiusDim(hit.i); return; }
-    if (hit.kind === "line") { addDistanceDim(lines[hit.i].p1, lines[hit.i].p2); return; }
-    if (hit.kind === "point") {
-      if (!pending || pending.kind !== "dimpt") { pending = { kind: "dimpt", a: hit.i }; sel.points.add(hit.i); render(); return; }
-      addDistanceDim(pending.a, hit.i); pending = null;
+    let pt = null;
+    if (hit.kind === "point") pt = hit.i;
+    else if (hit.kind === "line") {
+      if (!pending && !e.altKey) { addDistanceDim(lines[hit.i].p1, lines[hit.i].p2); return; } // plain click on an edge = its full length, one click
+      pt = addPointOnLine(hit.i, wp); // Alt+click (or continuing a chain) = an arbitrary point along the edge, so you can dimension from/to the SIDE of a shape, not only its corners
     }
+    if (pt === null) return;
+    if (!pending || pending.kind !== "dimpt") { pending = { kind: "dimpt", a: pt }; sel.points.add(pt); render(); return; }
+    if (pt !== pending.a) addDistanceDim(pending.a, pt);
+    pending = null; clearSel();
     return;
   }
 });
 svg.addEventListener("pointermove", e => {
+  if (dimDrag) {
+    const dd = dimDrag;
+    if (!dd.moved && Math.hypot(e.clientX - dd.startClient[0], e.clientY - dd.startClient[1]) < 3) return;
+    dd.moved = true;
+    const wp = clientToWorld(e);
+    const { a, b } = dd.base, dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    dd.d.offset = (wp[0] - a[0]) * nx + (wp[1] - a[1]) * ny;
+    render();
+    return;
+  }
   if (drag) {
     const wp = clientToWorld(e);
     const p = sys.points[drag.i];
@@ -229,7 +262,10 @@ svg.addEventListener("pointermove", e => {
   if (pending && (pending.kind === "rect")) { renderPreviewRect(pending.a, clientToWorld(e)); }
   else if (pending && pending.kind === "circle") { renderPreviewCircle(P(pending.center), clientToWorld(e)); }
 });
-window.addEventListener("pointerup", () => { if (drag) { resolve(); drag = null; render(); } });
+window.addEventListener("pointerup", () => {
+  if (drag) { resolve(); drag = null; render(); }
+  if (dimDrag) { dimDrag = null; render(); }
+});
 
 function makeRect(a, b) {
   const p0 = sys.addPoint(a[0], a[1], false);
@@ -245,13 +281,18 @@ function makeRect(a, b) {
   sys.constrain({ type: "perpendicular", line: l23, line2: l30 });
 }
 
+// Dims keep a direct reference to their constraint OBJECT (`con`), not an array index --
+// deleting an earlier dimension would otherwise silently shift every later dim's index and
+// make it edit/delete the wrong constraint. This is exactly the class of bookkeeping bug the
+// whole rewrite exists to avoid, so it gets done right here from the start.
 function addDistanceDim(p1, p2) {
   const val = Math.round(pdist(P(p1), P(p2)) * 100) / 100;
   const input = prompt("Valor de la cota (mm):", val);
   if (input === null) return;
   const v = parseFloat(input); if (!isFinite(v) || v <= 0) return;
-  const ci = sys.constrain({ type: "distance", p1, p2, value: v });
-  dims.push({ type: "distance", ci, p1, p2 });
+  const con = { type: "distance", p1, p2, value: v };
+  sys.constrain(con);
+  dims.push({ type: "distance", con, p1, p2, offset: 0 });
   resolve(); render();
 }
 function addRadiusDim(circleIdx) {
@@ -260,16 +301,31 @@ function addRadiusDim(circleIdx) {
   if (input === null) return;
   const v = parseFloat(input); if (!isFinite(v) || v <= 0) return;
   c.rFixed = false; // make it a free, dimensioned radius rather than a bare drawn value
-  const ci = sys.constrain({ type: "radius", circle: circleIdx, value: v });
-  dims.push({ type: "radius", ci, circle: circleIdx });
+  const con = { type: "radius", circle: circleIdx, value: v };
+  sys.constrain(con);
+  dims.push({ type: "radius", con, circle: circleIdx });
   resolve(); render();
 }
 function editDim(d) {
-  const c = sys.constraints[d.ci];
-  const input = prompt("Nuevo valor (mm):", c.value);
+  const input = prompt("Nuevo valor (mm):", d.con.value);
   if (input === null) return;
   const v = parseFloat(input); if (!isFinite(v) || v <= 0) return;
-  c.value = v; resolve(); render();
+  d.con.value = v; resolve(); render();
+}
+function deleteDim(d) {
+  sys.constraints = sys.constraints.filter(c => c !== d.con);
+  dims = dims.filter(x => x !== d);
+  resolve(); render();
+}
+/** The drawn endpoints of a distance dim's line, offset sideways (perpendicular) from the real
+ * a-b segment by d.offset mm -- lets the dimension sit beside the shape instead of glued on
+ * top of it, with witness/extension lines back to the real points (just like SolidWorks). */
+function dimOffsetLine(d) {
+  const a = P(d.p1), b = P(d.p2);
+  if (!d.offset) return { A: a, B: b };
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  return { A: [a[0] + nx * d.offset, a[1] + ny * d.offset], B: [b[0] + nx * d.offset, b[1] + ny * d.offset] };
 }
 
 // ---------------- relations toolbar ----------------
@@ -327,9 +383,9 @@ document.getElementById("demoRect").onclick = () => {
   sys.constrain({ type: "perpendicular", line: l01, line2: l12 });
   sys.constrain({ type: "perpendicular", line: l12, line2: l23 });
   sys.constrain({ type: "perpendicular", line: l23, line2: l30 });
-  const wc = sys.constrain({ type: "distance", p1: p0, p2: p1, value: 50 });
-  const hc = sys.constrain({ type: "distance", p1: p1, p2: p2, value: 20 });
-  dims.push({ type: "distance", ci: wc, p1: p0, p2: p1 }, { type: "distance", ci: hc, p1: p1, p2: p2 });
+  const wc = { type: "distance", p1: p0, p2: p1, value: 50 }, hc = { type: "distance", p1: p1, p2: p2, value: 20 };
+  sys.constrain(wc); sys.constrain(hc);
+  dims.push({ type: "distance", con: wc, p1: p0, p2: p1, offset: 0 }, { type: "distance", con: hc, p1: p1, p2: p2, offset: 14 });
   resolve(); clearSel();
 };
 document.getElementById("demoFillet").onclick = () => {
@@ -355,18 +411,34 @@ function render() {
   // dimensions first (behind geometry)
   dims.forEach((d, idx) => {
     if (d.type === "distance") {
-      const a = P(d.p1), b = P(d.p2), sa = w2s(a[0], a[1]), sb = w2s(b[0], b[1]);
+      const a = P(d.p1), b = P(d.p2), { A, B } = dimOffsetLine(d);
+      const sa = w2s(A[0], A[1]), sb = w2s(B[0], B[1]);
       const mx = (sa[0] + sb[0]) / 2, my = (sa[1] + sb[1]) / 2;
-      svg.appendChild(svgEl("line", Object.assign({ class: "dim" }, { x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] })));
+      // witness/extension lines back to the real points, only drawn when offset to the side
+      if (d.offset) {
+        const sA0 = w2s(a[0], a[1]), sB0 = w2s(b[0], b[1]);
+        svg.appendChild(svgEl("line", { class: "dim", "stroke-dasharray": "3 3", x1: sA0[0], y1: sA0[1], x2: sa[0], y2: sa[1] }));
+        svg.appendChild(svgEl("line", { class: "dim", "stroke-dasharray": "3 3", x1: sB0[0], y1: sB0[1], x2: sb[0], y2: sb[1] }));
+      }
+      // a fat invisible hit-line makes the dimension easy to grab and drag sideways
+      const hitLn = svgEl("line", { x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1], stroke: "transparent", "stroke-width": 14, style: "cursor:ns-resize" });
+      hitLn.addEventListener("pointerdown", ev => {
+        ev.stopPropagation();
+        if (ev.shiftKey) { deleteDim(d); return; }
+        dimDrag = { d, base: { a, b }, startOffset: d.offset || 0, moved: false, startClient: [ev.clientX, ev.clientY] };
+        svg.setPointerCapture(ev.pointerId);
+      });
+      svg.appendChild(svgEl("line", { class: "dim", x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] }));
+      svg.appendChild(hitLn);
       const t = svgEl("text", { class: "dimtxt", x: mx + 6, y: my - 6 });
       t.textContent = (Math.round(pdist(a, b) * 100) / 100) + " mm";
-      t.onclick = () => editDim(d);
+      t.onclick = ev => { if (ev.shiftKey) deleteDim(d); else editDim(d); };
       svg.appendChild(t);
     } else if (d.type === "radius") {
       const c = sys.circles[d.circle], ctr = P(c.c), sc = w2s(ctr[0], ctr[1]);
       const t = svgEl("text", { class: "dimtxt", x: sc[0] + 6, y: sc[1] - c.r * SCALE - 6 });
       t.textContent = "R" + (Math.round(c.r * 100) / 100);
-      t.onclick = () => editDim(d);
+      t.onclick = ev => { if (ev.shiftKey) deleteDim(d); else editDim(d); };
       svg.appendChild(t);
     }
   });
@@ -394,10 +466,15 @@ function updateStatus() {
   const dof = free - used;
   const el = document.getElementById("status");
   let label, color;
+  // a non-tiny leftover residual after solving means some relation genuinely CANNOT be
+  // satisfied together with the rest (e.g. a distance dimension asking for less than two
+  // points' relations already force apart) -- that's a real conflict, not just "under/over
+  // defined", and it's reported as such instead of silently leaving the geometry wrong.
   if (sys.points.length === 0) { label = "Boceto vacío"; color = "var(--muted)"; }
+  else if (lastSolve && !lastSolve.converged) { label = "Conflicto: una o más relaciones no se pueden cumplir todas a la vez (revisa la última cota o relación agregada)"; color = "#ff6b6b"; }
   else if (dof > 0) { label = `Sin definir — quedan ${dof} grado(s) de libertad`; color = "var(--blue)"; }
   else if (dof === 0) { label = "Totalmente definido"; color = "#6fd17a"; }
-  else { label = `Posiblemente sobre-definido (revisar relaciones redundantes/conflicto)`; color = "#ff6b6b"; }
+  else { label = `Posiblemente sobre-definido (relaciones redundantes, pero consistentes)`; color = "#ffb84a"; }
   el.innerHTML = `<b style="color:${color}">●</b> ${label} &nbsp;·&nbsp; puntos: ${sys.points.length} · líneas: ${lines.length} · círculos: ${sys.circles.length} · relaciones: ${sys.constraints.length}`;
 }
 

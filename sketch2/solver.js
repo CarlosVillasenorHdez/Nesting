@@ -212,7 +212,12 @@ class SketchSystem {
     const { pts, rads } = this._materialize(x, layout);
     this.points.forEach((p, i) => { if (!p.fixed) { p.x = pts[i][0]; p.y = pts[i][1]; } });
     this.circles.forEach((c, i) => { if (!c.rFixed) c.r = rads[i]; });
-    return { cost, converged: cost < 1e-14 };
+    // 1e-6 (not something stricter like 1e-14): the numeric Jacobian is only finite-difference
+    // accurate, so a feasible, fully-satisfied sketch can still settle with a tiny nonzero
+    // residual from that noise. A genuinely infeasible/conflicting constraint set leaves a
+    // residual on the order of the geometry itself (mm or mm^2), many orders above that noise
+    // floor, so this threshold still separates the two cases cleanly.
+    return { cost, converged: cost < 1e-6 };
   }
 }
 
