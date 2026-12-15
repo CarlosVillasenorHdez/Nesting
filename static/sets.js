@@ -76,16 +76,11 @@ $("tbEditDie").onclick = async () => {
   try { await card.onclick(); setTab("die"); await new Promise(r => setTimeout(r, 300)); if (typeof startEdit === "function") startEdit(); } catch (e) { toast(e.message, true); }
 };
 function paintEdBtn() {
+  // This is the real working entry point into edit mode from "carton" mode's Suaje view --
+  // studio.js's own "Editar líneas" toggle (#edOn) only ever works in "design" mode, so it now
+  // hides itself here (see studio.js's edAvailable()/render() patch); no more duplicate button.
   const b = $("tbEditDie"); if (!b) return; const d = state.designs[state.dieIdx];
-  // studio.js shows its OWN "✎ Editar líneas" toggle (#edOn) directly in the Suaje canvas
-  // toolbar whenever that canvas is mounted and not already in edit mode -- exactly the same
-  // moment this button's own condition below would show it too. That produced two identical
-  // buttons side by side, and only #edOn actually works once you're already looking at the
-  // design (this one re-clicks a thumbnail card that may no longer match what's open, so it
-  // silently does nothing). Suppress this one whenever studio's own button is already visible.
-  const edOn = document.getElementById("edOn");
-  const studioOwnButtonShown = !!(edOn && edOn.style.display !== "none" && edOn.offsetParent !== null);
-  b.style.display = state.mode === "carton" && state.tab === "die" && d && !d.shape && MODS_HAS_DESIGN() && !studioOwnButtonShown ? "" : "none";
+  b.style.display = state.mode === "carton" && state.tab === "die" && d && !d.shape && MODS_HAS_DESIGN() ? "" : "none";
   b.textContent = t("ed_die"); b.title = t("ed_die_tip");
 }
 function MODS_HAS_DESIGN() { return ((window.NESTBOX || {}).modules || []).includes("design"); }

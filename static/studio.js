@@ -350,7 +350,15 @@ document.addEventListener("keyup", e => { if (e.code === "Space" && E.space) { E
 window.addEventListener("blur", () => { if (E.space) { E.space = false; updateEdCursor(); } });
 function renderEdTools() {
   if (!EL) return;
-  if (!E.on) { edEntry.textContent = t("e_edit"); edEntry.style.display = ""; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return; }
+  if (!E.on) {
+    // Editing only ever works in "design" mode (edAvailable() requires it) -- in "carton" mode
+    // (viewing one design's Suaje tab from a multi-box nesting), clicking this button is a
+    // silent no-op, since startEdit() bails out immediately. sets.js's own #tbEditDie is the
+    // real entry point there (it switches into "design" mode first, then calls startEdit()).
+    // Showing BOTH in that case produced two identical "Editar líneas" buttons where only one
+    // did anything -- so this one now simply doesn't render unless it can actually do something.
+    edEntry.textContent = t("e_edit"); edEntry.style.display = edAvailable() ? "" : "none"; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return;
+  }
   edEntry.style.display = "none"; edBar.style.display = "flex"; updateEdCursor();
   const tools = [["move", "e_move"], ["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["fillet", "e_fillet"], ["role", "e_role"], ["dim", "e_dim"], ["rel", "e_rel"], ["del", "e_del"]];
   const relTypes = ["parallel", "perp", "tangent", "concentric", "equal", "symmetric"];
@@ -1957,6 +1965,11 @@ render = function () {
   _render2();
   const ed = E.on && state.tab === "die" && ST.box;
   EL.style.display = edAvailable() ? "inline-flex" : "none"; if (edAvailable() && !EL.innerHTML) renderEdTools();
+  // #edOn ("Editar líneas") only ever does anything in "design" mode (startEdit() bails out
+  // otherwise) -- render() runs on every meaningful state change, so this is the one place
+  // guaranteed to catch a switch into/out of "carton" mode and keep the button's visibility
+  // honest, instead of leaving it stale from whenever renderEdTools() last happened to run.
+  if (!E.on) edEntry.style.display = edAvailable() ? "" : "none";
   if (ed) { gWorld.innerHTML = ""; gOv.innerHTML = editorSvg(); hintEd(); }
 };
 const _setTab = setTab;

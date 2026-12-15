@@ -663,19 +663,23 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
-## v0.10.43 — Botón "Editar líneas" duplicado en la pestaña Suaje
+## v0.10.43 — Botón "Editar líneas" duplicado en la pestaña Suaje (y el que se veía bien era el que fallaba)
 
-El cliente reportó que al entrar a la pestaña Suaje aparecían DOS botones "✎ Editar líneas" en
-la barra de herramientas, uno al lado del otro, y que solo uno de los dos funcionaba. Causa: hay
-dos entradas independientes al editor vectorial que coinciden en el mismo momento — el propio
-botón de `studio.js` (`#edOn`, dentro de la barra del lienzo, el que de verdad abre el modo
-edición) y un botón de compatibilidad en `sets.js` (`#tbEditDie`) pensado para abrir el editor
-desde fuera de la pestaña Suaje (por ejemplo desde una tarjeta de diseño en la vista de carton).
-Cuando ya estás viendo el Suaje con el diseño cargado, `#edOn` siempre está visible — así que el
-botón de `sets.js` se mostraba también, de más, y al hacer clic en él intentaba re-disparar el
-clic de una tarjeta de miniatura que ya no corresponde a lo que tienes abierto, por eso no hacía
-nada. Arreglado: el botón de `sets.js` ahora se oculta cada vez que el propio botón de
-`studio.js` ya está visible, así que solo aparece uno.
+El cliente reportó que al entrar a la pestaña Suaje (viendo el resultado de un nesting, modo
+"carton") aparecían DOS botones "✎ Editar líneas" uno al lado del otro, y que solo uno de los
+dos funcionaba. Diagnóstico equivocado al primer intento: asumí que el botón propio de
+`studio.js` (`#edOn`) era el bueno y el de `sets.js` (`#tbEditDie`, pensado para entrar al editor
+desde la vista de resultados) era el que sobraba — resultó ser justo al revés. `#edOn` solo hace
+algo cuando `state.mode === "design"` (`edAvailable()` lo exige); en modo "carton" (viendo el
+Suaje de un diseño ya nesteado) `startEdit()` se sale sin hacer nada, en silencio. `#tbEditDie`
+SÍ funciona ahí porque antes de llamar a `startEdit()` cambia a modo "design" para ese diseño.
+El bug real: `studio.js` mostraba `#edOn` sin importar el modo (nunca se ocultaba al entrar a
+"carton"), así que los dos botones coincidían y el que se veía "más oficial" (el de adentro del
+lienzo) era justo el que no hacía nada. Arreglado en la raíz: `#edOn` ahora se oculta cada vez
+que `edAvailable()` es falso, revisado en cada `render()` (no solo cuando se abre/cierra el modo
+edición) para que el cambio de modo/pestaña lo actualice siempre. Prueba existente
+(`ui_sets_test.py`) actualizada para afirmar explícitamente que `#edOn` se queda oculto en modo
+carton.
 
 ## v0.10.42 — Nueva herramienta "Redondear esquina" (fillet); el botón "📏 Cota" ya mide la línea completa, no solo el tramo clicado
 

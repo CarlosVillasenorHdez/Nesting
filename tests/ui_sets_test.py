@@ -26,8 +26,13 @@ with sync_playwright() as p:
     print("separate sheets:", pg.locator(".sepbar").inner_text().replace("\n", " | ")); pg.screenshot(path=f"{OUT}/sets1.png")
     pg.click("#smSeg button[data-s='0']"); pg.click("#go"); pg.wait_for_function("document.getElementById('busy').style.display==='none' && state.layout && state.layout.stats.designs.length===2", timeout=120000)
     assert pg.locator(".sepbar").count() == 0; print("combined ok")
-    # edit from Dieline view
-    pg.locator("[data-view]").first.click(); pg.wait_for_selector("#tbEditDie", state="visible"); pg.click("#tbEditDie"); pg.wait_for_selector("#edOff", timeout=10000)
+    # edit from Dieline view. #edOn (studio.js's own toggle) only works in "design" mode and
+    # must stay hidden here (we're in "carton" mode) -- showing it anyway, uselessly, next to
+    # #tbEditDie (the one that actually works from here) was the exact duplicate-button bug a
+    # client reported.
+    pg.locator("[data-view]").first.click(); pg.wait_for_timeout(300)
+    assert not pg.is_visible("#edOn"), "#edOn should stay hidden in carton mode (it silently no-ops there) -- duplicate-button bug"
+    pg.wait_for_selector("#tbEditDie", state="visible"); pg.click("#tbEditDie"); pg.wait_for_selector("#edOff", timeout=10000)
     n0 = pg.evaluate("ST.box.paths.length"); pg.click("[data-tool='del']")
     box = pg.evaluate("(()=>{const p=ST.box.paths[0].pts[0];return [sx(p[0]),sy(p[1])]})()"); r = pg.evaluate("document.querySelector('#cw svg').getBoundingClientRect().toJSON()")
     pg.keyboard.down("Shift"); pg.mouse.click(r["x"] + box[0] + 0.0, r["y"] + box[1]); pg.keyboard.up("Shift"); pg.wait_for_timeout(500)
