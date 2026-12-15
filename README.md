@@ -663,6 +663,32 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.45 — Recortar ya no se niega en una pieza ya aislada (la cuerda dentro de un círculo, o medio círculo de un clic)
+
+El cliente reportó (con captura) que al usar "Recortar" en el tramo de una línea que pasa por
+dentro de un círculo (una especie de diámetro), aparecía "No se encontró un cruce en esa línea
+para recortar" — aunque ese pedazo es justo el que se quiere quitar. Causa: `trimAt()` solo
+calculaba cruces del TRAMO exacto donde se dio clic contra los demás trazos. Como `autoIntersect()`
+ya había partido la línea justo donde cruza al círculo, el tramo de en medio es un segmento corto
+cuyos dos extremos YA SON los cruces — no tiene ningún cruce propio dentro de sí mismo, así que el
+código se negaba. Lo mismo pasa si se le da clic directo a la propia orilla del círculo lejos de
+donde la línea lo cruza (ese pedacito del polígono de 64 lados tampoco cruza nada por sí solo,
+aunque el círculo completo sí cruza más adelante).
+
+Arreglado: cuando el tramo clicado no tiene cruce propio, ahora se recorre la cadena de puntos de
+esa misma figura en ambas direcciones hasta encontrar un vértice que coincida con un punto de OTRA
+figura (es decir, un cruce real que `autoIntersect()` ya dejó ahí), y se quita todo lo que esté
+entre esos dos vértices — igual que SolidWorks con "Recortar entidades" sobre un círculo aproximado
+por un polígono. Si no hay nada que lo limite en ninguna dirección (una figura totalmente aislada),
+se borra completa, también igual que SolidWorks. Esto deja recortar correctamente tanto la cuerda
+interna de una línea que atraviesa un círculo, como medio círculo de un solo clic en su propia
+orilla (el arco complementario queda como figura abierta).
+
+Prueba nueva: `tests/ui_trim_isolated_test.py` (confirmado que falla sin el arreglo, con el mensaje
+exacto de "sin cruce", y pasa con él). Sin regresiones en el resto de pruebas de Recortar/CAD
+(`ui_cadtools_test`, `ui_fillet_test`, `ui_dim_visual_line_test`, `ui_anchor_test`,
+`ui_edcursor_test`, `ui_sets_test`, `ui_cadfix_test`).
+
 ## v0.10.44 — Mover un círculo que cruza un rectángulo ya no mueve la cota del rectángulo; el reconocimiento de círculo aguanta más ediciones
 
 El cliente reportó (con capturas) que al mover un círculo completo (arrastrando su centro) que

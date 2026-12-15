@@ -1292,27 +1292,62 @@ function autoIntersect() {
   }
 }
 /* Trim: remove the piece of the clicked sub-segment between the nearest crossings with any other line on each side
-   (falling back to the segment's own ends when there's no crossing on that side), splitting the path there. */
+   (falling back to the segment's own ends when there's no crossing on that side), splitting the path there.
+   Fast path: the clicked edge itself crosses some other path -- cut it precisely at the exact
+   interpolated crossing point(s) either side of the click, same as always.
+   Client's report: that fast path alone isn't enough for a circle (drawn as a 64-gon). A diameter-
+   like line through it, or the circle itself, gets auto-split by autoIntersect() right where it
+   crosses -- but EVERY OTHER tiny edge around the circle (or an already-isolated middle piece of a
+   line that was split before) has no crossing of its own on that exact edge, even though the circle
+   as a whole plainly does, a bit further around. SolidWorks' Trim Entities still removes "this whole
+   side of it" in one click there; the fast path's purely-local segment math can't see that. Fallback:
+   walk the path's own point chain away from the clicked edge in both directions until hitting a
+   vertex that coincides with a point on some OTHER path (i.e. a real crossing autoIntersect already
+   left there) -- that's the same two bounding points a human eye would use -- and remove everything
+   between them. A closed shape (the circle) becomes an open arc running the OTHER way around, i.e.
+   exactly the complementary half kept; nothing bounding it anywhere means it's an isolated entity on
+   its own, which is simply deleted whole. */
 function trimAt(pi, si, uClick) {
   const p = ST.box.paths[pi], n = p.pts.length, sj = (si + 1) % n, A = p.pts[si], B = p.pts[sj];
   const ts = [];
   ST.box.paths.forEach((q, qi) => segsOf(q).forEach(([i, j]) => { if (qi === pi && i === si) return; const tt = segXParam(A, B, q.pts[i], q.pts[j]); if (tt !== null) ts.push(tt); }));
-  if (!ts.length) { toast(t("e_trim_none"), true); return false; }
-  let tLo = 0, tHi = 1;
-  ts.forEach(tt => { if (tt <= uClick && tt > tLo) tLo = tt; if (tt >= uClick && tt < tHi) tHi = tt; });
-  if (tLo <= 1e-6 && tHi >= 1 - 1e-6) { toast(t("e_trim_none"), true); return false; }
-  const lerp = tt => [rnd2(A[0] + (B[0] - A[0]) * tt), rnd2(A[1] + (B[1] - A[1]) * tt)];
-  const keepA = tLo > 1e-6 ? lerp(tLo) : null, keepB = tHi < 1 - 1e-6 ? lerp(tHi) : null;
   push();
-  if (p.closed) {
-    const mid = []; for (let k = (sj + 1) % n; k !== si; k = (k + 1) % n) mid.push(p.pts[k].slice());
-    const pts = []; if (keepB) pts.push(keepB); pts.push(...mid); if (keepA) pts.push(keepA);
-    if (pts.length > 1) P_setAt(pi, { g: p.g, closed: false, pts }); else ST.box.paths.splice(pi, 1);
+  if (ts.length) {
+    let tLo = 0, tHi = 1;
+    ts.forEach(tt => { if (tt <= uClick && tt > tLo) tLo = tt; if (tt >= uClick && tt < tHi) tHi = tt; });
+    const lerp = tt => [rnd2(A[0] + (B[0] - A[0]) * tt), rnd2(A[1] + (B[1] - A[1]) * tt)];
+    const keepA = tLo > 1e-6 ? lerp(tLo) : null, keepB = tHi < 1 - 1e-6 ? lerp(tHi) : null;
+    if (p.closed) {
+      const mid = []; for (let k = (sj + 1) % n; k !== si; k = (k + 1) % n) mid.push(p.pts[k].slice());
+      const pts = []; if (keepB) pts.push(keepB); pts.push(...mid); if (keepA) pts.push(keepA);
+      if (pts.length > 1) P_setAt(pi, { g: p.g, closed: false, pts }); else ST.box.paths.splice(pi, 1);
+    } else {
+      const out = [];
+      if (keepA) { const s = p.pts.slice(0, si + 1).map(q => q.slice()); s.push(keepA); if (s.length > 1) out.push({ g: p.g, closed: false, pts: s }); }
+      if (keepB) { const s = p.pts.slice(sj).map(q => q.slice()); s.unshift(keepB); if (s.length > 1) out.push({ g: p.g, closed: false, pts: s }); }
+      ST.box.paths.splice(pi, 1, ...out);
+    }
   } else {
-    const out = [];
-    if (keepA) { const s = p.pts.slice(0, si + 1).map(q => q.slice()); s.push(keepA); if (s.length > 1) out.push({ g: p.g, closed: false, pts: s }); }
-    if (keepB) { const s = p.pts.slice(sj).map(q => q.slice()); s.unshift(keepB); if (s.length > 1) out.push({ g: p.g, closed: false, pts: s }); }
-    ST.box.paths.splice(pi, 1, ...out);
+    const isXVert = k => ST.box.paths.some((q, qi) => qi !== pi && q.pts.some(r => samePt(r, p.pts[k])));
+    let lo = null, hi = null;
+    if (p.closed) {
+      for (let k = si, steps = 0; steps <= n; k = (k - 1 + n) % n, steps++) { if (isXVert(k)) { lo = k; break; } }
+      for (let k = sj, steps = 0; steps <= n; k = (k + 1) % n, steps++) { if (isXVert(k)) { hi = k; break; } }
+    } else {
+      for (let k = si; k >= 0; k--) { if (isXVert(k)) { lo = k; break; } }
+      for (let k = sj; k < n; k++) { if (isXVert(k)) { hi = k; break; } }
+    }
+    if (lo === null && hi === null) { ST.box.paths.splice(pi, 1); }
+    else if (p.closed) {
+      if (lo === null || hi === null || lo === hi) { ST.box.paths.splice(pi, 1); }
+      else { const kept = []; for (let k = hi; k !== lo; k = (k + 1) % n) kept.push(p.pts[k].slice()); kept.push(p.pts[lo].slice());
+        if (kept.length > 1) P_setAt(pi, { g: p.g, closed: false, pts: kept }); else ST.box.paths.splice(pi, 1); }
+    } else {
+      const out = [];
+      if (lo !== null && lo > 0) out.push({ g: p.g, closed: false, pts: p.pts.slice(0, lo + 1).map(q => q.slice()) });
+      if (hi !== null && hi < n - 1) out.push({ g: p.g, closed: false, pts: p.pts.slice(hi).map(q => q.slice()) });
+      ST.box.paths.splice(pi, 1, ...out);
+    }
   }
   weldCollinear();
   return true;
