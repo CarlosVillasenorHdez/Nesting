@@ -77,7 +77,15 @@ $("tbEditDie").onclick = async () => {
 };
 function paintEdBtn() {
   const b = $("tbEditDie"); if (!b) return; const d = state.designs[state.dieIdx];
-  b.style.display = state.mode === "carton" && state.tab === "die" && d && !d.shape && MODS_HAS_DESIGN() ? "" : "none";
+  // studio.js shows its OWN "✎ Editar líneas" toggle (#edOn) directly in the Suaje canvas
+  // toolbar whenever that canvas is mounted and not already in edit mode -- exactly the same
+  // moment this button's own condition below would show it too. That produced two identical
+  // buttons side by side, and only #edOn actually works once you're already looking at the
+  // design (this one re-clicks a thumbnail card that may no longer match what's open, so it
+  // silently does nothing). Suppress this one whenever studio's own button is already visible.
+  const edOn = document.getElementById("edOn");
+  const studioOwnButtonShown = !!(edOn && edOn.style.display !== "none" && edOn.offsetParent !== null);
+  b.style.display = state.mode === "carton" && state.tab === "die" && d && !d.shape && MODS_HAS_DESIGN() && !studioOwnButtonShown ? "" : "none";
   b.textContent = t("ed_die"); b.title = t("ed_die_tip");
 }
 function MODS_HAS_DESIGN() { return ((window.NESTBOX || {}).modules || []).includes("design"); }
