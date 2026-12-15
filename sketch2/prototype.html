@@ -45,6 +45,7 @@
     <button data-tool="rect">▭ Rectángulo</button>
     <button data-tool="circle">○ Círculo</button>
     <button data-tool="dim">📏 Cota</button>
+    <button data-tool="trim">✂ Recortar</button>
 
     <h3>Relaciones (según selección)</h3>
     <button id="relFixed">📌 Fijo</button>
@@ -66,7 +67,7 @@
     <button id="demoFillet">Cargar: esquina con tangencia</button>
   </div>
   <div id="canvasWrap">
-    <div id="hint">Dibuja, luego selecciona dos líneas/círculos y pulsa una relación. Herramienta Cota: clic en una línea = su largo completo; clic en dos puntos (esquinas o, con Alt, cualquier punto de una arista) = cota entre ellos. Clic en una cota ya puesta = nuevo valor; shift+clic = borrarla; arrastra una cota para despegarla a un lado. Arrastra un punto libre (azul) y el resto del boceto se reacomoda solo.</div>
+    <div id="hint">Dibuja, luego selecciona dos líneas/círculos y pulsa una relación. Herramienta Cota: clic en una línea = su largo completo; clic en dos puntos (esquinas o, con Alt, cualquier punto de una arista) = cota entre ellos. Clic en una cota ya puesta = nuevo valor; shift+clic = borrarla; arrastra una cota para despegarla a un lado. Arrastra un punto libre (azul) y el resto del boceto se reacomoda solo. Recortar: clic en el tramo de línea o arco de círculo que quieras quitar, hasta donde cruza otra entidad (se calcula solo, sin pedirte nada). Seleccionar: un punto suelto (sin línea/círculo que dependa de él) se puede borrar con Supr. Arrastra el borde de un círculo (no su centro) para cambiar su radio; suéltalo cerca de una línea/círculo y queda tangente automáticamente.</div>
     <svg id="view" viewBox="0 0 1000 700"></svg>
     <div id="status"></div>
   </div>
@@ -103,6 +104,7 @@ let tool = "select";
 let sel = { points: new Set(), lines: new Set(), circles: new Set() };
 let pending = null; // in-progress multi-click construction (line/rect/circle)
 let drag = null;      // { i } -- dragging a free point
+let radDrag = null;   // { i } -- dragging a circle's rim to resize it live
 let dimDrag = null;   // { d, base:{a,b}, startOffset, moved } -- dragging a distance dim sideways
 
 function setTool(t) {
@@ -122,8 +124,21 @@ function P(i) { return [sys.points[i].x, sys.points[i].y]; }
 function snapPoint(worldPt, tolMm) {
   // returns an existing point index within tolerance, else null (caller then creates a new point)
   let best = -1, bestD = tolMm;
-  sys.points.forEach((p, i) => { const d = pdist([p.x, p.y], worldPt); if (d < bestD) { bestD = d; best = i; } });
+  sys.points.forEach((p, i) => { if (p.removed) return; const d = pdist([p.x, p.y], worldPt); if (d < bestD) { bestD = d; best = i; } });
   return best;
+}
+/** a point we DON'T allow deleting, because something else still depends on its exact index:
+ * a line endpoint, a circle centre, a raw constraint reference, or a dimension's own endpoint.
+ * We never actually splice sys.points (every other entity holds point indices directly, and
+ * reindexing all of them safely is a lot of surface area for a "delete one stray node" tool) --
+ * instead an unused point is just marked removed+fixed so it drops out of the solve and stops
+ * rendering/hit-testing, while every index everywhere else stays valid. */
+function pointInUse(i) {
+  if (lines.some(l => l.p1 === i || l.p2 === i)) return true;
+  if (sys.circles.some(c => c.c === i)) return true;
+  if (dims.some(d => d.p1 === i || d.p2 === i)) return true;
+  return sys.constraints.some(c => c.p === i || c.p1 === i || c.p2 === i || c.c1 === i || c.c2 === i ||
+    (c.line && (c.line.p1 === i || c.line.p2 === i)) || (c.line2 && (c.line2.p1 === i || c.line2.p2 === i)) || c.center === i);
 }
 
 function hitTest(worldPt, tolMm) {
@@ -131,8 +146,8 @@ function hitTest(worldPt, tolMm) {
   let best = snapPoint(worldPt, tolMm);
   if (best >= 0) return { kind: "point", i: best };
   for (let i = 0; i < sys.circles.length; i++) {
-    const c = sys.circles[i], d = Math.abs(pdist(P(c.c), worldPt) - c.r);
-    if (d < tolMm) return { kind: "circle", i };
+    const c = sys.circles[i], ctr = P(c.c), d = Math.abs(pdist(ctr, worldPt) - c.r);
+    if (d < tolMm && angleInArc(c, angleOf(ctr, worldPt))) return { kind: "circle", i };
   }
   for (let i = 0; i < lines.length; i++) {
     const a = P(lines[i].p1), b = P(lines[i].p2);
@@ -141,11 +156,103 @@ function hitTest(worldPt, tolMm) {
   }
   return null;
 }
+/** like hitTest, but for the trim tool: points never win the hit -- we want the edge under the
+ * cursor even if it happens to pass near an existing node. */
+function hitTestEdge(worldPt, tolMm) {
+  for (let i = 0; i < sys.circles.length; i++) {
+    const c = sys.circles[i], ctr = P(c.c), d = Math.abs(pdist(ctr, worldPt) - c.r);
+    if (d < tolMm && angleInArc(c, angleOf(ctr, worldPt))) return { kind: "circle", i };
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const a = P(lines[i].p1), b = P(lines[i].p2);
+    if (segDist(worldPt, a, b) < tolMm) return { kind: "line", i };
+  }
+  return null;
+}
 function segDist(p, a, b) {
   const vx = b[0] - a[0], vy = b[1] - a[1], len2 = vx * vx + vy * vy;
   let t = len2 > 1e-9 ? ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len2 : 0;
   t = Math.max(0, Math.min(1, t));
   return pdist(p, [a[0] + t * vx, a[1] + t * vy]);
+}
+
+// ---------------- arcs: a circle is a full circle unless a0/a1 (radians) are set, in which case
+// only that angular span is "there" -- visible, clickable, and relevant for trimming. Keeping one
+// kept-arc range per circle entity (instead of splitting into N separate arc objects) is a scope
+// cut from true SolidWorks behaviour, but it's enough for "quita el pedazo del círculo que cae
+// dentro del rectángulo": exactly one bracketed interval removed, one arc left.
+function norm2pi(a) { a = a % (Math.PI * 2); return a < 0 ? a + Math.PI * 2 : a; }
+function angleOf(center, pt) { return norm2pi(Math.atan2(pt[1] - center[1], pt[0] - center[0])); }
+/** is angle a inside the kept arc [a0,a1] (circular, a1 may wrap past a0)? undefined a0 = full circle. */
+function angleInArc(c, a) {
+  if (c.a0 == null) return true;
+  a = norm2pi(a); const a0 = norm2pi(c.a0), a1 = norm2pi(c.a1);
+  return a0 <= a1 ? (a >= a0 - 1e-9 && a <= a1 + 1e-9) : (a >= a0 - 1e-9 || a <= a1 + 1e-9);
+}
+
+// ---------------- intersection geometry (for the trim tool) ----------------
+function lineLineIntersectT(a1, a2, b1, b2) {
+  // returns {t, u} (params along a and b) or null if parallel
+  const d1x = a2[0] - a1[0], d1y = a2[1] - a1[1], d2x = b2[0] - b1[0], d2y = b2[1] - b1[1];
+  const den = d1x * d2y - d1y * d2x;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((b1[0] - a1[0]) * d2y - (b1[1] - a1[1]) * d2x) / den;
+  const u = ((b1[0] - a1[0]) * d1y - (b1[1] - a1[1]) * d1x) / den;
+  return { t, u };
+}
+function lineCircleIntersectTs(a, b, center, r) {
+  // returns [] | [t] | [t1,t2] along the a->b line (not clamped to [0,1] -- caller clamps)
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const fx = a[0] - center[0], fy = a[1] - center[1];
+  const A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - r * r;
+  const disc = B * B - 4 * A * C;
+  if (disc < 0 || A < 1e-12) return [];
+  const sq = Math.sqrt(disc);
+  return disc < 1e-9 ? [-B / (2 * A)] : [(-B - sq) / (2 * A), (-B + sq) / (2 * A)];
+}
+function circleCircleIntersectAngles(c1, r1, c2, r2) {
+  const dx = c2[0] - c1[0], dy = c2[1] - c1[1], d = Math.hypot(dx, dy);
+  if (d < 1e-9 || d > r1 + r2 + 1e-9 || d < Math.abs(r1 - r2) - 1e-9) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+  const h2 = r1 * r1 - a * a; if (h2 < 0) return [];
+  const h = Math.sqrt(h2), baseAng = Math.atan2(dy, dx);
+  if (h < 1e-9) return [norm2pi(baseAng + Math.acos(Math.max(-1, Math.min(1, a / r1))))];
+  const off = Math.acos(Math.max(-1, Math.min(1, a / r1)));
+  return [norm2pi(baseAng + off), norm2pi(baseAng - off)];
+}
+/** every point (in line-param t, 0..1 clamped) where line index `li` crosses some OTHER entity. */
+function lineCrossingTs(li) {
+  const l = lines[li], a = P(l.p1), b = P(l.p2), out = [];
+  lines.forEach((l2, j) => {
+    if (j === li) return;
+    const r = lineLineIntersectT(a, b, P(l2.p1), P(l2.p2));
+    if (r && r.t > 1e-6 && r.t < 1 - 1e-6 && r.u > -1e-6 && r.u < 1 + 1e-6) out.push(r.t);
+  });
+  sys.circles.forEach((c, ci) => {
+    const ctr = P(c.c);
+    lineCircleIntersectTs(a, b, ctr, c.r).forEach(t => {
+      if (t <= 1e-6 || t >= 1 - 1e-6) return;
+      const pt = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+      if (angleInArc(c, angleOf(ctr, pt))) out.push(t);
+    });
+  });
+  return out.sort((x, y) => x - y);
+}
+/** every angle (radians) where circle `ci` crosses some other line/circle. */
+function circleCrossingAngles(ci) {
+  const c = sys.circles[ci], ctr = P(c.c), out = [];
+  lines.forEach(l => {
+    lineCircleIntersectTs(P(l.p1), P(l.p2), ctr, c.r).forEach(t => {
+      if (t < -1e-6 || t > 1 + 1e-6) return; // only where the crossing line entity actually reaches
+      const pt = [P(l.p1)[0] + t * (P(l.p2)[0] - P(l.p1)[0]), P(l.p1)[1] + t * (P(l.p2)[1] - P(l.p1)[1])];
+      out.push(angleOf(ctr, pt));
+    });
+  });
+  sys.circles.forEach((c2, cj) => {
+    if (cj === ci) return;
+    circleCircleIntersectAngles(ctr, c.r, P(c2.c), c2.r).forEach(a => out.push(a));
+  });
+  return out.map(norm2pi).sort((x, y) => x - y);
 }
 
 // ---------------- building entities ----------------
@@ -170,6 +277,39 @@ function addPointOnLine(lineIdx, worldPt) {
   return pi;
 }
 
+/** Trim tool for a straight line: find every OTHER entity crossing it, work out which bracketed
+ * sub-segment the click fell in, delete that sub-segment and keep the rest as separate lines
+ * (same contract as SolidWorks' "Recortar entidades" on a single click). */
+function trimLineAt(li, wp) {
+  const l = lines[li], a = P(l.p1), b = P(l.p2), dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+  const tClick = len2 > 1e-9 ? ((wp[0] - a[0]) * dx + (wp[1] - a[1]) * dy) / len2 : 0;
+  const bounds = [0, ...lineCrossingTs(li), 1];
+  let lo = 0, hi = 1;
+  for (let i = 0; i < bounds.length - 1; i++) { if (tClick >= bounds[i] - 1e-6 && tClick <= bounds[i + 1] + 1e-6) { lo = bounds[i]; hi = bounds[i + 1]; break; } }
+  if (lo <= 1e-6 && hi >= 1 - 1e-6) { // no crossings at all -- nothing to trim against, just delete the whole line
+    lines.splice(li, 1); return;
+  }
+  const ptAt = t => (t <= 1e-6 ? l.p1 : t >= 1 - 1e-6 ? l.p2 : ensurePoint([a[0] + t * dx, a[1] + t * dy]));
+  const keepIntervals = bounds.slice(0, -1).map((t, i) => [t, bounds[i + 1]]).filter(([s, e]) => !(s >= lo - 1e-6 && e <= hi + 1e-6));
+  lines.splice(li, 1);
+  keepIntervals.forEach(([s, e]) => addLineBetween(ptAt(s), ptAt(e)));
+}
+/** Trim tool for a circle/arc: find every angle where another entity crosses it, work out which
+ * bracketed arc the click fell in, and keep only the complementary arc (single kept-arc model --
+ * see the angleInArc note above for why this doesn't split into several disjoint pieces). */
+function trimCircleAt(ci, wp) {
+  const c = sys.circles[ci], ctr = P(c.c), aClick = angleOf(ctr, wp);
+  const crossings = circleCrossingAngles(ci);
+  if (crossings.length < 2) { sys.circles.splice(ci, 1); return; } // nothing to trim against on this arc
+  let lo = null, hi = null;
+  for (let i = 0; i < crossings.length; i++) {
+    const s = crossings[i], e = crossings[(i + 1) % crossings.length];
+    const span = norm2pi(e - s), off = norm2pi(aClick - s);
+    if (off <= span + 1e-6) { lo = s; hi = e; break; }
+  }
+  if (lo == null) return;
+  c.a0 = hi; c.a1 = lo; // keep the complementary arc (clicked span [lo,hi] removed)
+}
 function countEq(type) {
   return { coincident: 2, horizontal: 1, vertical: 1, distance: 1, radius: 1, parallel: 1, perpendicular: 1,
     angle: 1, equalLength: 1, concentric: 2, tangentLC: 1, tangentCC: 1, pointOnLine: 1, fixedPoint: 2 }[type] || 0;
@@ -191,7 +331,7 @@ svg.addEventListener("pointerdown", e => {
       const p = sys.points[hit.i];
       if (!p.fixed) { drag = { i: hit.i }; svg.setPointerCapture(e.pointerId); }
     } else if (hit.kind === "line") sel.lines.add(hit.i);
-    else sel.circles.add(hit.i);
+    else { sel.circles.add(hit.i); radDrag = { i: hit.i, moved: false, startClient: [e.clientX, e.clientY] }; svg.setPointerCapture(e.pointerId); }
     render();
     return;
   }
@@ -236,6 +376,13 @@ svg.addEventListener("pointerdown", e => {
     pending = null; clearSel();
     return;
   }
+  if (tool === "trim") {
+    const hit = hitTestEdge(wp, 4);
+    if (!hit) return;
+    if (hit.kind === "line") trimLineAt(hit.i, wp); else trimCircleAt(hit.i, wp);
+    resolve(); render();
+    return;
+  }
 });
 svg.addEventListener("pointermove", e => {
   if (dimDrag) {
@@ -259,13 +406,41 @@ svg.addEventListener("pointermove", e => {
     render();
     return;
   }
+  if (radDrag) {
+    if (!radDrag.moved && Math.hypot(e.clientX - radDrag.startClient[0], e.clientY - radDrag.startClient[1]) < 3) return;
+    radDrag.moved = true;
+    const wp = clientToWorld(e), c = sys.circles[radDrag.i];
+    const wasRFixed = c.rFixed;
+    c.rFixed = true; c.r = Math.max(1, pdist(P(c.c), wp));
+    resolve({ maxIter: 30 });
+    c.rFixed = wasRFixed; // release back to free (value stays where it was dragged + solved)
+    render();
+    return;
+  }
   if (pending && (pending.kind === "rect")) { renderPreviewRect(pending.a, clientToWorld(e)); }
   else if (pending && pending.kind === "circle") { renderPreviewCircle(P(pending.center), clientToWorld(e)); }
 });
 window.addEventListener("pointerup", () => {
   if (drag) { resolve(); drag = null; render(); }
+  if (radDrag) { if (radDrag.moved) trySnapTangent(radDrag.i); radDrag = null; render(); }
   if (dimDrag) { dimDrag = null; render(); }
 });
+/** On releasing a dragged circle rim, if it ended up close to a line or another circle, snap it
+ * exactly tangent there -- "arrastra el radio hasta la arista para que ESE sea su radio". */
+function trySnapTangent(ci) {
+  const c = sys.circles[ci], ctr = P(c.c), TOL = 2.5;
+  let bestD = TOL, bestFn = null;
+  lines.forEach((l, li) => {
+    const d = Math.abs(segDist(ctr, P(l.p1), P(l.p2)) - c.r);
+    if (d < bestD) { bestD = d; bestFn = () => sys.constrain({ type: "tangentLC", line: l, center: c.c, circle: ci }); }
+  });
+  sys.circles.forEach((c2, cj) => {
+    if (cj === ci) return;
+    const dCtr = pdist(ctr, P(c2.c)), d = Math.abs(dCtr - (c.r + c2.r));
+    if (d < bestD) { bestD = d; bestFn = () => sys.constrain({ type: "tangentCC", circle1: ci, circle2: cj }); }
+  });
+  if (bestFn) { c.rFixed = false; bestFn(); resolve(); }
+}
 
 function makeRect(a, b) {
   const p0 = sys.addPoint(a[0], a[1], false);
@@ -365,12 +540,12 @@ document.getElementById("delSel").onclick = deleteSelection;
 document.getElementById("clearAll").onclick = () => { sys = new SketchSystemCtor(); lines = []; dims = []; clearSel(); render(); };
 
 function deleteSelection() {
-  // MVP: only support deleting whole lines/circles cleanly; points are left for a later pass
-  // (dangling-reference cleanup is exactly the kind of bookkeeping the OLD engine got wrong --
-  // worth doing carefully later, not rushed here).
   lines = lines.filter((_, i) => !sel.lines.has(i));
   sys.circles = sys.circles.filter((_, i) => !sel.circles.has(i));
-  clearSel();
+  // points: only the ones nothing else still depends on (see pointInUse) actually go away; an
+  // in-use point selected for deletion is silently left alone rather than corrupting the sketch.
+  sel.points.forEach(i => { if (!pointInUse(i)) { sys.points[i].removed = true; sys.points[i].fixed = true; } });
+  resolve(); clearSel();
 }
 
 // ---------------- demo loaders (quick ways to see the two proof scenarios interactively) ----------------
@@ -447,10 +622,20 @@ function render() {
     svg.appendChild(svgEl("line", { class: "ln" + (sel.lines.has(i) ? " sel" : ""), x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] }));
   });
   sys.circles.forEach((c, i) => {
-    const ctr = P(c.c), sc = w2s(ctr[0], ctr[1]);
-    svg.appendChild(svgEl("circle", { class: "circ" + (sel.circles.has(i) ? " sel" : ""), cx: sc[0], cy: sc[1], r: c.r * SCALE }));
+    const ctr = P(c.c), sc = w2s(ctr[0], ctr[1]), cls = "circ" + (sel.circles.has(i) ? " sel" : "");
+    if (c.a0 == null) {
+      svg.appendChild(svgEl("circle", { class: cls, cx: sc[0], cy: sc[1], r: c.r * SCALE }));
+    } else {
+      // trimmed circle -> draw only the kept arc [a0,a1], CCW in world space = CW on screen (y flipped)
+      const sp = w2s(ctr[0] + c.r * Math.cos(c.a0), ctr[1] + c.r * Math.sin(c.a0));
+      const ep = w2s(ctr[0] + c.r * Math.cos(c.a1), ctr[1] + c.r * Math.sin(c.a1));
+      const span = norm2pi(c.a1 - c.a0), large = span > Math.PI ? 1 : 0;
+      const d = `M ${sp[0]} ${sp[1]} A ${c.r * SCALE} ${c.r * SCALE} 0 ${large} 1 ${ep[0]} ${ep[1]}`;
+      svg.appendChild(svgEl("path", { class: cls, d, fill: "none" }));
+    }
   });
   sys.points.forEach((p, i) => {
+    if (p.removed) return;
     const s = w2s(p.x, p.y);
     const cls = "pt " + (sel.points.has(i) ? "sel" : p.fixed ? "fixed" : "free");
     svg.appendChild(svgEl("circle", { class: cls, cx: s[0], cy: s[1], r: 4.5 }));
@@ -475,7 +660,8 @@ function updateStatus() {
   else if (dof > 0) { label = `Sin definir — quedan ${dof} grado(s) de libertad`; color = "var(--blue)"; }
   else if (dof === 0) { label = "Totalmente definido"; color = "#6fd17a"; }
   else { label = `Posiblemente sobre-definido (relaciones redundantes, pero consistentes)`; color = "#ffb84a"; }
-  el.innerHTML = `<b style="color:${color}">●</b> ${label} &nbsp;·&nbsp; puntos: ${sys.points.length} · líneas: ${lines.length} · círculos: ${sys.circles.length} · relaciones: ${sys.constraints.length}`;
+  const livePts = sys.points.filter(p => !p.removed).length;
+  el.innerHTML = `<b style="color:${color}">●</b> ${label} &nbsp;·&nbsp; puntos: ${livePts} · líneas: ${lines.length} · círculos: ${sys.circles.length} · relaciones: ${sys.constraints.length}`;
 }
 
 render();
