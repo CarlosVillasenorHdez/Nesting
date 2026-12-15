@@ -472,13 +472,29 @@ function centerOfPts(pts) {
    panel, or the node x/y panel), the dimension's endpoint moves right along with it instead of
    staying frozen in space. `pairs` is a list of [oldPt, newPt]; any dim endpoint matching an oldPt
    (within tolerance) is moved to the matching newPt. A dim whose endpoint never matches anything
-   that moved is simply left alone -- including one measuring between two arbitrary free points. */
+   that moved is simply left alone -- including one measuring between two arbitrary free points.
+   Client's report: moving a circle as a whole (its centre handle) also shifted a Cota measuring an
+   UNRELATED rectangle face that the circle merely crossed. Root cause: autoIntersect() deliberately
+   inserts the SAME crossing coordinate into BOTH paths at an intersection (one point on the circle's
+   own ring, one on the rectangle's edge) -- so when only the circle moves, `pairs` still legitimately
+   contains that old coordinate (it WAS one of the circle's own points), but a Cota endpoint sitting
+   on the rectangle's copy of that exact coordinate matched it too, even though the rectangle itself
+   never moved. Fix: after the move, only trust an (old,new) pair if nothing else in the sketch is
+   still sitting at the old spot -- if some OTHER, untouched point is still there, that's the shared-
+   coordinate case, and whatever a dim is anchored to at that spot belongs to the thing that didn't
+   move, not the thing that did. */
 function syncDimsTo(pairs) {
   if (!pairs || !pairs.length) return;
+  const stillOccupied = pt => ST.box.paths.some(p => p.pts.some(q => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 0.05));
   (ST.box.dims || []).forEach(m => {
     ["a", "b"].forEach(k => {
       const q = m[k];
-      for (const [o, n] of pairs) { if (Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.05) { m[k] = n.slice(); return; } }
+      for (const [o, n] of pairs) {
+        if (Math.hypot(q[0] - o[0], q[1] - o[1]) < 0.05) {
+          if (stillOccupied(o)) return; // some other, untouched entity is still at the old spot -- ambiguous, leave this dim alone
+          m[k] = n.slice(); return;
+        }
+      }
     });
   });
 }
@@ -496,7 +512,14 @@ function closedShapeInfo(pi) {
   const [cx, cy] = centerOfPts(p.pts);
   const rs = p.pts.map(q => Math.hypot(q[0] - cx, q[1] - cy)), rAvg = rs.reduce((a, b) => a + b, 0) / rs.length;
   const spread = Math.max(...rs) - Math.min(...rs);
-  return (rAvg > 0.05 && spread < Math.max(0.05, rAvg * 0.015)) ? { pi, cx, cy, r: rAvg } : null;
+  // tolerance widened from 0.05mm/1.5% (client's report: a circle that had been moved/resized and
+  // crossed other geometry a few times gradually lost circle recognition -- each autoIntersect()
+  // crossing lands a hair inside the true circle (chord sagitta of the 64-gon approximation) and
+  // each resize/move round-trips through rnd2()'s 2-decimal rounding, and apparently that can add
+  // up past the old tolerance over several edits. 0.08mm/3% keeps comfortably rejecting an actual
+  // non-circular 8+-point shape (which would be off by a visible fraction of its own size, not a
+  // fraction of a millimetre) while giving a genuine circle enough room to survive ordinary editing.
+  return (rAvg > 0.05 && spread < Math.max(0.08, rAvg * 0.03)) ? { pi, cx, cy, r: rAvg } : null;
 }
 
 /* ------------------------------------------------------------------------------------------------

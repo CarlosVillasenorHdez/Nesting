@@ -663,6 +663,37 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.44 — Mover un círculo que cruza un rectángulo ya no mueve la cota del rectángulo; el reconocimiento de círculo aguanta más ediciones
+
+El cliente reportó (con capturas) que al mover un círculo completo (arrastrando su centro) que
+cruzaba un rectángulo cercano, una Cota que medía una cara del rectángulo se movía sola, sin que
+el rectángulo en sí se hubiera movido. Causa raíz: `autoIntersect()` inserta a propósito la MISMA
+coordenada del cruce en las DOS figuras por separado (un punto en el anillo del círculo, otro en
+la arista del rectángulo) — correcto para dibujar el cruce, pero `syncDimsTo()` (la función que
+mantiene una Cota "pegada" al nodo donde está puesta) solo comparaba por coordenada, sin saber a
+qué figura pertenecía cada una. Si el extremo de una Cota del rectángulo coincidía con esa
+coordenada compartida, se movía junto con el círculo solo porque la copia del círculo en ESE mismo
+punto sí era parte de lo que legítimamente se estaba moviendo. Arreglado: `syncDimsTo()` ahora solo
+confía en un par (posición vieja, posición nueva) si, después del movimiento, nada más en el
+boceto sigue ocupando la posición vieja — si alguna otra figura que NO se movió sigue exactamente
+ahí, lo que una Cota tenga anclado en ese punto es de esa otra figura, no de la que se arrastró.
+
+De paso, se investigó el otro síntoma de la misma captura: que el círculo "se le hicieron nodos" y
+se pudo deformar en una figura rara arrastrando cada uno. El código ya protege esto (un círculo
+detectado por `closedShapeInfo()` solo expone UN mango -- su centro -- nunca sus 64 puntos de
+la aproximación poligonal); en las pruebas no se logró romper esa protección con el cruce normal
+circulo-rectángulo, pero si varias ediciones seguidas (mover + cruzar + redimensionar, repetido)
+acumulan suficiente margen de redondeo, el criterio de "qué tan redondo es" podía perder el margen
+y dejar de reconocerlo como círculo. Se amplió esa tolerancia (de 0.05&nbsp;mm/1.5% a 0.08&nbsp;mm/3%
+de spread) para darle más colchón a ediciones repetidas sin arriesgar que una figura realmente NO
+circular (un polígono de 8+ lados) se confunda con un círculo. Si vuelve a pasar, lo ideal es
+mandar el archivo/export exacto de ese momento para encontrar el disparador preciso.
+
+Pruebas nuevas: `tests/ui_circle_crossshape_dim_test.py` (reproduce el bug exacto con un clic real
+de arrastre sobre el centro del círculo, confirmado que falla sin el fix y pasa con él) y
+`tests/ui_dim_cross_shape_test.py`. Sin regresiones en el resto del suite (cotas, círculo, radio,
+anclas, relaciones, Suaje).
+
 ## v0.10.43 — Botón "Editar líneas" duplicado en la pestaña Suaje (y el que se veía bien era el que fallaba)
 
 El cliente reportó que al entrar a la pestaña Suaje (viendo el resultado de un nesting, modo
