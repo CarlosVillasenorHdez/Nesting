@@ -663,6 +663,36 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.50 — Botón "?" junto a "Tipo de línea" en el editor: explica Corte/Hendido/Perforado/Zurco donde se eligen
+
+El cliente pidió una guía para diferenciar Corte, Hendido, Perforación y Zurco al editar un suaje a
+mano — sabe que "Corte" es la orilla real de la caja, pero no cuál usar para un doblez, para la
+solapa de pegado, para el sangrado, etc. Resulta que esa guía YA EXISTE: el "Glosario" del encabezado
+(arriba a la derecha, visible en cualquier pantalla, incluida el editor) ya trae a Corte, Hendido,
+Perforado, Sangrado y Zurcos de pegado explicados con dibujo — el cliente simplemente no lo había
+visto, porque no hay ningún indicio en el editor de que ese glosario responda justo la pregunta que
+se hace ahí (cuál tipo usar al convertir una línea).
+
+En vez de escribir una guía nueva, se conectó la ya existente al lugar exacto donde se necesita:
+junto al selector "Tipo de línea" / "Convertir a" (el mismo que se resaltó en v0.10.49 para "Cambiar
+tipo") ahora hay un botón "?" que abre la misma ficha ilustrada del Glosario — Corte, Hendido,
+Perforado o Zurco, la que esté elegida en ese momento en el selector — sin salir del editor. Cambiar
+la selección y volver a pulsar "?" muestra la ficha del nuevo tipo. El mecanismo (`qb()`/`showPop()`,
+en `static/app.js`) ya existía y se usa en toda la pantalla de nesting; solo hacía falta un botón ahí
+que no estaba. El color del ejemplo en la ficha del Glosario puede no coincidir pixel a pixel con el
+color que se ve en el editor (son ilustraciones genéricas compartidas, no capturas reales) — vale la
+pena saberlo si alguna vez se reporta como inconsistencia, pero no afecta el texto explicativo.
+
+Sin cambios en la lógica de dibujo ni en los tipos de línea en sí — solo un punto de entrada nuevo a
+contenido que ya existía. Verificado en navegador real: el botón abre la ficha correcta para cada uno
+de los 4 tipos, y vuelve a mostrar la correcta tras cambiar la selección; sin errores de consola.
+Regresión completa del editor (`ui_fillet_test`, `ui_bulge_test`, `ui_dim_visual_line_test`,
+`ui_anchor_test`, `ui_relations_test`, `ui_smartdim_test`, `ui_dim_cross_shape_test`,
+`ui_dim_self_size_test`, `ui_dim_rigid_shape_test`, `ui_circleobj_test`, `ui_trim_isolated_test`,
+`ui_circle_crossshape_dim_test`, `ui_rect_corner_test`, `ui_dim_pin_test`,
+`ui_relation_survives_weld_test`, `ui_weld_relid_test`, `ui_angle_field_test`, `ui_centerviz_test`) —
+sin regresiones.
+
 ## v0.10.49 — Barra de herramientas del editor agrupada por función; "Cambiar tipo" ahora señala dónde elegir el tipo nuevo
 
 El cliente reportó, sobre la v0.10.48, dos cosas distintas: que la barra de herramientas del editor

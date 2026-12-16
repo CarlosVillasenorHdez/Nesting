@@ -390,12 +390,15 @@ function renderEdTools() {
     <span class="grp">${btn(["del", "e_del"])}</span>
     <span class="sep"></span>
     <span class="typesel${onRole ? " hl" : ""}"><span class="lbl">${esc(t(onRole ? "e_type_lbl_role" : "e_type_lbl"))}</span>
-    <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select></span>
+    <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>${qb(E.role)}</span>
     ${E.tool === "rel" ? `<span class="lbl">${esc(t("e_rel"))}:</span><select id="edRelType">${relTypes.map(r => `<option value="${r}" ${E.relType === r ? "selected" : ""}>${esc(t("e_rel_" + r))}</option>`).join("")}</select>` : ""}
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
   $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.filletSel = null; E.bulgeSel = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
-  $("edRole").onchange = e => { E.role = e.target.value; }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
+  // Re-render on change (not just set E.role) so the "?" button right next to the selector always
+  // explains whichever type is picked right now -- e.g. switch from Corte to Zurco and the "?"
+  // switches with it, instead of staying pinned to whatever was selected when the toolbar was built.
+  $("edRole").onchange = e => { E.role = e.target.value; renderEdTools(); }; $("edUndo").onclick = undoEd; $("edRedo").onclick = redoEd;
   if ($("edRelType")) $("edRelType").onchange = e => { E.relType = e.target.value; E.relPicks = []; hintEd(); render(); };
 }
 function hintEd() {
