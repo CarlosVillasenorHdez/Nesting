@@ -663,6 +663,49 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.51 — Nueva herramienta "Desfase": una línea paralela a un corte con esquinas, en un clic
+
+El cliente reportó, con captura, lo difícil que fue dibujar una línea de Hendido paralela a un Corte
+que da vuelta en una esquina (varios segmentos en zigzag): tuvo que colocar cada nodo a mano y
+acotar CADA tramo recto por separado a la misma distancia (se ven cuatro cotas de "2.1 mm" repetidas
+en su captura) — tedioso, y solo tan preciso como cada Cota individual. Pidió "un flujo de trabajo
+más sencillo para este tipo de ajustes".
+
+**Nueva herramienta "Desfase"** (grupo Modificar, junto a "Lado curvo"): clic en cualquier línea y la
+herramienta seguida TODO el tramo conectado que pasa por ahí (mismo tipo de línea, se detiene en una
+ramificación o en un extremo suelto — así nunca adivina de más en un cruce ambiguo), muestra ese
+tramo resaltado en morado, y con una distancia + un checkbox "Hacia adentro" + un tipo de línea nuevo
+agrega una línea paralela exacta a TODO el tramo de una sola vez, con las esquinas correctamente
+"inglete" (la intersección real de cada par de segmentos desfasados vecinos, no dos tramos paralelos
+sueltos). Si la línea clicada es una figura CERRADA (un rectángulo, un contorno importado), desfasa
+el contorno completo de una vez — misma convención que "Cambiar tipo"/Borrar ya usan para cerrado vs.
+abierto. La línea original no se toca; el resultado se agrega como una línea nueva.
+
+Implementación (`static/studio.js`): `chainFromPath(pi0)` arma la cadena caminando por nodos
+compartidos entre paths del mismo rol (`g`), deteniéndose en cuanto un nodo tiene más de un vecino
+sin usar (rama) o ninguno (extremo); `offsetChainPts()` desfasa cada segmento con la MISMA rotación
+de normal para toda la cadena (no recalculada por segmento, para no voltearse en una esquina cóncava)
+y calcula cada vértice interior como la intersección real de las dos rectas infinitas vecinas (con
+respaldo al punto bruto si son casi paralelas); `applyOffset()` agrega el resultado como un path
+nuevo y corre weldCollinear/autoIntersect/solveConstraints como cualquier otra herramienta.
+
+Probado en navegador real (`tests/ui_offset_test.py`, 3 escenarios): (1) una cadena de 3 segmentos en
+escalera se desfasa como un solo trazo, cada vértice a exactamente 5mm de su segmento original (medido
+contra la recta infinita, no el segmento recortado); (2) una 4ta línea del mismo tipo compartiendo un
+nodo con la cadena (una ramificación real) detiene correctamente el recorrido ahí, sin arrastrarla;
+(3) un rectángulo cerrado se desfasa completo, "Hacia adentro" lo encoge como se espera. Nota para
+quien repita pruebas similares: los dos primeros intentos de este mismo test fallaron por motivos NO
+relacionados con la herramienta — una `ST.box.paths = []` directa (saltándose el flujo normal de la
+app) deja el render en un estado vacío que ya tenía un bug preexistente (ancho/alto negativo de un
+`<rect>` por un bbox mal calculado sobre un arreglo vacío), y coordenadas de prueba que sin querer
+caían encima de la plantilla de caja ya presente provocaban cruces reales con ESA geometría, no con
+la del test. Ninguno de los dos es un bug de esta función. Regresión completa del editor
+(`ui_fillet_test`, `ui_bulge_test`, `ui_dim_visual_line_test`, `ui_anchor_test`, `ui_relations_test`,
+`ui_smartdim_test`, `ui_dim_cross_shape_test`, `ui_dim_self_size_test`, `ui_dim_rigid_shape_test`,
+`ui_circleobj_test`, `ui_trim_isolated_test`, `ui_circle_crossshape_dim_test`, `ui_rect_corner_test`,
+`ui_dim_pin_test`, `ui_relation_survives_weld_test`, `ui_weld_relid_test`, `ui_angle_field_test`,
+`ui_centerviz_test`) — sin regresiones.
+
 ## v0.10.50 — Botón "?" junto a "Tipo de línea" en el editor: explica Corte/Hendido/Perforado/Zurco donde se eligen
 
 El cliente pidió una guía para diferenciar Corte, Hendido, Perforación y Zurco al editar un suaje a

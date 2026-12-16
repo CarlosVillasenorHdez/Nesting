@@ -16,7 +16,8 @@ Object.assign(I18N.en, {
   d_save: "Save to catalogue", d_save_new: "Save as new", d_open_cat: "Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "Send to nesting", d_load: "Load a file to edit",
   d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
-  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_rect: "Rectangle", e_dim: "Dimension", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_fillet: "Round corner", e_bulge: "Curved side", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type", e_type_lbl_role: "Convert to", e_grp_sel: "Select", e_grp_draw: "Draw", e_grp_edit: "Modify", e_grp_annot: "Annotate",
+  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_rect: "Rectangle", e_dim: "Dimension", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_fillet: "Round corner", e_bulge: "Curved side", e_offset: "Offset", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type", e_type_lbl_role: "Convert to", e_grp_sel: "Select", e_grp_draw: "Draw", e_grp_edit: "Modify", e_grp_annot: "Annotate",
+  e_offset_dist: "Distance", e_offset_apply: "✓ Offset", e_offset_inward: "Inward", e_offset_type: "New type", e_offset_hint: "Line selected — this picks up the WHOLE connected run through it (stops at a branch or a dead end), so one click handles a multi-segment corner at once.", e_offset_nochain: "Couldn't trace a line there.", e_offset_degenerate: "That shape can't be offset by that amount — a segment collapsed to zero length. Try a smaller distance.",
   e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
   e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels. Switches to Nodes once the circle is placed, so you can select or delete it right away.",
   e_hint_rect: "Click one corner, then the opposite corner (shown live). Esc cancels. Switches to Nodes once it's placed.",
@@ -25,6 +26,7 @@ Object.assign(I18N.en, {
   e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "First pick the new type in \"Convert to\", on the right (highlighted while this tool is active). Then click a closed shape (a circle, a rectangle) to turn the whole thing into it — it's highlighted. On an open line, a click only changes that one stretch, so a single line can mix types.", e_hint_split: "Click a line to add a node there.",
   e_hint_fillet: "Click a corner (where two straight edges meet) to round it off — type the radius and press Enter.",
   e_hint_bulge: "Click a straight side to turn it into a curve — type the radius and press Enter. The minimum radius (half the side's length) gives an exact semicircle.",
+  e_hint_offset: "Click any line — the tool traces the whole connected run through it (stops at a branch or a dead end), type a distance, and a new, exactly parallel line is added alongside it, corners and all. Nothing about the original is touched.",
   e_trim_none: "No crossing found on that line to trim to.",
   e_fillet_radius: "Radius", e_fillet_apply: "✓ Round off", e_fillet_toolarge: "That radius is too large for this corner — the edges aren't long enough. Try a smaller one.", e_fillet_straight: "This corner is a straight line (or a dead end) — there's nothing to round off.", e_fillet_hint: "Corner between two edges. The nearer edge's own length limits how large the radius can be.",
   e_bulge_apply: "✓ Curve it", e_bulge_toosmall: "That radius is too small for this side — the minimum is half its length (an exact semicircle). Try a larger one.", e_bulge_straight: "This side has no length — there's nothing to curve.", e_bulge_concave: "Concave (curves inward)", e_bulge_hint: "Straight side selected. The minimum radius is half its length (an exact semicircle); a larger one gives a shallower curve.",
@@ -48,7 +50,8 @@ Object.assign(I18N.es, {
   d_save: "Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "Enviar a nesting", d_load: "Cargar un archivo para editar",
   d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
-  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_rect: "Rectángulo", e_dim: "Cota", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_fillet: "Redondear esquina", e_bulge: "Lado curvo", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea", e_type_lbl_role: "Convertir a", e_grp_sel: "Seleccionar", e_grp_draw: "Dibujar", e_grp_edit: "Modificar", e_grp_annot: "Anotar",
+  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_rect: "Rectángulo", e_dim: "Cota", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_fillet: "Redondear esquina", e_bulge: "Lado curvo", e_offset: "Desfase", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea", e_type_lbl_role: "Convertir a", e_grp_sel: "Seleccionar", e_grp_draw: "Dibujar", e_grp_edit: "Modificar", e_grp_annot: "Anotar",
+  e_offset_dist: "Distancia", e_offset_apply: "✓ Desfasar", e_offset_inward: "Hacia adentro", e_offset_type: "Tipo nuevo", e_offset_hint: "Línea seleccionada — se toma TODO el tramo conectado que pasa por ahí (se detiene en una ramificación o un extremo suelto), así que un clic basta para una esquina de varios segmentos.", e_offset_nochain: "No se pudo seguir una línea ahí.", e_offset_degenerate: "Esa figura no se puede desfasar esa distancia — un segmento colapsaría a longitud cero. Prueba con una distancia menor.",
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
   e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela. Al terminar pasa a Nodos, para que puedas seleccionar o borrar el círculo de una vez.",
   e_hint_rect: "Clic en una esquina y clic otra vez en la esquina opuesta (se ve en vivo). Esc cancela. Al terminar pasa a Nodos.",
@@ -57,6 +60,7 @@ Object.assign(I18N.es, {
   e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Primero elige el tipo nuevo en \"Convertir a\", a la derecha (se resalta mientras esta herramienta está activa). Luego clic en una figura cerrada (un círculo, un rectángulo) para convertirla completa — se resalta. En una línea abierta, el clic solo cambia ese tramo, así una misma línea puede mezclar tipos.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_hint_fillet: "Clic en una esquina (donde se juntan dos bordes rectos) para redondearla — escribe el radio y presiona Enter.",
   e_hint_bulge: "Clic en un lado recto para volverlo curvo — escribe el radio y presiona Enter. El radio mínimo (mitad del largo del lado) da un semicírculo exacto.",
+  e_hint_offset: "Clic en cualquier línea — la herramienta sigue todo el tramo conectado que pasa por ahí (se detiene en una ramificación o en un extremo suelto), escribe una distancia, y se agrega una línea nueva, exactamente paralela, con todo y esquinas. El original no se toca.",
   e_trim_none: "No se encontró un cruce en esa línea para recortar.",
   e_fillet_radius: "Radio", e_fillet_apply: "✓ Redondear", e_fillet_toolarge: "Ese radio es demasiado grande para esta esquina — los bordes no son lo bastante largos. Prueba con uno más chico.", e_fillet_straight: "Esta esquina es una línea recta (o una punta suelta) — no hay nada que redondear.", e_fillet_hint: "Esquina entre dos bordes. El borde más corto limita qué tan grande puede ser el radio.",
   e_bulge_apply: "✓ Curvar", e_bulge_toosmall: "Ese radio es demasiado chico para este lado — el mínimo es la mitad de su largo (da un semicírculo exacto). Prueba con uno más grande.", e_bulge_straight: "Este lado no tiene largo — no hay nada que curvar.", e_bulge_concave: "Cóncavo (curva hacia adentro)", e_bulge_hint: "Lado recto seleccionado. El radio mínimo es la mitad de su largo (semicírculo exacto); uno mayor da una curva más suave.",
@@ -341,6 +345,7 @@ const ED_ICON = {
   rel: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="3" x2="2" y2="13"/><line x1="6" y1="3" x2="6" y2="13"/><line x1="10" y1="4" x2="14" y2="12"/></svg>`,
   fillet: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 12V7a5 5 0 0 1 5-5h5"/></svg>`,
   bulge: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4.5h3M10.5 4.5h3M2.5 4.5v7M13.5 4.5v7M2.5 11.5h3M10.5 11.5h3"/><path d="M5.5 4.5a4 4 0 0 1 5 0"/></svg>`,
+  offset: `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 11 7 4h5"/><path d="M4.3 13 9 6h3" stroke-dasharray="2.4 1.8"/></svg>`,
 };
 /* while placing or editing geometry (anything but Nodes) the pointer becomes a drafting crosshair,
    like the pencil/cross cursor in SolidWorks or AutoCAD, so it's obvious a click will place or
@@ -374,7 +379,7 @@ function renderEdTools() {
   const toolGroups = [
     { lbl: "e_grp_sel", tools: [["move", "e_move"]] },
     { lbl: "e_grp_draw", tools: [["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"]] },
-    { lbl: "e_grp_edit", tools: [["trim", "e_trim"], ["split", "e_split"], ["fillet", "e_fillet"], ["bulge", "e_bulge"], ["role", "e_role"]] },
+    { lbl: "e_grp_edit", tools: [["trim", "e_trim"], ["split", "e_split"], ["fillet", "e_fillet"], ["bulge", "e_bulge"], ["offset", "e_offset"], ["role", "e_role"]] },
     { lbl: "e_grp_annot", tools: [["dim", "e_dim"], ["rel", "e_rel"]] },
   ];
   const btn = ([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${ED_ICON[k]}<span>${esc(t(l))}</span></button>`;
@@ -394,7 +399,7 @@ function renderEdTools() {
     ${E.tool === "rel" ? `<span class="lbl">${esc(t("e_rel"))}:</span><select id="edRelType">${relTypes.map(r => `<option value="${r}" ${E.relType === r ? "selected" : ""}>${esc(t("e_rel_" + r))}</option>`).join("")}</select>` : ""}
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
-  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.filletSel = null; E.bulgeSel = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
+  $("edOff").onclick = endEdit; $("edCancel").onclick = cancelEdit; EL.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { E.tool = b.dataset.tool; E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.filletSel = null; E.bulgeSel = null; E.offsetSel = null; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); render(); });
   // Re-render on change (not just set E.role) so the "?" button right next to the selector always
   // explains whichever type is picked right now -- e.g. switch from Corte to Zurco and the "?"
   // switches with it, instead of staying pinned to whatever was selected when the toolbar was built.
@@ -1079,6 +1084,27 @@ function showBulgePanel() {
   $("ebR").onkeydown = ev => { if (ev.key === "Enter") apply(); };
   $("ebApply").onclick = apply;
 }
+function showOffsetPanel() {
+  const p = $("edPanel"), sel = E.offsetSel; if (!sel) { p.style.display = "none"; return; }
+  const ch = chainFromPath(sel.pi0); if (!ch) { E.offsetSel = null; p.style.display = "none"; return; }
+  if (p.style.display !== "none" && p.contains(document.activeElement)) return;
+  p.style.display = "flex";
+  const dflt = E.lastOffsetDist || 2;
+  p.innerHTML = `<b>${esc(t("e_offset"))}</b> <span style="color:#868e96;font-size:12px">${esc(t("e_offset_hint"))}</span>
+    ${esc(t("e_offset_dist"))} <input type="number" step="0.1" min="0.01" id="eoD" value="${dflt}" style="width:80px"> mm
+    <label style="margin-left:8px;font-size:13px"><input type="checkbox" id="eoInward"> ${esc(t("e_offset_inward"))}</label>
+    <span class="lbl" style="margin-left:8px">${esc(t("e_offset_type"))}</span>
+    <select id="eoRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
+    <button class="btn sm pri" id="eoApply">${esc(t("e_offset_apply"))}</button>`;
+  const apply = () => {
+    const D = parseFloat($("eoD").value); if (!isFinite(D) || D <= 0) return;
+    const sel2 = E.offsetSel; if (!sel2) return;
+    E.lastOffsetDist = D;
+    if (applyOffset(sel2.pi0, D, $("eoInward").checked, $("eoRole").value)) { E.offsetSel = null; p.style.display = "none"; render(); }
+  };
+  $("eoD").onkeydown = ev => { if (ev.key === "Enter") apply(); };
+  $("eoApply").onclick = apply;
+}
 function snapEd(px, py, ortho, from, skip) {
   let x = wx(px), y = wy(py), best = null, bd = 10;
   ST.box.paths.forEach((p, pi) => p.pts.forEach((q, ni) => { if (skip && skip.some(s => s.pi === pi && s.ni === ni)) return; const d = Math.hypot(sx(q[0]) - px, sy(q[1]) - py); if (d < bd) { bd = d; best = q; } }));
@@ -1501,6 +1527,90 @@ function applyBulge(pi, si, sj, R, outward) {
   weldCollinear(); autoIntersect(); solveConstraints(); syncSoon();
   return true;
 }
+/* Desfase (offset): the user's own complaint was that drawing a parallel line next to a cut that
+   bends at a corner meant placing every node by hand and dimensioning EACH straight stretch to the
+   same distance separately -- tedious, and only as accurate as each individual Cota. This walks the
+   WHOLE connected run of same-role open lines through the one clicked (stopping at any branch or
+   dead end, so it never guesses past an ambiguous junction), and offsets every stretch of it by one
+   distance in one shot, mitering the corners properly (as a true line-line intersection of each
+   pair of neighbouring offset segments, not just two disconnected parallel stretches) -- the same
+   thing a CAD "offset" tool does to a polyline. The clicked lines themselves are left untouched; the
+   result is added as one brand-new path. Only paths that are still exactly 2+ points and share the
+   SAME role as the one you clicked are followed -- mixing a cut and a crease into one offset run
+   wouldn't mean anything. */
+function chainFromPath(pi0) {
+  const P = ST.box.paths, p0 = P[pi0]; if (!p0 || p0.pts.length < 2) return null;
+  if (p0.closed) return { pis: [pi0], pts: p0.pts.map(q => q.slice()), closed: true, role: p0.g };
+  const role = p0.g, used = new Set([pi0]);
+  let chain = p0.pts.map(q => q.slice());
+  const neighborsOf = end => P.map((q, i) => ({ q, i })).filter(({ q, i }) => !used.has(i) && !q.closed && q.g === role && q.pts.length >= 2
+    && (samePt(q.pts[0], end) || samePt(q.pts[q.pts.length - 1], end)));
+  const extend = fromFront => {
+    let guard = 0;
+    while (guard++ < 500) {
+      const end = fromFront ? chain[0] : chain[chain.length - 1];
+      const hits = neighborsOf(end); if (hits.length !== 1) break; // 0 = dead end, 2+ = branch -> stop either way
+      const { q, i } = hits[0]; used.add(i);
+      // Orient q's own points so the end that matches `end` lands where it needs to for a clean
+      // concat (last, when prepending; first, when appending) -- then drop that duplicate point.
+      if (fromFront) {
+        const seq = (samePt(q.pts[q.pts.length - 1], end) ? q.pts : q.pts.slice().reverse()).map(pt => pt.slice());
+        chain = seq.slice(0, -1).concat(chain);
+      } else {
+        const seq = (samePt(q.pts[0], end) ? q.pts : q.pts.slice().reverse()).map(pt => pt.slice());
+        chain = chain.concat(seq.slice(1));
+      }
+    }
+  };
+  extend(false); extend(true);
+  return { pis: Array.from(used), pts: chain, closed: false, role };
+}
+/* +1/-1 scaling for a segment's (A,B) direction rotated 90° -- "outward" meaning per offsetChainPts'
+   own convention below (so the two always agree on which literal direction counts as which). */
+function chainOutwardSign(pts) {
+  let cx = 0, cy = 0; pts.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= pts.length; cy /= pts.length;
+  const A = pts[0], B = pts[1] || pts[0], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L, uy = dy / L, nx = uy, ny = -ux, mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+  return ((mx - cx) * nx + (my - cy) * ny) >= 0;
+}
+/* Offsets an (open or closed) chain of points by `dist` along one consistent side -- the SAME
+   rotation of each segment's own direction for every segment, not re-derived per segment (that's
+   what keeps a concave corner from flipping to the wrong side). Each new vertex is the actual
+   line-line intersection of its two neighbouring offset segments (a true CAD miter join), falling
+   back to the raw offset endpoint only in the degenerate case of two near-parallel segments. */
+function offsetChainPts(pts, dist, outward, closed) {
+  const n = pts.length; if (n < 2) return null;
+  const nseg = closed ? n : n - 1, segs = [];
+  for (let i = 0; i < nseg; i++) {
+    const A = pts[i], B = pts[(i + 1) % n], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
+    if (L < 1e-6) return null;
+    const ux = dx / L, uy = dy / L, nx = outward ? uy : -uy, ny = outward ? -ux : ux;
+    segs.push([[A[0] + nx * dist, A[1] + ny * dist], [B[0] + nx * dist, B[1] + ny * dist]]);
+  }
+  const lineX = (a1, a2, b1, b2) => {
+    const d1x = a2[0] - a1[0], d1y = a2[1] - a1[1], d2x = b2[0] - b1[0], d2y = b2[1] - b1[1], den = d1x * d2y - d1y * d2x;
+    if (Math.abs(den) < 1e-9) return null;
+    const tt = ((b1[0] - a1[0]) * d2y - (b1[1] - a1[1]) * d2x) / den;
+    return [a1[0] + tt * d1x, a1[1] + tt * d1y];
+  };
+  const R = p => [rnd2(p[0]), rnd2(p[1])], out = [];
+  if (!closed) out.push(R(segs[0][0]));
+  for (let i = 0; i < nseg; i++) {
+    if (closed || i < nseg - 1) { const j = (i + 1) % nseg, ip = lineX(segs[i][0], segs[i][1], segs[j][0], segs[j][1]); out.push(R(ip || segs[i][1])); }
+  }
+  if (!closed) out.push(R(segs[nseg - 1][1]));
+  return out;
+}
+function applyOffset(pi0, dist, inward, role) {
+  const ch = chainFromPath(pi0); if (!ch) { toast(t("e_offset_nochain"), true); return false; }
+  const outward = inward ? !chainOutwardSign(ch.pts) : chainOutwardSign(ch.pts);
+  const pts = offsetChainPts(ch.pts, dist, outward, ch.closed);
+  if (!pts) { toast(t("e_offset_degenerate"), true); return false; }
+  push();
+  ST.box.paths.push({ g: role, closed: ch.closed, pts });
+  weldCollinear(); autoIntersect(); solveConstraints(); syncSoon();
+  return true;
+}
 /* CAD-style pencil cursor: a small crosshair through the exact point the next click will land on,
    plus a ring around it (bigger when it has snapped onto an existing node, like a drafting program). */
 function cursorMark(pt) {
@@ -1685,6 +1795,7 @@ svg.addEventListener("pointerdown", e => {
     E.filletSel = { pi: hn.pi, ni }; showFilletPanel(); render(); return;
   }
   if (E.tool === "bulge" && hs) { E.bulgeSel = { pi: hs.pi, si: hs.si, sj: hs.sj }; showBulgePanel(); render(); return; }
+  if (E.tool === "offset" && hs) { E.offsetSel = { pi0: hs.pi }; showOffsetPanel(); render(); return; }
 }, true);
 svg.addEventListener("pointermove", e => {
   if (!E.on || state.tab !== "die" || E.space) return;
@@ -1776,7 +1887,7 @@ document.addEventListener("keydown", e => {
   if (!E.on || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redoEd() : undoEd(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEd(); }
-  else if (e.key === "Escape") { E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.filletSel = null; E.bulgeSel = null; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
+  else if (e.key === "Escape") { E.pend = null; E.pendAnchor = null; E.pendPx = null; E.sel = null; E.seg = null; E.selDim = null; E.selRel = null; E.relPicks = []; E.filletSel = null; E.bulgeSel = null; E.offsetSel = null; E.tool = "move"; $("edPanel").style.display = "none"; renderEdTools(); hintEd(); showNodePanel(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.selDim !== null && E.selDim !== undefined) { push(); ST.box.dims.splice(E.selDim, 1); E.selDim = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.selRel !== null && E.selRel !== undefined) { push(); ST.box.constraints.splice(E.selRel, 1); E.selRel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
   else if ((e.key === "Delete" || e.key === "Backspace") && E.sel && E.sel.circle) { push(); ST.box.paths.splice(E.sel.pi, 1); E.sel = null; $("edPanel").style.display = "none"; syncSoon(); render(); }
@@ -2085,6 +2196,15 @@ function editorSvg() {
     if (E.cur) o += cursorMark(E.cur);
   }
   if ((E.tool === "trim" || E.tool === "bulge") && E.hov && E.hov.si !== undefined) { const p = P[E.hov.pi]; if (p) { const a = p.pts[E.hov.si], b = p.pts[E.hov.sj]; if (a && b) o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#e03131" stroke-width="4" stroke-opacity=".55" stroke-dasharray="6 4"/>`; } }
+  // Offset highlights the WHOLE chain a click would act on (not just the one hovered segment) --
+  // that's the point of the tool: show, before committing to anything, exactly how far one click
+  // reaches through connected corners, so there's no surprise about how much is about to be offset.
+  if (E.tool === "offset" && E.hov && E.hov.si !== undefined) {
+    const ch = chainFromPath(E.hov.pi);
+    if (ch) { const segN = ch.closed ? ch.pts.length : ch.pts.length - 1;
+      for (let i = 0; i < segN; i++) { const a = ch.pts[i], b = ch.pts[(i + 1) % ch.pts.length];
+        o += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#7048e8" stroke-width="4" stroke-opacity=".5" stroke-dasharray="6 4"/>`; } }
+  }
   /* manually-placed dimensions: permanent CAD-style annotations the user drops with the "dim" tool,
      kept separate from the cut/crease/perf/groove geometry so they never affect the dieline itself. */
   (ST.box.dims || []).forEach((m, mi) => {
