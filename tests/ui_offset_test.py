@@ -119,6 +119,29 @@ with sync_playwright() as p:
     assert abs(w - (80 - 8)) < 0.2 and abs(h - (60 - 8)) < 0.2, f"'Hacia adentro' by 4mm a side should shrink each dimension by 8mm, got {w}x{h}"
     print("3. closed shape offsets as a whole outline, 'Hacia adentro' shrinks it as expected -- OK")
 
+    # ---- 4. a near-duplicate vertex (a hair's-width apart, the kind a tessellated circle can end
+    #         up with after a few autoIntersect/weldCollinear passes) must not block the whole
+    #         offset -- it should just be dropped, not reported as "a segment would collapse" ----
+    pg.evaluate("push(); ST.box.paths = [];")
+    pi4 = pg.evaluate("""(() => {
+      push();
+      const pts = circlePts(100, 100, 40);
+      pts.splice(10, 0, [pts[10][0] + 0.0001, pts[10][1] + 0.0001]);
+      ST.box.paths.push({ g: 'cut', closed: true, pts });
+      syncSoon(); render();
+      return ST.box.paths.length - 1;
+    })()""")
+    pg.click('[data-tool="offset"]')
+    midCirc = to_client(100, 140)  # bottom of the circle, r=40 so (100,60) to (100,140) is the rim
+    pg.mouse.click(midCirc[0], midCirc[1]); pg.wait_for_timeout(100)
+    pg.wait_for_selector("#eoD")
+    pg.fill("#eoD", "5")
+    pg.click("#eoApply"); pg.wait_for_timeout(150)
+    paths_after = pg.evaluate("ST.box.paths")
+    assert len(paths_after) == 2, f"a near-duplicate vertex must be silently dropped, not block the offset -- got {len(paths_after)} paths: {paths_after}"
+    assert paths_after[1]["closed"] and len(paths_after[1]["pts"]) == 64, f"offsetting a 64-gon circle (minus its dup point) should yield a clean 64-point closed shape, got {paths_after[1]}"
+    print("4. a stray near-duplicate vertex on a closed shape is dropped instead of blocking the offset -- OK")
+
     b.close()
 
 assert not errs, "console/page errors: " + "\n".join(errs)

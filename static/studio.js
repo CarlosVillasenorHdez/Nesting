@@ -1579,6 +1579,14 @@ function chainOutwardSign(pts) {
    line-line intersection of its two neighbouring offset segments (a true CAD miter join), falling
    back to the raw offset endpoint only in the degenerate case of two near-parallel segments. */
 function offsetChainPts(pts, dist, outward, closed) {
+  // Real-world chains -- especially a circle's 64-point tessellation after it's been through
+  // autoIntersect/weldCollinear a few times, or any hand-edited polygon -- can pick up a near-
+  // duplicate point (two vertices a hair apart) that produces a zero-length segment having
+  // nothing to do with the offset itself. Drop those first so one stray duplicate doesn't block
+  // the whole operation; this never changes the shape's actual outline.
+  const DUP = 1e-3;
+  pts = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > DUP);
+  if (closed && pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) <= DUP) pts = pts.slice(0, -1);
   const n = pts.length; if (n < 2) return null;
   const nseg = closed ? n : n - 1, segs = [];
   for (let i = 0; i < nseg; i++) {

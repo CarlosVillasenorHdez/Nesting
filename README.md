@@ -663,6 +663,25 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.52 — Corrige "Desfase" en círculos: un vértice casi-duplicado bloqueaba la operación completa
+
+El cliente reportó que al usar "Desfase" sobre el círculo que convirtió en "ventana", el panel
+siempre mostraba "Esa figura no se puede desfasar esa distancia — un segmento colapsaría a
+longitud cero", sin importar qué distancia escribiera. Un círculo se guarda internamente como un
+polígono de 64 vértices (`circlePts`); tras pasar por varias ediciones (cada una corre
+`autoIntersect`/`weldCollinear`), puede quedar con dos vértices consecutivos a una fracción de mm
+de distancia — un remanente de esas operaciones, no algo que el usuario hizo mal. `offsetChainPts`
+veía ese segmento de longitud ~0 y rechazaba TODA la figura, sin importar el valor de distancia
+(el problema estaba antes de siquiera aplicar la distancia).
+
+**Corrección**: `offsetChainPts` ahora descarta cualquier vértice que esté a menos de 0.001mm del
+anterior (y, en una figura cerrada, revisa también el cierre entre el último punto y el primero)
+antes de calcular los segmentos — el contorno real de la figura no cambia, solo se ignora el
+vértice sobrante. Agregado el escenario 4 a `tests/ui_offset_test.py` (un círculo con un vértice
+casi-duplicado inyectado deliberadamente, reproduciendo el caso reportado): antes de esta
+corrección fallaba con el mismo mensaje que vio el cliente; ahora el desfase se aplica
+normalmente. Regresión completa del editor repetida — sin fallos.
+
 ## v0.10.51 — Nueva herramienta "Desfase": una línea paralela a un corte con esquinas, en un clic
 
 El cliente reportó, con captura, lo difícil que fue dibujar una línea de Hendido paralela a un Corte
