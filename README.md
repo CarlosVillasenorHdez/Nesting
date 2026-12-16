@@ -663,6 +663,45 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.46 — El nesting ya usa los 2 núcleos de la máquina: mismo tiempo de espera, más densidad y más rápido en varios diseños
+
+Petición del cliente: "Avanza con la mejora del nesting". Antes de tocar nada investigué a fondo
+`app/nesting.py` (el motor real, en Python, no el de `lamina` que se había revisado antes como
+referencia): ya hace nesting de forma real con máscaras rasterizadas + convolución FFT para
+encontrar huecos libres, búsqueda de patrones periódicos (para que las pestañas de piezas vecinas
+se entrelacen), relleno voraz del sobrante, nesting multi-diseño con cuotas por cantidad, y una
+verificación/reparación con geometría exacta al final — ya es más sofisticado que el algoritmo NFP
+básico de `lamina` en varios sentidos, así que portar ese algoritmo hubiera sido un paso atrás. Le
+pregunté al cliente qué quería mejorar concretamente: "que aproveche mejor el material" y "que sea
+más rápido".
+
+Encontré que la máquina solo tiene 2 núcleos de CPU, y el motor de nesting los usaba como si
+tuviera uno solo: `shape_nest()` prueba 2 orientaciones del pliego (normal y rotado 90°) una
+DESPUÉS de la otra, partiendo el tiempo disponible a la mitad para cada una; y `_nest_multi()`
+(varios diseños en un mismo pliego) prueba hasta 120 layouts al azar uno tras otro en un solo hilo,
+mientras el segundo núcleo estaba completamente ocioso todo ese rato.
+
+Cambio: ambas búsquedas ahora corren en 2 hilos a la vez (no procesos — el trabajo pesado real es
+convolución FFT y rasterizado con PIL, que sueltan el GIL de Python, así que 2 hilos sí usan el
+segundo núcleo de verdad, sin el riesgo de un pool de procesos dentro de un servidor web ya
+multi-hilo). En `shape_nest()`, las 2 orientaciones del pliego ahora corren en paralelo y cada una
+recibe el tiempo COMPLETO disponible (ya no la mitad) — mismo tiempo de espera de antes, pero el
+doble de profundidad de búsqueda por orientación. En `_nest_multi()`, la búsqueda de 120 layouts al
+azar se parte en 2 búsquedas independientes de 60 cada una, cada una con su propio `Ctx` (caché de
+máscaras/mapas libres) para que no compartan estado mutable entre hilos — nada de candados, cada
+hilo solo lee sus propios datos — y al final se queda con el mejor resultado de los dos.
+
+Medido con `tests/engine_test.py` (effort="fast", sin cambiar ninguna expectativa de la prueba):
+los casos con 2-3 diseños pasaron de ~4.5-8s a ~1.1-4.4s (hasta ~2x más rápido) completando SIEMPRE
+los 120 layouts de antes (antes el límite de tiempo cortaba la búsqueda en 72-112). Los casos de un
+solo diseño tardan un poco más (bordean el mismo tiempo máximo configurado por el nivel de esfuerzo,
+nunca lo pasan) a cambio de buscar con el doble de profundidad por orientación de pliego. En ningún
+caso bajó la cantidad de cajas que caben ni se rompió la verificación geométrica exacta.
+
+Sin regresiones: `tests/engine_test.py`, `tests/verify_test.py`, `tests/rotmode_test.py`,
+`tests/bleed_test.py`, `tests/jobplan_test.py`, `tests/strays_test.py`,
+`tests/fold_shallow_test.py` — todas pasan igual que antes.
+
 ## v0.10.45 — Recortar ya no se niega en una pieza ya aislada (la cuerda dentro de un círculo, o medio círculo de un clic)
 
 El cliente reportó (con captura) que al usar "Recortar" en el tramo de una línea que pasa por

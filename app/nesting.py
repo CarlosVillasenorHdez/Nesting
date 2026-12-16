@@ -16,6 +16,7 @@ import math
 import random
 import time
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -648,6 +649,23 @@ def greedy_fill(ctx: Ctx, placed, rots, Gw, Gh, deadline, order="y", max_add=300
 
 
 # --------------------------------------------------------------------------- shape nesting driver
+_FRAME_POOL = None
+
+
+def _frame_pool():
+    """Lazy, process-wide thread pool used to search both sheet-frame orientations of shape_nest
+    at once. Threads (not processes) are used deliberately: the heavy per-call work is FFT
+    convolution and PIL rasterisation, both of which run in C and release the GIL, so two
+    concurrent frame searches make real use of a second CPU core without any of the pickling /
+    fork-safety hazards a process pool would add inside a multi-threaded web server. Each frame
+    search only reads its inputs (sil, opts, ...) and builds its own independent Ctx, so no
+    locking is needed between the two threads."""
+    global _FRAME_POOL
+    if _FRAME_POOL is None:
+        _FRAME_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="nest-frame")
+    return _FRAME_POOL
+
+
 def _is_ortho(r):
     return _isq(r)
 
@@ -689,11 +707,23 @@ def shape_nest(sil, spec: SheetSpec, opts: NestOptions, rots):
         res = max(res, 0.75)
     budget = {"quick": 3.0, "fast": 8.0, "normal": 20.0, "thorough": 60.0}[opts.effort]
     t0 = time.time()
-    p0 = _shape_nest_frame(sil, Uw, Uh, rots, opts, res, t0 + budget / 2)
-    res0 = [Placement(r, ux0 + tx, uy0 + ty) for r, tx, ty in p0]
     # frame 1: rotate the problem 90 deg so lattice "rows" run along the sheet height
     sil1 = rot_geom(sil, 90)
-    p1 = _shape_nest_frame(sil1, Uh, Uw, rots, opts, res, time.time() + budget / 2)
+    # Both frames get the FULL budget (not budget/2 each) and run on separate threads, so the
+    # second CPU core is spent on search depth instead of sitting idle; wall-clock time stays
+    # close to `budget`, same as before. Falls back to the old sequential half-budget split if a
+    # thread pool genuinely can't be used (defensive; ThreadPoolExecutor essentially never raises
+    # here, but a nesting request should never hard-fail because of this optimisation).
+    deadline = t0 + budget
+    try:
+        exe = _frame_pool()
+        fut0 = exe.submit(_shape_nest_frame, sil, Uw, Uh, rots, opts, res, deadline)
+        fut1 = exe.submit(_shape_nest_frame, sil1, Uh, Uw, rots, opts, res, deadline)
+        p0, p1 = fut0.result(), fut1.result()
+    except Exception:
+        p0 = _shape_nest_frame(sil, Uw, Uh, rots, opts, res, t0 + budget / 2)
+        p1 = _shape_nest_frame(sil1, Uh, Uw, rots, opts, res, time.time() + budget / 2)
+    res0 = [Placement(r, ux0 + tx, uy0 + ty) for r, tx, ty in p0]
     res1 = [Placement(r, ux0 + ty, uy0 + (Uh - tx)) for r, tx, ty in p1]
     return NestResult(res0 if len(res0) >= len(res1) else res1, "shape")
 
@@ -845,25 +875,47 @@ def _nest_multi(parts, spec, opts, notes):
             return (present, -sheets, area, -tilt)
         return (present, 0, area, -tilt)
 
-    best, run = None, 0
-    while run < 120 and (run == 0 or time.time() < deadline):
-        if run == 0:
-            sub = [[(d, a) for a in (ortho[d] or angles[d])] for d in range(D)]
-            fx, order, ew, jit = 1, "y", 0.0, 0.0
-        else:
-            sub = []
-            for d in range(D):
-                base = ortho[d] or angles[d]
-                tilt = [a for a in angles[d] if a not in base]
-                extra = rng.sample(tilt, min(len(tilt), rng.choice([0, 2, 3, 4]))) if tilt else []
-                sub.append([(d, a) for a in base + extra])
-            fx, order = rng.choice([1, -1]), rng.choice(["y", "x"])
-            ew, jit = rng.choice([0.0, 0.5, 1.0]), rng.choice([0.0, 0.3, 1.0])
-        placed = greedy_multi(ctx, kd, sub, weights, caps, Gw, Gh, deadline + 15, rng, fx=fx, order=order, ew=ew, jitter=jit, obstacle=obs)
-        sc = score(placed)
-        if best is None or sc > best[0]:
-            best = (sc, placed)
-        run += 1
+    def restart(ctx_, rng_, max_runs):
+        """One random-restart search loop (`run==0` is always the deterministic, all-orthogonal
+        baseline). Only touches its own ctx_/rng_, so two of these can run concurrently on
+        separate threads, each with a private Ctx, with no shared mutable state."""
+        best_, run_ = None, 0
+        while run_ < max_runs and (run_ == 0 or time.time() < deadline):
+            if run_ == 0:
+                sub = [[(d, a) for a in (ortho[d] or angles[d])] for d in range(D)]
+                fx, order, ew, jit = 1, "y", 0.0, 0.0
+            else:
+                sub = []
+                for d in range(D):
+                    base = ortho[d] or angles[d]
+                    tilt = [a for a in angles[d] if a not in base]
+                    extra = rng_.sample(tilt, min(len(tilt), rng_.choice([0, 2, 3, 4]))) if tilt else []
+                    sub.append([(d, a) for a in base + extra])
+                fx, order = rng_.choice([1, -1]), rng_.choice(["y", "x"])
+                ew, jit = rng_.choice([0.0, 0.5, 1.0]), rng_.choice([0.0, 0.3, 1.0])
+            placed_ = greedy_multi(ctx_, kd, sub, weights, caps, Gw, Gh, deadline + 15, rng_, fx=fx, order=order, ew=ew, jitter=jit, obstacle=obs)
+            sc = score(placed_)
+            if best_ is None or sc > best_[0]:
+                best_ = (sc, placed_)
+            run_ += 1
+        return best_, run_
+
+    # Two independent random-restart searches (each with its own Ctx, so their per-instance Free
+    # LRU caches never race) run concurrently on two threads against the same wall-clock deadline,
+    # trying roughly twice as many candidate layouts in the same time instead of 120 run serially
+    # on one core while the other sits idle.
+    try:
+        exe = _frame_pool()
+        ctx_b = Ctx(entries, gap, res)
+        fut_a = exe.submit(restart, ctx, random.Random(20240601), 60)
+        fut_b = exe.submit(restart, ctx_b, random.Random(20240602), 60)
+        best, run = fut_a.result()
+        best_b, run_b = fut_b.result()
+        run += run_b
+        if best_b is not None and (best is None or best_b[0] > best[0]):
+            best = best_b
+    except Exception:
+        best, run = restart(ctx, rng, 120)
     placed = best[1] if best else []
     plc = []
     for (d, a), ix, iy in placed:
