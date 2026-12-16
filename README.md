@@ -663,6 +663,38 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.48 — Nueva herramienta "Lado curvo": un lado recto se vuelve curva sin dibujar un círculo ni recortar nada
+
+El cliente reportó que lo de v0.10.47 (grados de libertad por color, autorrelaciones) no se veía
+en absoluto en su editor — con razón: todo eso vive en `/sketch2`, el prototipo nuevo y separado
+del solver de restricciones, no en el editor de producción (`static/studio.js`, donde el cliente
+de verdad trabaja sus cajas). `/sketch2` sigue sin plantillas de caja, catálogo, exportar DXF/SVG,
+etc., así que todavía no reemplaza al editor viejo para el trabajo real — eso quedó aclarado.
+
+El problema de fondo que el cliente reportó SÍ es en el editor viejo: quiere que un lado completo
+de un rectángulo se vuelva curvo (un lado "abultado", como un extremo semicircular), y el camino
+manual — dibujar un círculo tangente a mano a las dos aristas perpendiculares y luego Recortar lo
+sobrante — crea un nodo donde no debería (el círculo es un polígono de 64 lados, así que una
+tangencia real casi nunca cae limpia) y "es casi imposible" de recortar bien. Es exactamente el
+mismo problema de raíz que ya motivó la herramienta "Redondear esquina" (v0.10.42, ver el comentario
+de `filletCornerPts` en el código) para ESQUINAS — aquí es lo mismo pero para un LADO completo.
+
+Mismo remedio: una herramienta nueva, "Lado curvo", que calcula la curva exacta en un paso. Clic en
+un lado recto, escribe un radio (el mínimo — la mitad del largo del lado — da un semicírculo
+exacto, que es el caso normal) y presiona Enter: ese lado se reemplaza en su lugar por el arco
+exacto entre sus mismos dos extremos, sin dibujar ningún círculo ni recortar nada. Caja "Cóncavo"
+para que la curva vaya hacia adentro en vez de hacia afuera (una muesca en vez de un bulto) —
+"afuera" se decide solo, comparando contra el centro del contorno, igual de razonamiento que ya usa
+`closedShapeInfo` en otras partes de este archivo para distinguir círculos.
+
+Pruebas nuevas (`tests/ui_bulge_test.py`, en navegador real): radio por defecto = exactamente la
+mitad del lado (semicírculo), arco hacia afuera a la distancia correcta del centro del lado;
+casilla "Cóncavo" lo manda hacia adentro; un radio menor al mínimo se rechaza con aviso y no toca
+la figura. Sin regresiones en el resto del suite del editor viejo (`ui_fillet_test`,
+`ui_dim_visual_line_test`, `ui_anchor_test`, `ui_relations_test`, `ui_smartdim_test`,
+`ui_dim_cross_shape_test`, `ui_dim_self_size_test`, `ui_dim_rigid_shape_test`, `ui_circleobj_test`,
+`ui_trim_isolated_test`, `ui_circle_crossshape_dim_test`).
+
 ## v0.10.47 — sketch2: grados de libertad por color (como SolidWorks) y autorrelaciones (horizontal/vertical/perpendicular/tangente solas)
 
 Investigando el repo `AICodeForgedev/cadaddy` (un CAD 2D estilo AutoCAD, en Rust, que el cliente
