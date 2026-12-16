@@ -204,6 +204,7 @@ body[data-mode=design] .stage .results{display:none!important}
 .edtoolbar{display:none;padding:7px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 .edtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}
 .edtools .lbl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.edtools .tgrp{display:inline-flex;align-items:center;gap:10px}
 .edtools .sep{width:1px;height:22px;background:var(--line2);margin:0 1px}
 .edtools .grp{display:inline-flex}
 .edtools .grp .ib{border-radius:0;margin-left:-1px}
@@ -211,6 +212,9 @@ body[data-mode=design] .stage .results{display:none!important}
 .edtools .grp .ib:last-child{border-radius:0 var(--r-sm) var(--r-sm) 0}
 .edtools .grp .ib.danger:hover{background:#fdecea;border-color:#f3b6b0;color:#b42318}
 .edtools select{width:auto;flex:none;padding:0 8px;height:30px;font-size:12.5px}
+.edtools .typesel{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:0 4px;transition:background .15s,box-shadow .15s}
+.edtools .typesel.hl{background:#fff4e5;box-shadow:0 0 0 1px #ffb86b}
+.edtools .typesel.hl .lbl{color:#b54708}
 .edtools .right{margin-left:auto;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tb.is3d+.edtoolbar{display:none!important}
 #cw.editing #world{display:none}

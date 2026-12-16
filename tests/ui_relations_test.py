@@ -93,9 +93,22 @@ with sync_playwright() as p:
     assert abs(cA1["cx"] - cB1["cx"]) < 0.1 and abs(cA1["cy"] - cB1["cy"]) < 0.1
 
     pg.click('[data-tool="move"]'); pg.wait_for_timeout(80)
+    # circA and circB now sit at the EXACT same centre (that's what "concéntrico" means), so a click
+    # there is inherently ambiguous between the two overlapping center-handles -- which one the
+    # hit-test resolves to is a sub-pixel tie-break, not something this test should be pinned to. We
+    # want circA specifically (the lower path-index one the solver treats as the anchor), so nudge the
+    # click by a stray pixel or two until E.hov actually confirms it's the one we're about to drag.
     cA_scr = pg.evaluate(f"(() => {{ const i = closedShapeInfo({circA}); return [sx(i.cx), sy(i.cy)]; }})()")
     mx, my = box["x"] + cA_scr[0], box["y"] + cA_scr[1]
-    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx - 60, my + 40, steps=6); pg.mouse.up()
+    for ox, oy in [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1)]:
+        pg.mouse.move(mx + ox, my + oy)
+        hov = pg.evaluate("E.hov && E.hov.circle ? E.hov.pi : null")
+        if hov == circA:
+            mx, my = mx + ox, my + oy
+            break
+    else:
+        raise AssertionError(f"could not get a hover lock on circA (pi={circA}) near its centre")
+    pg.mouse.down(); pg.mouse.move(mx - 60, my + 40, steps=6); pg.mouse.up()
     pg.wait_for_timeout(200)
     cA2, cB2 = pg.evaluate(f"closedShapeInfo({circA})"), pg.evaluate(f"closedShapeInfo({circB})")
     print("centres after dragging circA:", cA2["cx"], cA2["cy"], "vs", cB2["cx"], cB2["cy"])

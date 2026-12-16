@@ -663,6 +663,50 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.49 — Barra de herramientas del editor agrupada por función; "Cambiar tipo" ahora señala dónde elegir el tipo nuevo
+
+El cliente reportó, sobre la v0.10.48, dos cosas distintas: que la barra de herramientas del editor
+(Nodos, Línea, Rectángulo, Círculo, Recortar, Dividir, Redondear esquina, Lado curvo, Cambiar tipo,
+Cota, Relación, Borrar) ya es difícil de "leer" de un vistazo — eran 12 íconos seguidos, todos del
+mismo tamaño, sin ninguna separación salvo la etiqueta genérica "HERRAMIENTA" al principio — y que al
+usar "Cambiar tipo" se perdía primero *encontrando* el selector "Tipo de línea" (al final de esa
+misma fila larga, sin ninguna relación visual con el botón "Cambiar tipo") y luego entendiendo *cómo*
+usarlo (el hint no decía dónde elegir el tipo nuevo).
+
+**Barra reordenada por grupos**, cada uno su propia etiqueta y su propio bloque de botones separado
+por una línea vertical, en el orden natural de uso: *Seleccionar* (Nodos) → *Dibujar* (Línea,
+Rectángulo, Círculo) → *Modificar* (Recortar, Dividir, Redondear esquina, Lado curvo, Cambiar tipo) →
+*Anotar* (Cota, Relación) → Borrar aparte, al final. (Un primer intento agrupaba con `<span>`s sueltos
+y el flexbox a veces separaba la etiqueta de un grupo de sus propios botones al hacer wrap a la
+siguiente línea — se corrigió envolviendo etiqueta+botones de cada grupo en un solo contenedor
+`.tgrp` que no se puede partir.)
+
+**"Cambiar tipo" ahora se explica solo**: mientras esa herramienta está activa, el selector "Tipo de
+línea" se renombra a "Convertir a" y se resalta (fondo e marco color ámbar) — ya no hace falta
+adivinar cuál de los controles de la barra es el relevante. El texto de ayuda también lo dice ahora
+explícitamente ("Primero elige el tipo nuevo en 'Convertir a', a la derecha... Luego clic en...").
+
+Reempaquetar 12 botones en 5 grupos en vez de 1 cambia cuántas líneas ocupa la barra (sigue
+ajustándose sola, sin scroll), lo que mueve el canvas (`#view`) unos pocos píxeles — `tests/
+ui_relations_test.py` dependía, sin saberlo, de ese desplazamiento exacto: al mover el click al
+centro EXACTO de dos círculos ya concéntricos (mismo punto para ambos), cuál de los dos "gana" el
+hit-test es un desempate de sub-píxel, y antes resultaba ganar circA por casualidad de layout. Se
+corrigió la prueba para que confirme con `E.hov` cuál círculo tiene realmente enfocado antes de
+arrastrar, en vez de asumirlo por posición — más robusta a futuro, independiente de este tipo de
+cambios de layout no relacionados. De paso quedó documentado un comportamiento real del solver de
+restricciones: en "Concéntrico", el círculo de índice más bajo (el dibujado primero) es el que manda
+— arrastrar el otro lo regresa a esa posición en vez de mover a ambos. No es parte de este cambio y
+no se tocó, pero vale la pena saberlo si se reporta como "rara vez no puedo mover uno de dos círculos
+concéntricos".
+
+Sin regresiones: suite completa del editor viejo (`ui_fillet_test`, `ui_bulge_test`,
+`ui_dim_visual_line_test`, `ui_anchor_test`, `ui_relations_test`, `ui_smartdim_test`,
+`ui_dim_cross_shape_test`, `ui_dim_self_size_test`, `ui_dim_rigid_shape_test`, `ui_circleobj_test`,
+`ui_trim_isolated_test`, `ui_circle_crossshape_dim_test`, `ui_rect_corner_test`, `ui_dim_pin_test`,
+`ui_relation_survives_weld_test`, `ui_weld_relid_test`, `ui_dim_edge_interior_test`,
+`ui_dim_line_rigid_test`, `ui_dim_line_test`, `ui_dim_offset_test`, `ui_dim_overshoot_test`,
+`ui_dim_radius_test`, `ui_angle_field_test`, `ui_centerviz_test`) — todas en navegador real, todas OK.
+
 ## v0.10.48 — Nueva herramienta "Lado curvo": un lado recto se vuelve curva sin dibujar un círculo ni recortar nada
 
 El cliente reportó que lo de v0.10.47 (grados de libertad por color, autorrelaciones) no se veía

@@ -16,13 +16,13 @@ Object.assign(I18N.en, {
   d_save: "Save to catalogue", d_save_new: "Save as new", d_open_cat: "Catalogue", d_dxf: "DXF", d_svg: "SVG", d_send: "Send to nesting", d_load: "Load a file to edit",
   d_saved: "Saved in the catalogue", d_sent: "Box added to the nesting job", d_flat: "Flat size", d_new: "New box", d_approx: "Structure geometry follows common practice. Check it with your die maker before cutting steel.",
   d_warn_lock: "Changing the numbers will replace your manual edits. Continue?",
-  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_rect: "Rectangle", e_dim: "Dimension", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_fillet: "Round corner", e_bulge: "Curved side", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type",
+  e_edit: "✎ Edit lines", e_done: "✓ Done editing", e_move: "Nodes", e_line: "Line", e_circle: "Circle", e_rect: "Rectangle", e_dim: "Dimension", e_trim: "Trim", e_del: "Delete", e_role: "Set type", e_split: "Split", e_fillet: "Round corner", e_bulge: "Curved side", e_undo: "Undo", e_redo: "Redo", e_cut: "Cut", e_crease: "Crease", e_perf: "Perf.", e_groove: "Groove", e_tools_lbl: "Tool", e_type_lbl: "Line type", e_type_lbl_role: "Convert to", e_grp_sel: "Select", e_grp_draw: "Draw", e_grp_edit: "Modify", e_grp_annot: "Annotate",
   e_hint_move: "Drag a node (corners move together; Alt = one only) or drag a whole LINE to move it (Shift = free direction). Click a line to see and change its length; click a node for exact coordinates.", e_hint_line: "Click the start and the end of the new line (Shift = straight). Esc cancels.",
   e_hint_circle: "Click the centre, then click again to set the radius (shown live). Esc cancels. Switches to Nodes once the circle is placed, so you can select or delete it right away.",
   e_hint_rect: "Click one corner, then the opposite corner (shown live). Esc cancels. Switches to Nodes once it's placed.",
   e_hint_dim: "Click two points (snaps to existing corners) to drop a permanent dimension — keep clicking to add more. Click an existing dimension to type a new value: on a circle's own dimension this resizes the whole circle; elsewhere it moves the end it's attached to. Shift+click an existing dimension to remove it.",
   e_hint_trim: "Click the part of a line you want to remove, up to where it crosses another line.",
-  e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "Click a closed shape (a circle, a rectangle) to turn the whole thing into the selected type — it's highlighted. On an open line, a click only changes that one stretch, so a single line can mix types.", e_hint_split: "Click a line to add a node there.",
+  e_hint_del: "Click a closed shape (a circle, an imported outline) to delete the whole thing — it's highlighted in red. On an open line, a click removes just that stretch; Shift+click always removes the whole stroke.", e_hint_role: "First pick the new type in \"Convert to\", on the right (highlighted while this tool is active). Then click a closed shape (a circle, a rectangle) to turn the whole thing into it — it's highlighted. On an open line, a click only changes that one stretch, so a single line can mix types.", e_hint_split: "Click a line to add a node there.",
   e_hint_fillet: "Click a corner (where two straight edges meet) to round it off — type the radius and press Enter.",
   e_hint_bulge: "Click a straight side to turn it into a curve — type the radius and press Enter. The minimum radius (half the side's length) gives an exact semicircle.",
   e_trim_none: "No crossing found on that line to trim to.",
@@ -48,13 +48,13 @@ Object.assign(I18N.es, {
   d_save: "Guardar en catálogo", d_save_new: "Guardar como nueva", d_open_cat: "Catálogo", d_dxf: "DXF", d_svg: "SVG", d_send: "Enviar a nesting", d_load: "Cargar un archivo para editar",
   d_saved: "Guardada en el catálogo", d_sent: "Caja agregada al trabajo de nesting", d_flat: "Tamaño plano", d_new: "Nueva caja", d_approx: "La geometría de las estructuras sigue la práctica común. Valídala con tu suajero antes de cortar acero.",
   d_warn_lock: "Cambiar los números reemplazará tus ediciones manuales. ¿Continuar?",
-  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_rect: "Rectángulo", e_dim: "Cota", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_fillet: "Redondear esquina", e_bulge: "Lado curvo", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea",
+  e_edit: "✎ Editar líneas", e_done: "✓ Terminar edición", e_move: "Nodos", e_line: "Línea", e_circle: "Círculo", e_rect: "Rectángulo", e_dim: "Cota", e_trim: "Recortar", e_del: "Borrar", e_role: "Cambiar tipo", e_split: "Dividir", e_fillet: "Redondear esquina", e_bulge: "Lado curvo", e_undo: "Deshacer", e_redo: "Rehacer", e_cut: "Corte", e_crease: "Hendido", e_perf: "Perf.", e_groove: "Zurco", e_tools_lbl: "Herramienta", e_type_lbl: "Tipo de línea", e_type_lbl_role: "Convertir a", e_grp_sel: "Seleccionar", e_grp_draw: "Dibujar", e_grp_edit: "Modificar", e_grp_annot: "Anotar",
   e_hint_move: "Arrastra un nodo (las esquinas se mueven juntas; Alt = solo uno) o arrastra una LÍNEA completa para moverla (Shift = dirección libre). Clic en una línea para ver y cambiar su medida; clic en un nodo para coordenadas exactas.", e_hint_line: "Clic en el inicio y en el final de la línea nueva (Shift = recta). Esc cancela.",
   e_hint_circle: "Clic en el centro y clic otra vez para fijar el radio (se ve en vivo). Esc cancela. Al terminar pasa a Nodos, para que puedas seleccionar o borrar el círculo de una vez.",
   e_hint_rect: "Clic en una esquina y clic otra vez en la esquina opuesta (se ve en vivo). Esc cancela. Al terminar pasa a Nodos.",
   e_hint_dim: "Clic en dos puntos (se ajusta a esquinas existentes) para colocar una cota — sigue haciendo clic para agregar más. Clic en una cota ya puesta para escribir un valor nuevo: en la cota de un círculo esto redimensiona el círculo completo; en otros casos mueve el extremo al que está pegada. Shift+clic sobre una cota existente la borra.",
   e_hint_trim: "Clic en la parte de una línea que quieras quitar, hasta donde cruce otra línea.",
-  e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Clic en una figura cerrada (un círculo, un rectángulo) para convertirla completa al tipo elegido — se resalta. En una línea abierta, el clic solo cambia ese tramo, así una misma línea puede mezclar tipos.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
+  e_hint_del: "Clic en una figura cerrada (un círculo, un contorno importado) para borrarla completa — se resalta en rojo. En una línea abierta, el clic borra solo ese tramo; Shift+clic siempre borra el trazo completo.", e_hint_role: "Primero elige el tipo nuevo en \"Convertir a\", a la derecha (se resalta mientras esta herramienta está activa). Luego clic en una figura cerrada (un círculo, un rectángulo) para convertirla completa — se resalta. En una línea abierta, el clic solo cambia ese tramo, así una misma línea puede mezclar tipos.", e_hint_split: "Clic en una línea para agregar un nodo ahí.",
   e_hint_fillet: "Clic en una esquina (donde se juntan dos bordes rectos) para redondearla — escribe el radio y presiona Enter.",
   e_hint_bulge: "Clic en un lado recto para volverlo curvo — escribe el radio y presiona Enter. El radio mínimo (mitad del largo del lado) da un semicírculo exacto.",
   e_trim_none: "No se encontró un cruce en esa línea para recortar.",
@@ -365,16 +365,32 @@ function renderEdTools() {
     edEntry.textContent = t("e_edit"); edEntry.style.display = edAvailable() ? "" : "none"; edEntry.onclick = startEdit; edBar.style.display = "none"; updateEdCursor(); return;
   }
   edEntry.style.display = "none"; edBar.style.display = "flex"; updateEdCursor();
-  const tools = [["move", "e_move"], ["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"], ["trim", "e_trim"], ["split", "e_split"], ["fillet", "e_fillet"], ["bulge", "e_bulge"], ["role", "e_role"], ["dim", "e_dim"], ["rel", "e_rel"], ["del", "e_del"]];
+  // Tools used to be one long unbroken row of 12 icons with a single "Herramienta" label, with
+  // "Tipo de línea" sitting at the far end of it -- easy to lose track of where a given tool is,
+  // and the type selector didn't visually read as belonging to "Cambiar tipo" even though that's
+  // the only tool that actually needs you to go pick something there first. Grouped by what each
+  // tool is *for* (seleccionar / dibujar / modificar / anotar), each its own little labeled segment,
+  // so scanning for one is "which group, then which icon" instead of one flat list of twelve.
+  const toolGroups = [
+    { lbl: "e_grp_sel", tools: [["move", "e_move"]] },
+    { lbl: "e_grp_draw", tools: [["line", "e_line"], ["rect", "e_rect"], ["circle", "e_circle"]] },
+    { lbl: "e_grp_edit", tools: [["trim", "e_trim"], ["split", "e_split"], ["fillet", "e_fillet"], ["bulge", "e_bulge"], ["role", "e_role"]] },
+    { lbl: "e_grp_annot", tools: [["dim", "e_dim"], ["rel", "e_rel"]] },
+  ];
+  const btn = ([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${ED_ICON[k]}<span>${esc(t(l))}</span></button>`;
   const relTypes = ["parallel", "perp", "tangent", "concentric", "equal", "symmetric"];
+  // While "Cambiar tipo" is the active tool, this selector IS its target type, not just the
+  // default for new strokes -- relabel it and highlight it so that's obvious at a glance.
+  const onRole = E.tool === "role";
   EL.innerHTML = `<button class="btn pri sm" id="edOff">${esc(t("e_done"))}</button>
     <button class="btn sm" id="edCancel" title="${esc(t("e_cancel_hint"))}">${esc(t("e_cancel"))}</button>
     <span class="sep"></span>
-    <span class="lbl">${esc(t("e_tools_lbl"))}</span>
-    <span class="grp">${tools.map(([k, l]) => `<button class="ib ${E.tool === k ? "on" : ""}${k === "del" ? " danger" : ""}" data-tool="${k}" title="${esc(t("e_hint_" + k))}">${ED_ICON[k]}<span>${esc(t(l))}</span></button>`).join("")}</span>
+    ${toolGroups.map(g => `<span class="tgrp"><span class="lbl">${esc(t(g.lbl))}</span><span class="grp">${g.tools.map(btn).join("")}</span></span>`).join(`<span class="sep"></span>`)}
     <span class="sep"></span>
-    <span class="lbl">${esc(t("e_type_lbl"))}</span>
-    <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select>
+    <span class="grp">${btn(["del", "e_del"])}</span>
+    <span class="sep"></span>
+    <span class="typesel${onRole ? " hl" : ""}"><span class="lbl">${esc(t(onRole ? "e_type_lbl_role" : "e_type_lbl"))}</span>
+    <select id="edRole">${["cut", "crease", "perf", "groove"].map(r => `<option value="${r}" ${E.role === r ? "selected" : ""}>${esc(t("e_" + r))}</option>`).join("")}</select></span>
     ${E.tool === "rel" ? `<span class="lbl">${esc(t("e_rel"))}:</span><select id="edRelType">${relTypes.map(r => `<option value="${r}" ${E.relType === r ? "selected" : ""}>${esc(t("e_rel_" + r))}</option>`).join("")}</select>` : ""}
     <span class="grp"><button class="ib" id="edUndo" title="Ctrl+Z" ${E.hist.length ? "" : "disabled"}>↶</button><button class="ib" id="edRedo" title="Ctrl+Y" ${E.fut.length ? "" : "disabled"}>↷</button></span>
     <span class="right" id="edExtra"></span>`;
