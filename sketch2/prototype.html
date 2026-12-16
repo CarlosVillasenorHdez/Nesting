@@ -24,12 +24,20 @@
   #status b { font-weight:600; }
   #hint { position:absolute; left:10px; top:10px; background:rgba(20,22,27,.85); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font-size:12px; color:var(--muted); max-width:420px; pointer-events:none; }
   .pt { cursor:pointer; }
-  .pt.free { fill:var(--blue); }
+  /* DOF-status coloring (SolidWorks/FreeCAD-style "blue = still has freedom, locked = fully
+     defined" sketch coloring, adapted to this dark canvas: blue stays blue, "fully defined" uses
+     the same green the status bar already uses for "Totalmente definido" instead of literal
+     black, which would vanish against --bg). "fixed" (explicitly pinned by the user) keeps its
+     own look so it's never confused with "merely fully-determined by other relations". */
+  .pt.free { fill:var(--blue); }       /* under-constrained: still has a degree of freedom */
+  .pt.locked { fill:#6fd17a; }         /* fully determined by relations, but not user-pinned */
   .pt.fixed { fill:#e8ebef; }
   .pt.sel { fill:var(--accent) !important; }
   .ln { stroke:#c9d2df; stroke-width:2; cursor:pointer; }
+  .ln.locked { stroke:#6fd17a; }
   .ln.sel { stroke:var(--accent); stroke-width:2.5; }
   .circ { fill:none; stroke:#c9d2df; stroke-width:2; cursor:pointer; }
+  .circ.locked { stroke:#6fd17a; }
   .circ.sel { stroke:var(--accent); stroke-width:2.5; }
   .dim { stroke:#7c8794; stroke-width:1; }
   .dimtxt { fill:#d8dee6; font-size:11px; cursor:pointer; user-select:none; }
@@ -67,7 +75,7 @@
     <button id="demoFillet">Cargar: esquina con tangencia</button>
   </div>
   <div id="canvasWrap">
-    <div id="hint">Dibuja, luego selecciona dos líneas/círculos y pulsa una relación. Herramienta Cota: clic en una línea = su largo completo; clic en dos puntos (esquinas o, con Alt, cualquier punto de una arista) = cota entre ellos. Clic en una cota ya puesta = nuevo valor; shift+clic = borrarla; arrastra una cota para despegarla a un lado. Arrastra un punto libre (azul) y el resto del boceto se reacomoda solo. Recortar: clic en el tramo de línea o arco de círculo que quieras quitar, hasta donde cruza otra entidad (se calcula solo, sin pedirte nada). Seleccionar: un punto suelto (sin línea/círculo que dependa de él) se puede borrar con Supr. Arrastra el borde de un círculo (no su centro) para cambiar su radio; suéltalo cerca de una línea/círculo y queda tangente automáticamente.</div>
+    <div id="hint">Dibuja, luego selecciona dos líneas/círculos y pulsa una relación. Herramienta Cota: clic en una línea = su largo completo; clic en dos puntos (esquinas o, con Alt, cualquier punto de una arista) = cota entre ellos. Clic en una cota ya puesta = nuevo valor; shift+clic = borrarla; arrastra una cota para despegarla a un lado. Arrastra un punto libre (azul) y el resto del boceto se reacomoda solo. Recortar: clic en el tramo de línea o arco de círculo que quieras quitar, hasta donde cruza otra entidad (se calcula solo, sin pedirte nada). Seleccionar: un punto suelto (sin línea/círculo que dependa de él) se puede borrar con Supr. Arrastra el borde de un círculo (no su centro) para cambiar su radio; suéltalo cerca de una línea/círculo y queda tangente automáticamente. Colores: azul = punto aún con libertad, verde = ya totalmente definido por las relaciones, blanco = fijo a mano. Al dibujar/arrastrar, una línea casi horizontal/vertical o dos aristas que ya casi forman 90°/0° se vuelven exactas solas (autorrelación), igual que un círculo que casi toca una pared.</div>
     <svg id="view" viewBox="0 0 1000 700"></svg>
     <div id="status"></div>
   </div>
@@ -310,13 +318,81 @@ function trimCircleAt(ci, wp) {
   if (lo == null) return;
   c.a0 = hi; c.a1 = lo; // keep the complementary arc (clicked span [lo,hi] removed)
 }
-function countEq(type) {
-  return { coincident: 2, horizontal: 1, vertical: 1, distance: 1, radius: 1, parallel: 1, perpendicular: 1,
-    angle: 1, equalLength: 1, concentric: 2, tangentLC: 1, tangentCC: 1, pointOnLine: 1, fixedPoint: 2 }[type] || 0;
-}
-
 let lastSolve = null;
 function resolve(opts) { lastSolve = sys.solve(opts); return lastSolve; }
+
+// ---------------- autoconstrain (tolerance-based constraint inference) ----------------
+// Same idea as CADaddy's constraints::auto module ("infer constraints from geometry that
+// already nearly satisfies them"): after the user finishes an action (draws a line/circle, drags
+// a point, trims something), look for relations that are ALREADY almost true within a tight
+// tolerance and make them exact -- a line drawn almost-horizontal becomes exactly horizontal, two
+// edges that meet at almost 90 degrees become exactly perpendicular, a circle dragged until it
+// almost touches a wall becomes exactly tangent. Never invents a relation that isn't already
+// nearly satisfied, and never adds a duplicate of one that's already there.
+const AUTOCONSTRAIN = { distTol: 0.05, angleTolDeg: 1.0 };
+
+function angleOfLine(l) { const a = P(l.p1), b = P(l.p2); return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+function angleDiffDeg(a, b) {
+  let d = Math.abs(((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+  return d * 180 / Math.PI;
+}
+function hasRel(type, test) { return sys.constraints.some(c => c.type === type && test(c)); }
+function sharesPoint(a, b) { return a.p1 === b.p1 || a.p1 === b.p2 || a.p2 === b.p1 || a.p2 === b.p2; }
+
+function autoConstrain() {
+  const tol = AUTOCONSTRAIN.distTol, aTol = AUTOCONSTRAIN.angleTolDeg;
+  let added = false;
+
+  // 1) a single line that's now almost perfectly horizontal/vertical -> make it exact.
+  lines.forEach((l, li) => {
+    if (hasRel("horizontal", c => c.line === l) || hasRel("vertical", c => c.line === l)) return;
+    const deg = angleOfLine(l) * 180 / Math.PI;
+    const toH = Math.min(Math.abs(deg % 180), 180 - Math.abs(deg % 180));
+    const toV = Math.abs(toH - 90);
+    if (toH < aTol) { sys.constrain({ type: "horizontal", line: l }); added = true; }
+    else if (toV < aTol) { sys.constrain({ type: "vertical", line: l }); added = true; }
+  });
+
+  // 2) two lines that share an endpoint (adjacent edges, e.g. a polyline/rectangle corner) and
+  // now meet at almost exactly 0 deg (parallel) or 90 deg (perpendicular) -> make it exact.
+  // Restricted to CONNECTED pairs on purpose: two unrelated lines that happen to point in similar
+  // directions somewhere else in the sketch are very likely a coincidence, not intent -- the
+  // same reasoning CADaddy's auto.rs applies with its own "...intersect" options.
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const a = lines[i], b = lines[j];
+      if (!sharesPoint(a, b)) continue;
+      if (hasRel("parallel", c => (c.line === a && c.line2 === b) || (c.line === b && c.line2 === a))) continue;
+      if (hasRel("perpendicular", c => (c.line === a && c.line2 === b) || (c.line === b && c.line2 === a))) continue;
+      const diff = angleDiffDeg(angleOfLine(a), angleOfLine(b));
+      const toParallel = Math.min(diff, 180 - diff), toPerp = Math.abs(diff - 90);
+      if (toParallel < aTol) { sys.constrain({ type: "parallel", line: a, line2: b }); added = true; }
+      else if (toPerp < aTol) { sys.constrain({ type: "perpendicular", line: a, line2: b }); added = true; }
+    }
+  }
+
+  // 3) a circle whose rim now almost exactly touches a line, or another circle -- same test
+  // trySnapTangent() already does for an explicit radius-drag release, generalized to run after
+  // ANY action (so e.g. dragging a circle's CENTER close enough to a wall also snaps tangent).
+  sys.circles.forEach((c, ci) => {
+    const ctr = P(c.c);
+    let bestD = tol, bestFn = null;
+    lines.forEach(l => {
+      if (hasRel("tangentLC", k => k.circle === ci && k.line === l)) return;
+      const d = Math.abs(segDist(ctr, P(l.p1), P(l.p2)) - c.r);
+      if (d < bestD) { bestD = d; bestFn = () => sys.constrain({ type: "tangentLC", line: l, center: c.c, circle: ci }); }
+    });
+    sys.circles.forEach((c2, cj) => {
+      if (cj === ci || hasRel("tangentCC", k => (k.circle1 === ci && k.circle2 === cj) || (k.circle1 === cj && k.circle2 === ci))) return;
+      const dCtr = pdist(ctr, P(c2.c)), d = Math.abs(dCtr - (c.r + c2.r));
+      if (d < bestD) { bestD = d; bestFn = () => sys.constrain({ type: "tangentCC", circle1: ci, circle2: cj }); }
+    });
+    if (bestFn) { bestFn(); added = true; }
+  });
+
+  if (added) resolve();
+  return added;
+}
 
 // ---------------- pointer handling ----------------
 svg.addEventListener("pointerdown", e => {
@@ -340,7 +416,7 @@ svg.addEventListener("pointerdown", e => {
     else {
       const b = ensurePoint(wp);
       if (b !== pending.a) addLineBetween(pending.a, b);
-      pending = null; resolve(); render();
+      pending = null; autoConstrain(); resolve(); render();
     }
     return;
   }
@@ -356,7 +432,7 @@ svg.addEventListener("pointerdown", e => {
     else {
       const c = P(pending.center), r = pdist(c, wp);
       sys.addCircle(pending.center, Math.max(1, r), false);
-      pending = null; resolve(); render();
+      pending = null; autoConstrain(); resolve(); render();
     }
     return;
   }
@@ -380,7 +456,7 @@ svg.addEventListener("pointerdown", e => {
     const hit = hitTestEdge(wp, 4);
     if (!hit) return;
     if (hit.kind === "line") trimLineAt(hit.i, wp); else trimCircleAt(hit.i, wp);
-    resolve(); render();
+    autoConstrain(); resolve(); render();
     return;
   }
 });
@@ -421,8 +497,8 @@ svg.addEventListener("pointermove", e => {
   else if (pending && pending.kind === "circle") { renderPreviewCircle(P(pending.center), clientToWorld(e)); }
 });
 window.addEventListener("pointerup", () => {
-  if (drag) { resolve(); drag = null; render(); }
-  if (radDrag) { if (radDrag.moved) trySnapTangent(radDrag.i); radDrag = null; render(); }
+  if (drag) { autoConstrain(); resolve(); drag = null; render(); }
+  if (radDrag) { if (radDrag.moved) { trySnapTangent(radDrag.i); autoConstrain(); } radDrag = null; render(); }
   if (dimDrag) { dimDrag = null; render(); }
 });
 /** On releasing a dragged circle rim, if it ended up close to a line or another circle, snap it
@@ -583,6 +659,12 @@ function renderPreviewCircle(c, edge) { render(); const sc = w2s(c[0], c[1]); sv
 
 function render() {
   svg.innerHTML = "";
+  // one DOF analysis per render (true Jacobian-rank based, see solver.js SketchSystem.dof()),
+  // reused below both to color each point/line/circle by whether it still has freedom and to
+  // drive the status-bar summary.
+  const dofInfo = sys.dof();
+  const lineLocked = l => dofInfo.pointStatus[l.p1] !== "under" && dofInfo.pointStatus[l.p2] !== "under";
+  const circleLocked = (c, i) => dofInfo.pointStatus[c.c] !== "under" && dofInfo.circleStatus[i] !== "under";
   // dimensions first (behind geometry)
   dims.forEach((d, idx) => {
     if (d.type === "distance") {
@@ -619,10 +701,12 @@ function render() {
   });
   lines.forEach((l, i) => {
     const a = P(l.p1), b = P(l.p2), sa = w2s(a[0], a[1]), sb = w2s(b[0], b[1]);
-    svg.appendChild(svgEl("line", { class: "ln" + (sel.lines.has(i) ? " sel" : ""), x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] }));
+    const cls = "ln" + (lineLocked(l) ? " locked" : "") + (sel.lines.has(i) ? " sel" : "");
+    svg.appendChild(svgEl("line", { class: cls, x1: sa[0], y1: sa[1], x2: sb[0], y2: sb[1] }));
   });
   sys.circles.forEach((c, i) => {
-    const ctr = P(c.c), sc = w2s(ctr[0], ctr[1]), cls = "circ" + (sel.circles.has(i) ? " sel" : "");
+    const ctr = P(c.c), sc = w2s(ctr[0], ctr[1]);
+    const cls = "circ" + (circleLocked(c, i) ? " locked" : "") + (sel.circles.has(i) ? " sel" : "");
     if (c.a0 == null) {
       svg.appendChild(svgEl("circle", { class: cls, cx: sc[0], cy: sc[1], r: c.r * SCALE }));
     } else {
@@ -637,29 +721,28 @@ function render() {
   sys.points.forEach((p, i) => {
     if (p.removed) return;
     const s = w2s(p.x, p.y);
-    const cls = "pt " + (sel.points.has(i) ? "sel" : p.fixed ? "fixed" : "free");
+    const st = dofInfo.pointStatus[i]; // "fixed" | "fully" | "under"
+    const cls = "pt " + (sel.points.has(i) ? "sel" : st === "fixed" ? "fixed" : st === "fully" ? "locked" : "free");
     svg.appendChild(svgEl("circle", { class: cls, cx: s[0], cy: s[1], r: 4.5 }));
   });
   updateRelButtons();
-  updateStatus();
+  updateStatus(dofInfo);
 }
 
-function updateStatus() {
-  const layout = sys._layout();
-  const free = layout.x0.length;
-  const used = sys.constraints.reduce((a, c) => a + countEq(c.type), 0);
-  const dof = free - used;
+/** Status-bar summary, driven by the real rank-of-Jacobian DOF analysis (SketchSystem.dof()) --
+ * NOT the old "free params minus equation count" estimate, which over-reports freedom whenever
+ * constraints are redundant/implied (see dof()'s docstring in solver.js). Convergence is still
+ * checked first and separately: dof() looks only at the constraint Jacobian's shape, so a
+ * genuinely conflicting (not just redundant) dimension can still come out "over" from dof()
+ * alone -- it's solve()'s residual that tells conflicting and redundant-but-consistent apart. */
+function updateStatus(dofInfo) {
   const el = document.getElementById("status");
   let label, color;
-  // a non-tiny leftover residual after solving means some relation genuinely CANNOT be
-  // satisfied together with the rest (e.g. a distance dimension asking for less than two
-  // points' relations already force apart) -- that's a real conflict, not just "under/over
-  // defined", and it's reported as such instead of silently leaving the geometry wrong.
   if (sys.points.length === 0) { label = "Boceto vacío"; color = "var(--muted)"; }
   else if (lastSolve && !lastSolve.converged) { label = "Conflicto: una o más relaciones no se pueden cumplir todas a la vez (revisa la última cota o relación agregada)"; color = "#ff6b6b"; }
-  else if (dof > 0) { label = `Sin definir — quedan ${dof} grado(s) de libertad`; color = "var(--blue)"; }
-  else if (dof === 0) { label = "Totalmente definido"; color = "#6fd17a"; }
-  else { label = `Posiblemente sobre-definido (relaciones redundantes, pero consistentes)`; color = "#ffb84a"; }
+  else if (dofInfo.status === "under") { label = `Sin definir — quedan ${dofInfo.dof} grado(s) de libertad`; color = "var(--blue)"; }
+  else if (dofInfo.status === "fully") { label = "Totalmente definido"; color = "#6fd17a"; }
+  else { label = `Totalmente definido (con relaciones redundantes, pero consistentes)`; color = "#ffb84a"; }
   const livePts = sys.points.filter(p => !p.removed).length;
   el.innerHTML = `<b style="color:${color}">●</b> ${label} &nbsp;·&nbsp; puntos: ${livePts} · líneas: ${lines.length} · círculos: ${sys.circles.length} · relaciones: ${sys.constraints.length}`;
 }

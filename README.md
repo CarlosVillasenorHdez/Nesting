@@ -663,6 +663,49 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.47 — sketch2: grados de libertad por color (como SolidWorks) y autorrelaciones (horizontal/vertical/perpendicular/tangente solas)
+
+Investigando el repo `AICodeForgedev/cadaddy` (un CAD 2D estilo AutoCAD, en Rust, que el cliente
+pidió revisar) encontré que su módulo `constraints` (el solver de restricciones geométricas, igual
+de propósito que nuestro `sketch2/solver.js`) tiene dos piezas que a `sketch2` todavía le faltaban.
+Licencia FSL-1.1 (no copiable tal cual para un competidor directo, como ya se documentó para
+`lamina`), así que esto es una reimplementación propia a partir de la IDEA, no código portado.
+
+**1) Grados de libertad por color.** `sketch2` ya mostraba un número de "grados de libertad" en la
+barra de estado, pero calculado de forma ingenua: parámetros libres menos NÚMERO de ecuaciones de
+relación. Eso sobre-cuenta en cuanto dos relaciones son redundantes/ya implícitas (por ejemplo, una
+perpendicular que ya queda forzada por otras tres), y nunca decía QUÉ punto en particular seguía
+libre. Se reemplazó por un análisis real vía el RANGO del Jacobiano de restricciones en la
+configuración actual (`SketchSystem.dof()` en `solver.js`), igual de fondo que `constraints::dof`
+de CADaddy: con un solver de eigenvalores de Jacobi sobre JᵀJ (nuevo, `jacobiEigenSymmetric`,
+ya que no hay numpy en el navegador) se saca el rango real y el espacio nulo; cuánto de ese espacio
+nulo cae en el x/y de un punto (o el radio de un círculo) dice si ESE punto en particular sigue
+libre o ya quedó totalmente definido por las relaciones, aunque el resto del boceto no. Puntos
+sigue mostrando azul si aún tiene libertad, blanco si el usuario lo fijó a mano, y ahora verde
+(mismo verde que ya usaba la barra de estado para "Totalmente definido") si quedó fijo solo por las
+relaciones — el equivalente, adaptado al lienzo oscuro, del azul/negro de SolidWorks. Líneas y
+círculos se pintan igual según si AMBOS extremos ya quedaron fijos.
+
+**2) Autorrelaciones por tolerancia.** Al terminar de dibujar/arrastrar algo, si una línea quedó a
+menos de 1° de horizontal o vertical, o dos líneas conectadas en un mismo punto quedaron a menos de
+1° de ser paralelas o perpendiculares, o un círculo quedó a menos de 0.05mm de tocar una línea/otro
+círculo, ahora se agrega sola la relación EXACTA correspondiente (sin pedir nada, sin duplicar una
+que ya exista) — mismo criterio de tolerancia que `constraints::auto` de CADaddy. Esto es
+justo lo que el cliente había pedido para `/sketch2`: "que no genere nodos no deseados al mover" y
+que funcione más como SolidWorks en general.
+
+Pruebas nuevas: `sketch2/test/solver_test.js` (sanity del eigensolver de Jacobi contra una matriz de
+valores propios conocidos; 4 escenarios de `dof()`: sub-definido, totalmente definido, sobre-
+definido-pero-consistente, y en conflicto — confirmando que `dof()` por sí solo NO distingue
+redundante de conflictivo, por diseño, y que es `solve().converged` quien sí lo hace) y
+`tests/ui_sketch2_dof_test.py` (en navegador real: colores correctos en un rectángulo totalmente
+acotado vs. un punto libre de girar; una línea a 0.3° de horizontal, dos líneas conectadas a 0.4° de
+perpendicular, y un círculo a 0.02mm de tangente, las tres quedando EXACTAS tras la autorrelación).
+Sin regresiones en el resto del suite de `/sketch2` y del motor CAD viejo (`ui_sketch2_test`,
+`ui_trim_isolated_test`, `ui_circle_crossshape_dim_test`, `ui_cadtools_test`, `ui_fillet_test`,
+`ui_dim_visual_line_test`, `ui_anchor_test`, `ui_relations_test`, `ui_smartdim_test`,
+`ui_dim_cross_shape_test`, `ui_dim_self_size_test`, `ui_dim_rigid_shape_test`, `ui_circleobj_test`).
+
 ## v0.10.46 — El nesting ya usa los 2 núcleos de la máquina: mismo tiempo de espera, más densidad y más rápido en varios diseños
 
 Petición del cliente: "Avanza con la mejora del nesting". Antes de tocar nada investigué a fondo

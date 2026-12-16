@@ -7,7 +7,7 @@
  * applyTangent for #2) and still broke on the next combination nobody had special-cased yet.
  * Here, both come out of the SAME generic solver with no shape-specific code at all. */
 const assert = require("assert");
-const { SketchSystem } = require("../solver.js");
+const { SketchSystem, jacobiEigenSymmetric } = require("../solver.js");
 
 function approx(a, b, eps, msg) { assert.ok(Math.abs(a - b) < (eps || 1e-4), `${msg || ""}: expected ${b}, got ${a}`); }
 
@@ -82,6 +82,112 @@ function approx(a, b, eps, msg) { assert.ok(Math.abs(a - b) < (eps || 1e-4), `${
   console.log("circle center after tangent-to-two-fixed-walls solve:", [s.points[center].x.toFixed(3), s.points[center].y.toFixed(3)]);
   console.log("walls (must be UNCHANGED, unlike the old engine's applyTangent):", [w0, w1, w2, w3].map(i => [s.points[i].x, s.points[i].y]));
   console.log("SCENARIO 2 (circle tangent to two fixed walls, round a corner) OK\n");
+}
+
+// ---------------------------------------------------------------------------------------------
+// jacobiEigenSymmetric sanity check: a textbook 2x2 symmetric matrix with known eigenvalues/
+// vectors ([[2,1],[1,2]] -> eigenvalues 1 and 3, eigenvectors (1,-1)/sqrt2 and (1,1)/sqrt2).
+// dof() below builds on this, so it needs to be right on its own first.
+{
+  const { values, vectors } = jacobiEigenSymmetric([[2, 1], [1, 2]]);
+  const sorted = values.slice().sort((a, b) => a - b);
+  approx(sorted[0], 1, 1e-9); approx(sorted[1], 3, 1e-9);
+  values.forEach((lam, i) => {
+    const v = vectors[i], len = Math.hypot(v[0], v[1]);
+    approx(len, 1, 1e-9, "eigenvector must be unit length");
+    // A v == lam v
+    approx(2 * v[0] + v[1], lam * v[0], 1e-6, "Av=lam*v (row 0)");
+    approx(v[0] + 2 * v[1], lam * v[1], 1e-6, "Av=lam*v (row 1)");
+  });
+  console.log("JACOBI EIGENSOLVER OK\n");
+}
+
+// ---------------------------------------------------------------------------------------------
+// dof(): the true rank-of-Jacobian DOF analysis (replaces the old naive "params minus equation
+// count" that prototype.html used to compute by hand -- see solver.js's dof() docstring for why
+// that undercounts whenever constraints are redundant/implied).
+{
+  // (a) under-constrained: one fixed point, one free point tied to it by a single distance --
+  // one genuine remaining freedom (it can still swing around the fixed point).
+  {
+    const s = new SketchSystem();
+    const p0 = s.addPoint(0, 0, true);
+    const p1 = s.addPoint(10, 0, false);
+    s.constrain({ type: "distance", p1: p0, p2: p1, value: 10 });
+    s.solve();
+    const d = s.dof();
+    assert.strictEqual(d.nParams, 2); assert.strictEqual(d.rank, 1); assert.strictEqual(d.dof, 1);
+    assert.strictEqual(d.status, "under");
+    assert.strictEqual(d.pointStatus[0], "fixed");
+    assert.strictEqual(d.pointStatus[1], "under", "the free point can still swing around the pivot");
+    console.log("DOF under-constrained (point free to swing) OK");
+  }
+
+  // (b) fully constrained: the same dimensioned rectangle from scenario 1 above, now checked
+  // with dof() instead of eyeballing convergence -- 6 free params (3 corners x,y), 6 independent
+  // equations (1 horizontal + 3 perpendicular + 2 distance), so rank should reach 6 and leave 0.
+  let rectSys;
+  {
+    const s = new SketchSystem();
+    const p0 = s.addPoint(0, 0, true);
+    const p1 = s.addPoint(50, 0.3, false), p2 = s.addPoint(50.2, 20.1, false), p3 = s.addPoint(-0.4, 19.8, false);
+    const L01 = s.addLine(p0, p1), L12 = s.addLine(p1, p2), L23 = s.addLine(p2, p3), L30 = s.addLine(p3, p0);
+    s.constrain({ type: "horizontal", line: L01 });
+    s.constrain({ type: "perpendicular", line: L01, line2: L12 });
+    s.constrain({ type: "perpendicular", line: L12, line2: L23 });
+    s.constrain({ type: "perpendicular", line: L23, line2: L30 });
+    s.constrain({ type: "distance", p1: p0, p2: p1, value: 50 });
+    s.constrain({ type: "distance", p1: p1, p2: p2, value: 20 });
+    const r = s.solve();
+    assert.ok(r.converged);
+    const d = s.dof();
+    assert.strictEqual(d.nParams, 6); assert.strictEqual(d.rank, 6); assert.strictEqual(d.dof, 0);
+    assert.strictEqual(d.status, "fully");
+    assert.deepStrictEqual(d.pointStatus, ["fixed", "fully", "fully", "fully"]);
+    console.log("DOF fully-constrained (dimensioned rectangle) OK");
+    rectSys = s;
+  }
+
+  // (c) over-constrained but consistent: add one MORE constraint to the already-fully-defined
+  // rectangle that's already implied by the other six (the diagonal p0-p2, whose length the
+  // rectangle's width/height already fix) -- same rank (6), one extra equation (7), so this must
+  // read as "over" (redundant), not as a brand-new remaining freedom.
+  {
+    const s = rectSys;
+    const diag = Math.hypot(s.points[2].x - s.points[0].x, s.points[2].y - s.points[0].y);
+    s.constrain({ type: "distance", p1: 0, p2: 2, value: diag });
+    const r = s.solve();
+    assert.ok(r.converged, "a redundant-but-consistent constraint must still solve cleanly");
+    const d = s.dof();
+    assert.strictEqual(d.rank, 6); assert.strictEqual(d.dof, 0); assert.strictEqual(d.status, "over");
+    console.log("DOF over-constrained-but-consistent (redundant diagonal) OK");
+  }
+
+  // (d) conflicting: same rectangle, but the extra diagonal constraint now demands a value the
+  // other six constraints already rule out. The Jacobian's RANK looks identical to case (c) --
+  // rank only sees the constraint's gradient (direction between the two points), not its target
+  // value -- so dof() alone still reports "over", exactly as documented in its docstring; telling
+  // "redundant" from "conflicting" is solve()'s job (its residual won't go to zero), which is why
+  // the UI gates on lastSolve.converged first and only asks dof() to explain what's left _given_
+  // a converged solve.
+  {
+    const s = new SketchSystem();
+    const p0 = s.addPoint(0, 0, true);
+    const p1 = s.addPoint(50, 0.3, false), p2 = s.addPoint(50.2, 20.1, false), p3 = s.addPoint(-0.4, 19.8, false);
+    const L01 = s.addLine(p0, p1), L12 = s.addLine(p1, p2), L23 = s.addLine(p2, p3), L30 = s.addLine(p3, p0);
+    s.constrain({ type: "horizontal", line: L01 });
+    s.constrain({ type: "perpendicular", line: L01, line2: L12 });
+    s.constrain({ type: "perpendicular", line: L12, line2: L23 });
+    s.constrain({ type: "perpendicular", line: L23, line2: L30 });
+    s.constrain({ type: "distance", p1: p0, p2: p1, value: 50 });
+    s.constrain({ type: "distance", p1: p1, p2: p2, value: 20 });
+    s.constrain({ type: "distance", p1: p0, p2: p2, value: 999 }); // impossible: contradicts width+height
+    const r = s.solve();
+    assert.ok(!r.converged, "a genuinely conflicting dimension must NOT converge");
+    const d = s.dof();
+    assert.strictEqual(d.status, "over", "dof() alone can't distinguish conflicting from redundant -- see docstring");
+    console.log("DOF conflicting (contradictory diagonal) correctly fails to converge OK");
+  }
 }
 
 console.log("ALL SOLVER TESTS PASSED");

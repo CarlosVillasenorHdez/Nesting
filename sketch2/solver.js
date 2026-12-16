@@ -84,6 +84,53 @@ function numericJacobian(residualFn, x, F0) {
 
 function dot(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
 
+/** Eigen-decomposition of a small SYMMETRIC matrix A (n x n) via the classical Jacobi rotation
+ * method: repeatedly zero the largest off-diagonal element with a plane rotation until the
+ * matrix is (numerically) diagonal. Returns eigenvalues and their matching orthonormal
+ * eigenvectors (vectors[i] is the eigenvector for values[i]). Converges reliably for any real
+ * symmetric matrix; no pivoting/shift tricks needed at the sizes a sketch's free-parameter count
+ * ever reaches (this is run on J^T J below, so n = number of free coordinates, not residuals). */
+function jacobiEigenSymmetric(A, maxSweeps) {
+  const n = A.length;
+  const a = A.map(row => row.slice());
+  const v = zerosMat(n, n);
+  for (let i = 0; i < n; i++) v[i][i] = 1;
+  for (let sweep = 0; sweep < (maxSweeps || 100); sweep++) {
+    let off = 0;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] * a[i][j];
+    if (off < 1e-24) break;
+    for (let p = 0; p < n; p++) {
+      for (let q = p + 1; q < n; q++) {
+        if (Math.abs(a[p][q]) < 1e-300) continue;
+        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+        const sign = theta >= 0 ? 1 : -1;
+        const t = sign / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        const app = a[p][p], aqq = a[q][q], apq = a[p][q];
+        a[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq;
+        a[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq;
+        a[p][q] = a[q][p] = 0;
+        for (let k = 0; k < n; k++) {
+          if (k === p || k === q) continue;
+          const akp = a[k][p], akq = a[k][q];
+          a[k][p] = a[p][k] = c * akp - s * akq;
+          a[k][q] = a[q][k] = s * akp + c * akq;
+        }
+        for (let k = 0; k < n; k++) {
+          const vkp = v[k][p], vkq = v[k][q];
+          v[k][p] = c * vkp - s * vkq;
+          v[k][q] = s * vkp + c * vkq;
+        }
+      }
+    }
+  }
+  const values = new Array(n);
+  for (let i = 0; i < n; i++) values[i] = a[i][i];
+  const vectors = new Array(n);
+  for (let i = 0; i < n; i++) { vectors[i] = new Array(n); for (let k = 0; k < n; k++) vectors[i][k] = v[k][i]; }
+  return { values, vectors };
+}
+
 /** Levenberg–Marquardt: finds x minimizing 0.5*||residualFn(x)||^2, starting from x0 (a warm
  * start matters a lot here -- see SketchSystem.solve's note on why). */
 function solveLM(x0, residualFn, opts) {
@@ -219,7 +266,76 @@ class SketchSystem {
     // floor, so this threshold still separates the two cases cleanly.
     return { cost, converged: cost < 1e-6 };
   }
+
+  /** Degrees-of-freedom analysis at the CURRENT (already-solved) configuration -- the "blue /
+   * black / red" sketch-state coloring SolidWorks, AutoCAD and FreeCAD all show, and the same
+   * idea as CADaddy's constraints::dof module: the remaining freedom is the number of free
+   * parameters minus the RANK of the constraint Jacobian at this geometry, not a naive count of
+   * "free params minus number of constraint equations" (that naive count is what this file used
+   * to expose via countEq() in prototype.html -- it overcounts whenever two constraints are
+   * redundant/implied, e.g. a perpendicular relation that's already forced by two others plus a
+   * fixed angle, and so can under-report how much freedom is actually left, or mislabel a
+   * perfectly fine redundant-but-consistent sketch as something worse).
+   *
+   * Rank is found via the eigenvalues of J^T J (symmetric, same rank as J, and a plain analogue
+   * of running an SVD): an eigenvalue near zero means that direction in parameter space doesn't
+   * move any residual, i.e. it's a genuine remaining degree of freedom. The matching eigenvectors
+   * span that nullspace; how much of each one lands on a given point's own x/y (or a circle's own
+   * radius) parameter says whether THAT object specifically still has freedom, even when the
+   * sketch as a whole has some elsewhere -- e.g. three of a rectangle's four corners can be fully
+   * pinned down while the fourth still slides along one edge.
+   *
+   * Returns:
+   *   nParams, rank, dof (nParams - rank), status ("none"|"under"|"fully"|"over"|"conflict"),
+   *   pointStatus[i]/circleStatus[i] ("fixed"|"fully"|"under") for each point/circle -- "fixed"
+   *   for a point/radius the user pinned outright (not part of this analysis), "fully" when the
+   *   nullspace has (numerically) no component on that parameter, "under" otherwise. */
+  dof() {
+    const layout = this._layout();
+    const n = layout.x0.length;
+    const base = { nParams: n, rank: n, dof: 0 };
+    if (n === 0) {
+      return Object.assign(base, {
+        status: "none",
+        pointStatus: this.points.map(() => "fixed"),
+        circleStatus: this.circles.map(() => "fixed"),
+      });
+    }
+    const residualFn = (x) => { const { pts, rads } = this._materialize(x, layout); return this._residuals(pts, rads); };
+    const F0 = residualFn(layout.x0);
+    const m = F0.length;
+    const J = numericJacobian(residualFn, layout.x0, F0);
+    const { JTJ } = normalEquations(J, F0);
+    const { values, vectors } = jacobiEigenSymmetric(JTJ);
+    const maxEig = values.reduce((mx, v) => Math.max(mx, v), 0);
+    // relative tolerance, as in a rank-via-SVD: an eigenvalue of J^T J is a squared singular
+    // value of J, so this is the usual "singular value below ~1e-4 of the largest" rank cutoff.
+    const tol = Math.max(1e-10, maxEig * 1e-8);
+    let rank = 0;
+    const freedom = new Array(n).fill(0); // sum of squared nullspace components, per parameter
+    values.forEach((lam, i) => {
+      if (lam > tol) { rank++; return; }
+      const vec = vectors[i];
+      for (let k = 0; k < n; k++) freedom[k] += vec[k] * vec[k];
+    });
+    const dof = n - rank;
+    const isFree = i => i >= 0 && freedom[i] > 1e-6;
+    const pointStatus = this.points.map((p, i) => {
+      if (p.fixed) return "fixed";
+      const pi = layout.pointParam[i];
+      return (isFree(pi) || isFree(pi + 1)) ? "under" : "fully";
+    });
+    const circleStatus = this.circles.map((c, i) => {
+      if (c.rFixed) return "fixed";
+      return isFree(layout.circleParam[i]) ? "under" : "fully";
+    });
+    let status;
+    if (dof > 0) status = "under";
+    else if (m > rank) status = "over";   // redundant equations, but (if solve() converged) consistent
+    else status = "fully";
+    return { nParams: n, rank, dof, status, pointStatus, circleStatus };
+  }
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { SketchSystem, solveLM, solveLinear };
-if (typeof window !== "undefined") window.Sketch2 = { SketchSystem, solveLM, solveLinear };
+if (typeof module !== "undefined" && module.exports) module.exports = { SketchSystem, solveLM, solveLinear, jacobiEigenSymmetric };
+if (typeof window !== "undefined") window.Sketch2 = { SketchSystem, solveLM, solveLinear, jacobiEigenSymmetric };
