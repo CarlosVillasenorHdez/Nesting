@@ -663,6 +663,32 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.55 — "Solapa de pegado: Interna" no funcionaba en cajas reales (3D)
+
+El cliente reportó que, aunque toda la caja se ve bien doblada en 3D, la solapa de pegado
+siempre queda por fuera de la caja en vez de por dentro, aun cuando ya existe un control
+"Solapa de pegado: Interna/Externa" en la barra del 3D.
+
+Diagnóstico: ese control SÍ existía y su mecánica (`solveLayers()` en `static/fold3d.js`) decide
+el lado comparando la normal 3D de la solapa de pegado contra la normal de cada pared real, para
+encontrar con cuál pared queda traslapada. El problema estaba en cómo se calculaba esa normal
+(`slab()`): tomaba solo DOS aristas arbitrarias del polígono (`edges[0]` y una tercera parte del
+camino) y hacía su producto cruzado. Para un panel de 4 esquinas limpias esto funciona, pero un
+panel real casi nunca tiene exactamente 4 puntos (quedan vértices extra de los cálculos de
+intersección de hendidos) — y si esas dos aristas elegidas resultan paralelas, el resultado es
+una normal inválida (`[0,0,0]` o una dirección sin sentido). Con eso, el solver nunca encontraba
+qué pared correspondía a la solapa, y el control "Interna/Externa" no tenía ningún efecto real: la
+solapa se quedaba en el desfase con el que nació, que podía ser el lado equivocado.
+
+**Corregido**: la normal ahora se calcula con el método de Newell (suma sobre TODAS las aristas
+del polígono), que es correcto sin importar cuántos vértices tenga el panel ni si hay puntos
+colineales. Agregada `tests/ui_glueside_test.py` (prueba real de navegador, con la plantilla
+Tuck-end) que confirma que "Interna" y "Externa" ahora sí producen resultados distintos y que
+cada pared doblada termina con una normal 3D válida.
+
+Recordatorio: el control vive en la pestaña 3D, junto al calibre del cartón — "Solapa de pegado:
+Interna (por dentro) / Externa (por fuera)".
+
 ## v0.10.54 — El hueco seguía perdiéndose en cajas reales (varias figuras cerradas, no un solo contorno)
 
 El cliente reportó que, tras v0.10.53, su círculo seguía apareciendo en 3D (y las pestañas de arriba

@@ -184,7 +184,12 @@ function slab(k) {
   const pts = p.poly.slice(0, -1);
   pts.forEach(([x, y]) => { v.set(x - o[0], y - o[1], 0); body.localToWorld(v); top.push([v.x, v.y, v.z]); v.set(x - o[0], y - o[1], -t); body.localToWorld(v); bot.push([v.x, v.y, v.z]); });
   const n = top.length, edges = []; for (let i = 0; i < n; i++) edges.push(sub3(top[(i + 1) % n], top[i]));
-  const N = crs(edges[0], edges[Math.floor(n / 3) || 1]); const nl = Math.hypot(...N) || 1;
+  // Newell's method: sums over every edge, so it's robust to extra/collinear vertices (a real
+  // dieline panel rarely has a clean 4-point rectangle -- picking just two arbitrary edges, as the
+  // old code did, could land on a parallel pair and produce a degenerate or outright wrong normal.
+  const N = [0, 0, 0];
+  for (let i = 0; i < n; i++) { const [x1, y1, z1] = top[i], [x2, y2, z2] = top[(i + 1) % n]; N[0] += (y1 - y2) * (z1 + z2); N[1] += (z1 - z2) * (x1 + x2); N[2] += (x1 - x2) * (y1 + y2); }
+  const nl = Math.hypot(...N) || 1;
   let Nn = N.map(c => c / nl); const bn = sub3(top[0], bot[0]); if (dot3(Nn, bn) < 0) Nn = Nn.map(c => -c);
   return { verts: top.concat(bot), edges, N: Nn };
 }
