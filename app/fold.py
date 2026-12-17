@@ -96,15 +96,69 @@ def build_panels(cut_sil, crease_paths, ext=0.7):
     return faces, crease_union
 
 
-def analyse(cut_sil, crease_paths, glue="auto"):
-    """glue: 'auto' | 'none' | panel index (int, 0-based in the returned order)."""
+def _split_windows(faces, cu):
+    """A closed CUT loop that is fully enclosed in another face and shares no crease with
+    anything (a hand-drawn "ventana" -- a hole, like a viewing window in a box wall) is its own
+    polygonize() face just like any other, but it is not a fold panel: nothing hinges it to the
+    rest of the box, so left alone it shows up as an orphan "panel" that floats unattached in the
+    3D view and gets an arbitrary role. Pull any such face out of the panel list and record it as
+    an extra interior hole of whichever other face actually contains it; the containing face's
+    hole is then rendered as a true cut-through (fold3d.js already turns a face's `holes` into a
+    THREE.Shape hole), not as a second, disconnected panel. Returns (faces_without_windows, extra_holes)
+    where extra_holes maps an index INTO THE RETURNED faces LIST to a list of extra hole rings
+    (each a list of [x, y] points) to merge into that face's own `holes`.
+    """
+    if not faces:
+        return faces, {}
+    K = _scale(unary_union(faces)) if len(faces) > 1 else 1.0
+    cbuf = cu.buffer(0.8 * K) if not cu.is_empty else None
+    tree = STRtree(faces)
+    touches_crease = [False] * len(faces)
+    for i, fi in enumerate(faces):
+        for j in tree.query(fi.buffer(0.2)):
+            j = int(j)
+            if j == i or cbuf is None:
+                continue
+            sh = fi.boundary.intersection(faces[j].boundary)
+            if not sh.is_empty and sh.intersection(cbuf).length >= 1.0 * K:
+                touches_crease[i] = True
+                break
+    window_idx, extra_holes_old = set(), {}
+    for i, fi in enumerate(faces):
+        if touches_crease[i]:
+            continue
+        containers = [j for j, fj in enumerate(faces) if j != i and fj.area > fi.area and fj.buffer(0.05 * K).contains(fi)]
+        if not containers:
+            continue  # an isolated face with no container is NOT a window (e.g. a loose scrap) -- leave it as its own panel, same as before
+        container = min(containers, key=lambda j: faces[j].area)
+        window_idx.add(i)
+        extra_holes_old.setdefault(container, []).append([[round(x, 3), round(y, 3)] for x, y in fi.exterior.coords])
+    if not window_idx:
+        return faces, {}
+    keep = [i for i in range(len(faces)) if i not in window_idx]
+    old_to_new = {old: new for new, old in enumerate(keep)}
+    return [faces[i] for i in keep], {old_to_new[k]: v for k, v in extra_holes_old.items() if k in old_to_new}
+
+
+def analyse(cut_sil, crease_paths, glue="auto", forced=None):
+    """glue: 'auto' | 'none' | panel index (int, 0-based in the returned order).
+    forced: optional {panel index (0-based, same order): role} manual override, applied after the
+    automatic root/body/glue/dust/close/tuck classification -- lets the user correct a panel the
+    auto-detector got wrong (this is layered on top of, and independent from, the dedicated `glue`
+    mechanism above: it does not accept role "glue", use `glue` for that)."""
     warnings = []
     faces, cu = build_panels(cut_sil, crease_paths)
     if len(faces) < 2:
         return {"panels": [], "steps": [], "root": None, "glue": None, "warnings": ["no_panels"], "bbox": list(cut_sil.bounds)}
-    # human order: top to bottom bands, then left to right
+    faces, window_holes = _split_windows(faces, cu)
+    if len(faces) < 2:
+        return {"panels": [], "steps": [], "root": None, "glue": None, "warnings": ["no_panels"], "bbox": list(cut_sil.bounds)}
+    # human order: top to bottom bands, then left to right -- re-key window_holes (by face identity,
+    # not index) across the sort so each extra hole still lands on the right face afterwards
+    face_holes = {id(faces[k]): v for k, v in window_holes.items()}
     bh = max(10.0, (cut_sil.bounds[3] - cut_sil.bounds[1]) / 12)
     faces.sort(key=lambda f: (round(-f.centroid.y / bh), f.centroid.x))
+    window_holes = {k: face_holes[id(f)] for k, f in enumerate(faces) if id(f) in face_holes}
     n = len(faces)
     tree = STRtree(faces)
     K = _scale(cut_sil)
@@ -222,6 +276,9 @@ def analyse(cut_sil, crease_paths, glue="auto"):
             role[k] = "close" if area[k] >= 0.6 * maxd1 else "dust"
         else:
             role[k] = "tuck"
+    for k, r in (forced or {}).items():
+        if isinstance(k, int) and 0 <= k < n and r in ("root", "body", "dust", "close", "tuck", "none"):
+            role[k] = r
     steps = []
     for key, names in (("body", ("body",)), ("glue", ("glue",)), ("dust", ("dust",)), ("close", ("close",)), ("tuck", ("tuck",))):
         ids = [k for k in parent if parent[k] is not None and role[k] in names]
@@ -233,7 +290,7 @@ def analyse(cut_sil, crease_paths, glue="auto"):
     for k, f in enumerate(faces):
         c = f.centroid
         p = {"id": k, "name": f"P{k + 1}", "poly": [[round(x, 3), round(y, 3)] for x, y in f.exterior.coords],
-             "holes": [[[round(x, 3), round(y, 3)] for x, y in r.coords] for r in f.interiors],
+             "holes": [[[round(x, 3), round(y, 3)] for x, y in r.coords] for r in f.interiors] + window_holes.get(k, []),
              "area": round(area[k], 1), "centroid": [round(c.x, 3), round(c.y, 3)], "role": role.get(k, "none"),
              "depth": depth.get(k), "parent": parent.get(k), "step": step_of.get(k)}
         if k in hinge_of and parent[k] is not None:

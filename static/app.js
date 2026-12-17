@@ -236,7 +236,7 @@ svg.addEventListener("pointerup", e => {
   }
   if (state.tab === "die" && state.tool === "sel" && state.tog.panels) {
     const des = state.designs[state.dieIdx], P = des && des.fold && des.fold.panels;
-    if (P) { const pt = [wx(px), wy(py)], hit = P.find(p => pip(pt, p.poly)); if (hit) { setGlue(state.dieIdx, hit.id); return; } }
+    if (P) { const pt = [wx(px), wy(py)], hit = P.find(p => pip(pt, p.poly)); if (hit) { showRoleMenu(e.clientX, e.clientY, state.dieIdx, hit.id); return; } }
   }
   const el = d.target.closest && d.target.closest("[data-i]");
   state.sel = el && state.tab === "sheet" ? +el.dataset.i : -1; renderInfo(); render();
@@ -327,7 +327,7 @@ async function addFiles(files) {
   }
   renderDesigns(); renderDSel(); renderResults(); renderInfo(); updateGoHint(); setTab(state.tab); setExports();
 }
-function mkDesign(die) { return { die, carton_grain: "any", rot_mode: "grain", quantity: 0, max_up: 0, use_bleed: true, glue_flap: "auto", grooves: false, groove_pitch: 3, groove_angle: 45, groove_margin: 2, fold: null, foldKey: "" }; }
+function mkDesign(die) { return { die, carton_grain: "any", rot_mode: "grain", quantity: 0, max_up: 0, use_bleed: true, glue_flap: "auto", role_overrides: {}, grooves: false, groove_pitch: 3, groove_angle: 45, groove_margin: 2, fold: null, foldKey: "" }; }
 $("drop").onclick = () => $("file").click();
 $("file").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
 ["dragenter", "dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
@@ -391,7 +391,7 @@ function glueSection(d, i) {
       <label class="f"><span class="lt">${esc(t("g_margin"))}</span><input type="number" data-gm step="0.5" min="0" value="${d.groove_margin}"></label></div>` : ""}</div>`;
 }
 function foldBody(d) {
-  return { roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), glue_flap: String(d.glue_flap), grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 };
+  return { roles: Object.fromEntries(d.die.groups.map(g => [g.key, g.role])), glue_flap: String(d.glue_flap), forced_roles: d.role_overrides || {}, grooves: !!d.grooves, groove_pitch: +d.groove_pitch || 3, groove_angle: +d.groove_angle || 0, groove_margin: +d.groove_margin || 0 };
 }
 const foldBusy = new Set();
 async function ensureFold(i, force) {
@@ -794,8 +794,13 @@ function renderDie() {
     const PC = { root: "#7aa7ff", body: "#8ab4f8", glue: "#ffb454", dust: "#b6e08a", close: "#6bc5d6", tuck: "#d6a8f0", none: "#cfd6e0" };
     let pp = "";
     d.fold.panels.forEach(p => {
-      const pts = p.poly.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" "), glue = p.role === "glue";
-      pp += `<polygon points="${pts}" fill="${PC[p.role] || PC.none}" fill-opacity="${glue ? .5 : .2}" stroke="none"/>`;
+      const glue = p.role === "glue";
+      const ring = pts => pts.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" L") ;
+      // a panel with a window/opening hole is drawn as one evenodd path (outer ring + each hole
+      // ring) so the hole shows through as an actual gap instead of being painted over solid --
+      // a plain <polygon> can't do this, it only knows a single outer outline.
+      const d_ = `M${ring(p.poly)}Z` + (p.holes || []).map(h => `M${ring(h)}Z`).join("");
+      pp += `<path d="${d_}" fill-rule="evenodd" fill="${PC[p.role] || PC.none}" fill-opacity="${glue ? .5 : .2}" stroke="none"/>`;
       const cx = sx(p.centroid[0]), cy = sy(p.centroid[1]);
       if (Math.sqrt(p.area) * v.s > 26) pp += TX(cx, cy + 4, p.name + (glue ? " · " + t("pr_glue") : ""), { s: 11, c: glue ? "#b54708" : "#475467", w: 700 });
     });
@@ -830,6 +835,38 @@ function setGlue(i, pid) {
   renderDesigns(); inputChanged(); ensureFold(i, true);
 }
 const FOLD_COL = { root: "#7aa7ff", body: "#8ab4f8", glue: "#ffb454", dust: "#b6e08a", close: "#6bc5d6", tuck: "#d6a8f0" };
+
+/* click a panel -> small menu to say what it is (generalises the old "click = make it the glue flap"
+   into any role: root/body/dust/close/tuck/none, plus the glue flap itself for convenience). The
+   window/opening role has no entry here on purpose -- it's detected automatically server-side
+   (app/fold.py's _split_windows) from the geometry alone, and such a face is never listed as a panel. */
+const ROLE_MENU_ITEMS = [["root", "pr_root"], ["body", "pr_body"], ["glue", "pr_glue"], ["dust", "pr_dust"], ["close", "pr_close"], ["tuck", "pr_tuck"], ["none", "pr_none"]];
+function setPanelRole(i, pid, role) {
+  const d = state.designs[i]; if (!d) return;
+  if (role === "glue") { setGlue(i, pid); return; }
+  if (!d.role_overrides) d.role_overrides = {};
+  if (role === "auto") delete d.role_overrides[pid]; else d.role_overrides[pid] = role;
+  // this panel can't simultaneously be both the forced glue flap AND some other forced role
+  if (role !== "glue" && String(d.glue_flap) === String(pid)) d.glue_flap = "auto";
+  d.foldKey = "";
+  const P = d.fold && d.fold.panels;
+  if (P && P[pid]) toast((P[pid].name) + " " + t("rm_set") + " " + (role === "auto" ? t("rm_auto").toLowerCase() : t("pr_" + role)));
+  renderDesigns(); inputChanged(); ensureFold(i, true);
+}
+function showRoleMenu(x, y, i, pid) {
+  const m = $("roleMenu"), d = state.designs[i], P = d && d.fold && d.fold.panels, p = P && P[pid];
+  if (!p) return;
+  const cur = p.role, isGlue = cur === "glue";
+  const autoCls = (!d.role_overrides || d.role_overrides[pid] === undefined) && !isGlue ? "cur" : "";
+  let html = `<div class="rm-h">${esc(p.name)}</div><button data-r="auto" class="${autoCls}">${esc(t("rm_auto"))}</button>`;
+  html += ROLE_MENU_ITEMS.map(([r, key]) => `<button data-r="${r}" class="${cur === r ? "cur" : ""}"><span class="sw" style="background:${FOLD_COL[r] || "#cfd6e0"}"></span>${esc(t(key))}</button>`).join("");
+  m.innerHTML = html;
+  m.style.display = "block";
+  const mw = m.offsetWidth || 180, mh = m.offsetHeight || 220;
+  m.style.left = Math.min(x, innerWidth - mw - 8) + "px"; m.style.top = Math.min(y, innerHeight - mh - 8) + "px";
+  m.querySelectorAll("button[data-r]").forEach(b => b.onclick = () => { m.style.display = "none"; setPanelRole(i, pid, b.dataset.r); });
+}
+document.addEventListener("pointerdown", e => { const m = $("roleMenu"); if (m.style.display === "block" && !e.target.closest("#roleMenu")) m.style.display = "none"; });
 let f3Ready = !!window.Fold3D;
 window.addEventListener("fold3d-ready", () => { f3Ready = true; if (state.tab === "3d") enter3D(); });
 const f3 = { thick: 0.6, colour: true, grooves: true, size: null, step: null };

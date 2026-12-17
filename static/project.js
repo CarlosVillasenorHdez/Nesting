@@ -8,7 +8,7 @@ Object.assign(I18N.en, { x_save: "💾 Save project", x_open: "📂 Open project
 (function () {
   const es = () => (typeof lang !== "undefined" && lang === "es");
   const say = (m, err) => { try { toast(m, err); } catch (e) { /* ignore */ } };
-  const OPT = ["box_id", "label", "caliperMm", "glueSide", "carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "grooves", "groove_pitch", "groove_angle", "groove_margin"];
+  const OPT = ["box_id", "label", "caliperMm", "glueSide", "carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "role_overrides", "grooves", "groove_pitch", "groove_angle", "groove_margin"];
 
   async function buildProject() {
     const out = [];

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import exporters as ex
 import numpy as np
-from .geometry import ROLES, UNIT_MM, build_silhouette, find_strays
+from .geometry import ROLES, UNIT_MM, build_cut_regions, build_silhouette, find_strays
 from . import boxes, fold as fold_mod, jobplan, remnants, stock, vision, verify as vfy
 from .shapes import make_shape
 from shapely.geometry import Polygon
@@ -318,6 +318,7 @@ class DesignReq(BaseModel):
 class FoldReq(BaseModel):
     roles: dict[str, str] = {}
     glue_flap: str = "auto"
+    forced_roles: dict[str, str] = {}       # {panel index as text: root|body|dust|close|tuck|none} -- manual correction, "glue" not accepted here (use glue_flap)
     grooves: bool = False
     groove_pitch: float = Field(3.0, ge=0.5, le=50)
     groove_angle: float = Field(45.0, ge=-90, le=180)
@@ -334,7 +335,17 @@ def _glue_arg(v):
         return "auto"
 
 
-def _fold_model(d, roles, glue, grooves=None):
+def _forced_arg(v):
+    out = {}
+    for k, r in (v or {}).items():
+        try:
+            out[int(k)] = r
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def _fold_model(d, roles, glue, grooves=None, forced=None):
     for k, r in roles.items():
         if k in d.groups and r in ROLES:
             d.groups[k].role = r
@@ -344,8 +355,14 @@ def _fold_model(d, roles, glue, grooves=None):
     if not cut:
         raise HTTPException(400, "no cut group")
     sil, _w = build_silhouette(cut)
+    try:
+        # the fold model needs real holes (a drawn-in window) kept as holes, not filled solid like
+        # the nesting-oriented silhouette above -- fall back to the solid one if anything goes wrong
+        fold_sil, _w2 = build_cut_regions(cut)
+    except Exception:
+        fold_sil = sil
     cr = [(p, c) for p, c, k in mp if d.groups[k].role == "crease"]
-    model = fold_mod.analyse(sil, cr, _glue_arg(glue))
+    model = fold_mod.analyse(fold_sil, cr, _glue_arg(glue), _forced_arg(forced))
     gr = []
     if grooves and model.get("glue") is not None:
         gp = model["panels"][model["glue"]]
@@ -359,7 +376,7 @@ def _fold_model(d, roles, glue, grooves=None):
 def fold(did: str, req: FoldReq):
     d = _get_dieline(did)
     g = {"pitch": req.groove_pitch, "angle": req.groove_angle, "margin": req.groove_margin} if req.grooves else None
-    model, _gr = _fold_model(d, req.roles, req.glue_flap, g)
+    model, _gr = _fold_model(d, req.roles, req.glue_flap, g, req.forced_roles)
     return model
 
 
@@ -1316,7 +1333,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.52"
+APP_VERSION = "0.10.53"
 
 
 class ClientLogReq(BaseModel):

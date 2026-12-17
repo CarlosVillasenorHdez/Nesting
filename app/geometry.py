@@ -169,6 +169,56 @@ def build_silhouette(cut_paths):
     return _simplify(allgeom.convex_hull), warns
 
 
+def build_cut_regions(cut_paths):
+    """cut_paths: list of (pts_mm (n,2), closed). Returns (regions, warnings) -- the actual cut
+    material, holes and all: unlike build_silhouette (which deliberately fills every window/hole,
+    because nesting/packing only cares about the outer part shape), this keeps any closed loop
+    that is strictly inside another one as a real interior hole. Used by the folding model, which
+    needs to know a drawn-in window is an opening in the panel, not more solid material.
+    """
+    warns = []
+    lines, closed_polys = [], []
+    for pts, closed in cut_paths:
+        if len(pts) < 2:
+            continue
+        lines.append(LineString(pts))
+        if closed and len(pts) >= 4:
+            pg = Polygon(pts)
+            if not pg.is_valid:
+                pg = pg.buffer(0)
+            if pg.area > 1e-6:
+                closed_polys.append(pg)
+    if not lines:
+        raise ValueError("No cut lines found. Check the layer/colour roles.")
+    allgeom = unary_union(lines)
+    if closed_polys:
+        big = max(closed_polys, key=lambda g: g.area)
+        if all(abs(a - b) < 0.5 for a, b in zip(big.bounds, allgeom.bounds)):
+            out = big
+            for g in closed_polys:
+                if g is big or g.area >= big.area:
+                    continue
+                if big.buffer(0.05).contains(g):  # strictly interior -> it's a hole, not a separate solid
+                    out = out.difference(g)
+            if not out.is_valid:
+                out = out.buffer(0)
+            return _simplify(out), warns
+    # same fallback ladder as build_silhouette, just without the hole-filling _exteriors() step
+    try:
+        snapped = shapely.set_precision(allgeom, 0.02)
+        faces = list(polygonize(snapped))
+    except Exception:
+        faces = []
+    if faces:
+        u = unary_union(faces)
+        if not u.is_valid:
+            u = u.buffer(0)
+        if u.area > 0:
+            return _simplify(u), warns
+    sil, w = build_silhouette(cut_paths)
+    return sil, warns + w
+
+
 def _simplify(g):
     if g is None:
         return g

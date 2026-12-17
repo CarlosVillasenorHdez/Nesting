@@ -189,7 +189,7 @@
   }, true);
 
   /* ---------- save / restore the session ---------- */
-  const OPT = ["box_id", "label", "caliperMm", "glueSide", "carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "grooves", "groove_pitch", "groove_angle", "groove_margin"];
+  const OPT = ["box_id", "label", "caliperMm", "glueSide", "carton_grain", "rot_mode", "quantity", "max_up", "use_bleed", "glue_flap", "role_overrides", "grooves", "groove_pitch", "groove_angle", "groove_margin"];
   function snap() {
     return (state.designs || []).map(d => {
       if (d.shape || !d.die) { try { return { shape: true, d: JSON.parse(JSON.stringify(d, (k, v) => (k === "fold" || k === "foldKey") ? undefined : v)) }; } catch (e) { return null; } }

@@ -663,6 +663,51 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.53 — Ventanas/huecos reales en el plegado 3D + rol manual de cualquier solapa (no solo pegado)
+
+El cliente reportó dos cosas sobre la vista "Suaje"/3D, con el círculo que convirtió en "ventana"
+en el editor: (1) en 3D se veía como un disco naranja flotando en medio de la caja en vez de un
+hueco real, y en la vista 2D de paneles aparecía como su propio panel "P8" independiente; (2) solo
+puede decir cuál solapa es la de pegado (el selector "Solapa de pegado"), pero no tiene forma de
+corregir qué es cualquier OTRA solapa (polvo, cierre, lengüeta, base/cuerpo) cuando la detección
+automática se equivoca.
+
+**Causa raíz de (1)**: `build_silhouette()` (usada para TODO — nesting, plegado, etc.) rellena a
+propósito cualquier hueco de la geometría de corte, porque para anidar en la hoja solo importa la
+silueta exterior de la pieza. Eso es correcto para nesting, pero significa que el modelo de plegado
+(`app/fold.py`) nunca llegaba a ver el hueco del círculo: para cuando `analyse()` recibía la
+silueta, el hueco ya estaba "rellenado" — por eso el círculo terminaba como un panel suelto en vez
+de un hueco real.
+
+**Arreglado**: nueva función `build_cut_regions()` (`app/geometry.py`), hermana de
+`build_silhouette()` pero que SÍ conserva como hueco real cualquier contorno cerrado de Corte que
+quede estrictamente dentro de otro (resta la geometría en vez de rellenarla); `_fold_model()` ahora
+usa esta versión solo para el plegado (nesting sigue usando la silueta rellena, sin cambios). Con el
+hueco ya presente en la geometría que recibe `analyse()`, se agregó `_split_windows()` en
+`app/fold.py`: cualquier cara aislada (sin ningún doblez tocándola) que esté encerrada dentro de
+otra se saca de la lista de paneles y se registra como un hueco real de la que la contiene — ya no
+es un panel/solapa, es una abertura (fold3d.js ya sabía dibujar huecos reales de un panel, solo
+nunca recibía la información). La vista 2D de paneles también se corrigió para dibujar cada panel
+como una forma con "evenodd" (antes un `<polygon>` simple, que no podía representar un hueco).
+
+**Para (2)**: generalizado el mecanismo de "Solapa de pegado" — ahora, con "Paneles" activado, hacer
+clic en CUALQUIER panel abre un menú para decir qué es (Base, Cuerpo, Pegado, Polvo, Cierre,
+Lengüeta, Ninguno, o Automático para quitar la corrección), no solo para marcarlo como pegado. Se
+guarda por diseño en `d.role_overrides` (nuevo campo persistente, igual que `glue_flap`) y se manda
+al backend como `forced_roles`; `app/fold.py`'s `analyse()` lo aplica después de la clasificación
+automática (nunca acepta rol "pegado" ahí — para eso sigue estando el selector dedicado, que el
+nuevo menú también ofrece como atajo).
+
+Probado: `tests/fold_window_test.py` (nuevo, a nivel geometría: un círculo encerrado se vuelve hueco
+de su panel contenedor, no un tercer panel; el override manual se aplica; "pegado" se rechaza ahí),
+`tests/ui_panelroles_test.py` (nuevo, navegador real: círculo dibujado en el editor → no aparece
+como panel extra, sí como hueco; clic en un panel real abre el menú, aplicar "Polvo" y luego
+"Automático" funcionan) y una captura de la vista 3D confirmando el hueco real (fondo visible a
+través del panel, ya no un disco flotante). Regresión completa del editor + `fold_test.py` +
+`fold_shallow_test.py` + `strays_test.py` — sin fallos. (`static_lite/` no se reconstruyó esta vez —
+fold3d.js y la vista 3D no están en NestBox Lite; si el panel-role-menu de `app.js` se necesita ahí,
+reconstruir con `lite/build_static_lite.sh` antes del próximo empaquetado del .exe.)
+
 ## v0.10.52 — Corrige "Desfase" en círculos: un vértice casi-duplicado bloqueaba la operación completa
 
 El cliente reportó que al usar "Desfase" sobre el círculo que convirtió en "ventana", el panel
