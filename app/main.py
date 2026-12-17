@@ -360,6 +360,8 @@ def _fold_model(d, roles, glue, grooves=None, forced=None):
         # the nesting-oriented silhouette above -- fall back to the solid one if anything goes wrong
         fold_sil, _w2 = build_cut_regions(cut)
     except Exception:
+        import logging
+        logging.getLogger("uvicorn.error").exception("build_cut_regions failed, falling back to the hole-filled silhouette")
         fold_sil = sil
     cr = [(p, c) for p, c, k in mp if d.groups[k].role == "crease"]
     model = fold_mod.analyse(fold_sil, cr, _glue_arg(glue), _forced_arg(forced))
@@ -1333,7 +1335,7 @@ def boxes_seed():
     return {"added": boxes.seed_starter()}
 
 
-APP_VERSION = "0.10.53"
+APP_VERSION = "0.10.54"
 
 
 class ClientLogReq(BaseModel):

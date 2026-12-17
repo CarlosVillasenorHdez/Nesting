@@ -663,6 +663,30 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.54 — El hueco seguía perdiéndose en cajas reales (varias figuras cerradas, no un solo contorno)
+
+El cliente reportó que, tras v0.10.53, su círculo seguía apareciendo en 3D (y las pestañas de arriba
+y abajo se veían "escalonadas"). Diagnóstico: `build_cut_regions()` (nueva en v0.10.53) solo
+conservaba el hueco correctamente cuando TODO el contorno de corte era una sola figura cerrada que
+ya abarcaba toda la geometría — el atajo rápido. La mayoría de cajas reales (como la del cliente,
+con varios paneles/pestañas, cada uno su propia figura cerrada) no cumplen esa condición y caían al
+camino de respaldo (`polygonize`), que seguía con el bug original: un simple `unary_union` de las
+caras solo puede SUMAR área, nunca "perforar" un hueco — así que el círculo se volvía a rellenar ahí
+también.
+
+**Corregido**: el camino de respaldo ahora identifica qué caras quedan encerradas dentro de otra
+(usando el anillo EXTERIOR de cada cara para la prueba de contención — usar la cara tal cual fallaba
+cuando `polygonize` ya le había puesto su propio hueco, porque un polígono-con-hueco no "contiene" lo
+que cae exactamente en su hueco) y las resta en vez de unirlas. Agregado un cuarto escenario a
+`tests/fold_window_test.py` que reproduce exactamente este caso (el contorno como DOS rectángulos
+separados + el círculo, en vez de un solo contorno) — fallaba con el bug descrito, pasa ahora.
+
+(La nota del cliente sobre las pestañas escalonadas tenía la misma causa raíz: con el círculo todavía
+como Hendido en vez de Corte, el sistema lo trataba como una solapa circular real, con su propio
+gozne, y esa solapa extra desordenaba el cálculo del "renglón" principal de paneles — afectando
+pestañas sin relación geométrica con el círculo. Verificado que cambiar el círculo a Corte también
+corrige eso. Explicado directamente al cliente, sin necesitar cambios adicionales de código.)
+
 ## v0.10.53 — Ventanas/huecos reales en el plegado 3D + rol manual de cualquier solapa (no solo pegado)
 
 El cliente reportó dos cosas sobre la vista "Suaje"/3D, con el círculo que convirtió en "ventana"

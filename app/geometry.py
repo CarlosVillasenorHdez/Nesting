@@ -203,14 +203,41 @@ def build_cut_regions(cut_paths):
             if not out.is_valid:
                 out = out.buffer(0)
             return _simplify(out), warns
-    # same fallback ladder as build_silhouette, just without the hole-filling _exteriors() step
+    # same fallback ladder as build_silhouette, just without the hole-filling _exteriors() step --
+    # most real dielines (many small flap/panel outlines, not one single closed loop) land here
+    # rather than in the single-outline shortcut above, so this path needs the same hole-keeping
+    # care: polygonize() already hands back the annulus WITH its hole as a real interior ring, but
+    # a plain unary_union(faces) would still re-merge the separately-polygonized disc face right
+    # back into that hole, erasing it again. Instead, keep
+    # only the faces that are NOT themselves contained inside another (bigger) face, union those,
+    # and only then subtract whichever faces WERE contained -- so a genuinely nested face (the
+    # window) ends up subtracted (a hole), never unioned back in (solid).
     try:
         snapped = shapely.set_precision(allgeom, 0.02)
         faces = list(polygonize(snapped))
     except Exception:
         faces = []
     if faces:
-        u = unary_union(faces)
+        n = len(faces)
+        # test containment against each face's own OUTER ring only, ignoring any interiors it may
+        # already have from polygonize -- a face that already carries this same window as its own
+        # hole (e.g. "left" above) would otherwise fail .contains() for a geometry sitting exactly
+        # in that hole, since contains() correctly excludes a polygon's own excluded/hole area
+        solid = [Polygon(f.exterior) for f in faces]
+        parent = [None] * n
+        for i in range(n):
+            for j in range(n):
+                if i == j or faces[j].area <= faces[i].area:
+                    continue
+                if solid[j].buffer(0.05).contains(faces[i]) and (parent[i] is None or faces[j].area < faces[parent[i]].area):
+                    parent[i] = j
+        top = [faces[i] for i in range(n) if parent[i] is None]
+        u = unary_union(top) if top else unary_union(faces)
+        if not u.is_valid:
+            u = u.buffer(0)
+        for i in range(n):
+            if parent[i] is not None and u.buffer(0.05).contains(faces[i]):
+                u = u.difference(faces[i])
         if not u.is_valid:
             u = u.buffer(0)
         if u.area > 0:
