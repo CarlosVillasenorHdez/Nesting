@@ -663,6 +663,17 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.56 — Aviso falso "panel no es rectangular" en paneles con ventana
+
+Reportado junto con el caso de la solapa de pegado: una caja con una ventana circular en el panel
+base mostraba la advertencia "El/los panel(es) de cuerpo P5 no son rectangulares: puede faltar un
+hendido...". Causa: esa verificación compara el área del panel contra su rectángulo envolvente para
+detectar paneles con forma irregular (probable hendido faltante) — pero desde que las ventanas restan
+su área real del panel (v0.10.53), cualquier panel con ventana baja esa proporción por debajo del
+umbral aunque su CONTORNO siga siendo perfectamente rectangular. Corregido para comparar contra el
+área del contorno exterior únicamente (ignorando huecos), que es lo que esta verificación realmente
+pretende medir.
+
 ## v0.10.55 — "Solapa de pegado: Interna" no funcionaba en cajas reales (3D)
 
 El cliente reportó que, aunque toda la caja se ve bien doblada en 3D, la solapa de pegado

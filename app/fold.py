@@ -338,7 +338,11 @@ def analyse(cut_sil, crease_paths, glue="auto", forced=None):
     if flat:  # crash-lock: the big bottom flaps overlap each other, stack them
         for i, k in enumerate(sorted(k for k in range(n) if role.get(k) == "close")):
             panels[k]["offset"] = 1 + 2 * (i % 2)
-    odd = [f"P{k + 1}" for k in range(n) if role.get(k) in ("root", "body") and faces[k].minimum_rotated_rectangle.area > 0 and faces[k].area / faces[k].minimum_rotated_rectangle.area < 0.93]
+    # use each face's OUTER ring only (ignore window holes) -- this check is about whether the panel's
+    # own outline is rectangular, and a window cut into an otherwise-rectangular panel legitimately
+    # drops its (hole-subtracted) .area well below the bounding rectangle's, which used to trigger a
+    # false "not rectangular" warning on every windowed panel.
+    odd = [f"P{k + 1}" for k in range(n) if role.get(k) in ("root", "body") and faces[k].minimum_rotated_rectangle.area > 0 and Polygon(faces[k].exterior).area / faces[k].minimum_rotated_rectangle.area < 0.93]
     if odd:
         warnings.append("irregular:" + ",".join(odd))
     lost = [f"P{k + 1}" for k in range(n) if k not in parent]

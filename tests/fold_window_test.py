@@ -22,6 +22,7 @@ hole_counts = [len(p.get("holes") or []) for p in r1["panels"]]
 assert hole_counts.count(1) == 1, f"exactly one panel should carry the window as a hole, got {hole_counts}"
 hp = next(p for p in r1["panels"] if p.get("holes"))
 assert len(hp["holes"][0]) in (64, 65), f"the hole ring should be the full circle, got {hp['holes'][0]}"
+assert not any(w.startswith("irregular") for w in r1["warnings"]), f"a rectangular panel with a window must not trip the 'not rectangular' check (it compares against the hole-subtracted area) -- got {r1['warnings']}"
 print("1. an isolated circular cut loop becomes a hole of its containing panel, not a third floating panel -- OK")
 
 r2 = analyse(cut_sil, crease, forced={1: "dust"})
