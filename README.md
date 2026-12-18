@@ -663,6 +663,36 @@ sirva para medir/ajustar el radio directamente, como en un sketch de SolidWorks.
   pruebas anteriores (soldado de líneas, recorte, círculo, rectángulo, cotas, cursor del editor,
   edición de segmentos).
 
+## v0.10.57 — Lengüetas y solapas de polvo "atravesando" la tapa en la vista 3D
+
+Reportado con una caja real (tuck-end angosta, 85×25×85mm con ventana circular): al llegar a
+"Cerrada", la solapa de polvo y la lengüeta de cierre se veían asomando por encima de la tapa, con
+una separación visible, en vez de quedar ocultas debajo. Confirmado con el archivo `.nestbox` real
+del cliente que esto SÍ era la pose final (no un paso intermedio de la animación, como se sospechó
+al principio).
+
+Causa: el algoritmo que decide qué tanto se "hunde" cada panel para evitar que las láminas de cartón
+se encimen (`solveLayers` en `fold3d.js`) solo corrige el orden entre dos paneles cuando sus láminas
+literalmente se atraviesan. Al resolver un encimamiento real entre la lengüeta y la solapa de polvo,
+el algoritmo empujaba la solapa de polvo varios pasos hacia afuera — lo suficiente para que ya no
+chocara con nada — pero sin nada que evitara que terminara del lado equivocado de la tapa (sin llegar
+a atravesarla, así que nunca se detectaba como un problema nuevo).
+
+Arreglo: se agregó un paso adicional, después de resolver los encimamientos, que revisa cada par de
+paneles cuya "huella" (en planta) se superpone de verdad y que quedan a una altura parecida, y
+corrige su orden relativo si no coincide con el orden que ya implican sus valores por defecto (la
+lengüeta más adentro, luego la solapa de polvo, con la tapa siempre más afuera/visible) — sin
+importar si ese par llegó a chocar directamente o no.
+
+Verificado con el archivo real del cliente (reproducido en un arnés de prueba aislado que carga
+`fold3d.js` directamente): la solapa de polvo y la lengüeta ahora quedan correctamente ocultas detrás
+de la tapa en la pose "Cerrada", desde cualquier ángulo de cámara. Sin regresiones: se corrió toda la
+batería de pruebas (`fold_test`, `fold_shallow_test`, `fold_window_test`, `strays_test`,
+`ui_panelroles_test`, `ui_glueside_test`, `ui3d_test`, `ui_3dui_test`) y se revisó visualmente una
+caja normal (`pacdora_like`, de ajuste apretado) para confirmar que se sigue viendo igual de limpia
+que antes. Este bug era puramente de la vista previa 3D — el troquel 2D y el PDF para el cortador
+nunca se vieron afectados.
+
 ## v0.10.56 — Aviso falso "panel no es rectangular" en paneles con ventana
 
 Reportado junto con el caso de la solapa de pegado: una caja con una ventana circular en el panel

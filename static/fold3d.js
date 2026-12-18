@@ -238,13 +238,77 @@ function solveLayers() {
     let best = null;
     for (const [k, v] of cand) {
       const old = offs[k]; members[k].forEach(m => setOff(m, v)); const n = findColl(slabsAll()).length;
-      const score = n * 100 + (RANK[P[k].role] >= RANK[P[k === unitOf[a] ? b : a].role] ? 0 : 3) + Math.abs(v - (P[k].offset || 0));
+      const other = k === unitOf[a] ? b : a;
+      /* Each panel's *default* offset (app/fold.py's {"glue":1,"dust":1,"tuck":3}, else 0) already
+         encodes the correct inside-to-outside depth order for the flaps that close over each other
+         (tuck tucks in deepest, then dust, with the lid/close sitting outermost/visible) -- that part
+         was never the bug. The bug was this search happily moving a panel to the WRONG side of
+         another one it collided with, as long as that cut the global collision count, with nothing
+         stopping e.g. a dust flap (meant to stay hidden behind/under the lid) from being pushed out
+         in FRONT of it just because that was the fastest way to stop colliding with the tuck tongue
+         elsewhere. Penalise (not forbid outright, so an unresolvable collision still gets *some*
+         answer) any candidate that flips a pair's default relative order -- enough to beat the
+         `Math.abs(...)` distance term, but still only a fraction of one extra collision, so it never
+         stops the search from clearing a real collision when that's genuinely the only way. */
+      const defK = P[k].offset || 0, defOther = P[other].offset || 0;
+      const order = defK === defOther ? 0 : (defK > defOther ? (v <= offs[other] ? 6 : 0) : (v >= offs[other] ? 6 : 0));
+      const score = n * 100 + order + (RANK[P[k].role] >= RANK[P[other].role] ? 0 : 3) + Math.abs(v - (P[k].offset || 0));
       if (!best || score < best.score) best = { k, v, score, n };
       members[k].forEach(m => setOff(m, old));
     }
     if (!best || best.n >= cur.length) break;
     members[best.k].forEach(m => setOff(m, best.v)); sl = slabsAll(); cur = findColl(sl);
   }
+  /* The loop above only reacts to panels whose thin boards actually interpenetrate (findColl requires
+     real penetration depth, not just proximity) -- so once a panel has been nudged a couple of steps
+     away from one neighbour to clear an unrelated collision (e.g. a dust flap pushed away from the
+     tuck tongue), it can end up with a clean, non-colliding gap to ANOTHER panel it was never actually
+     touching, but on the WRONG SIDE of it (e.g. a dust flap ending up in front of, rather than hidden
+     behind, the lid it should tuck under) -- and nothing above ever notices, because there is no
+     collision left to resolve. This pass catches exactly that: for any two hinged panels whose
+     *footprints* genuinely overlap and that sit in roughly the same physical layer (close enough in
+     world z that they could plausibly be part of the same "flaps closing over the opening" stack),
+     their final depth order must match the order their DEFAULT offsets implied (tuck deepest, then
+     dust, with the lid/close sitting outermost) -- if it doesn't, nudge whichever of the two the main
+     loop's own RANK convention would already prefer to move, just far enough onto the correct side. */
+  (function enforceDepthOrder() {
+    let sl2 = slabsAll(), changed = true, guard = 0;
+    const bb = (S, ax) => [Math.min(...S.verts.map(v => v[ax])), Math.max(...S.verts.map(v => v[ax]))];
+    while (changed && guard++ < 40) {
+      changed = false;
+      for (let a = 0; a < P.length && !changed; a++) for (let b = a + 1; b < P.length && !changed; b++) {
+        if (!P[a].hinge || !P[b].hinge) continue;
+        const ua = unitOf[a], ub = unitOf[b]; if (ua === ub) continue;
+        const defA = P[a].offset || 0, defB = P[b].offset || 0; if (defA === defB) continue;
+        const A = sl2[a], B = sl2[b];
+        /* These panels are, by this point, each flattened to lie (almost) perpendicular to their own
+           local hinge normal -- which axis of WORLD space ends up being that near-constant "which
+           layer am I in" axis depends on the box's own orientation, not a fixed index, so check the
+           footprint overlap across EVERY pair of axes and keep whichever pairing gives the smallest
+           "layer gap" on the third axis -- that's the one that's actually the stacking direction here. */
+        let ox = -1e9, oy = -1e9, zgap = 1e9;
+        for (const [i, j, k] of [[0, 1, 2], [0, 2, 1], [1, 2, 0]]) {
+          const [ai, bi] = [bb(A, i), bb(B, i)], [aj, bj] = [bb(A, j), bb(B, j)], [ak, bk] = [bb(A, k), bb(B, k)];
+          const g = Math.max(ak[0], bk[0]) - Math.min(ak[1], bk[1]);
+          if (g < zgap) { zgap = g; ox = Math.min(ai[1], bi[1]) - Math.max(ai[0], bi[0]); oy = Math.min(aj[1], bj[1]) - Math.max(aj[0], bj[0]); }
+        }
+        /* Only one of the two in-plane axes needs a *real* overlap (ox): the panels are flaps of
+           different shapes and sizes (e.g. a 25mm-wide dust tab against an 85mm-wide lid), so on the
+           other in-plane axis (oy) a close miss -- they're merely stacked one thin board-thickness
+           apart, exactly as intended when correctly nested -- must still count as "the same stack",
+           not be waved off as unrelated; only genuinely far-apart panels should be skipped there. */
+        if (ox < 1 || oy < -4 * opt.thickness || zgap > 8 * opt.thickness) continue;
+        const wantAInner = defA > defB;
+        if (wantAInner ? offs[ua] > offs[ub] : offs[ua] < offs[ub]) continue; // already correctly ordered
+        const aHigher = RANK[P[a].role] >= RANK[P[b].role];
+        const mv = aHigher ? ua : ub, stay = aHigher ? ub : ua, wantMvInner = aHigher ? wantAInner : !wantAInner;
+        members[mv].forEach(m => setOff(m, wantMvInner ? offs[stay] + 1 : offs[stay] - 1));
+        members[mv].forEach(m => { sl2[m] = slab(m); });
+        changed = true;
+      }
+    }
+    sl = slabsAll(); cur = findColl(sl);
+  })();
   const gi = P.findIndex(p => p.role === "glue" && p.hinge);
   if (gi >= 0 && opt.glueSide) {
     /* glue flap inside / outside: among the offsets that collide least, take the one on the requested side of the wall it is glued to, closest to that wall */
